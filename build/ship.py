@@ -42,11 +42,20 @@ def discord_webhook() -> str | None:
         return None
 
 
+# git trailers (Co-Authored-By:, Signed-off-by: …) are commit metadata — they must
+# NEVER reach the Discord announce or the in-app notes (it happened 2026-12-03)
+TRAILER_RE = re.compile(r"^\s*[A-Za-z][\w-]*-[Bb]y:\s.*$")
+
+
+def strip_trailers(message: str) -> str:
+    return "\n".join(l for l in message.strip().splitlines() if not TRAILER_RE.match(l)).strip()
+
+
 def notes_to_bullets(message: str) -> list[str]:
     """Split a release message into human bullet points. Our notes are one line
     of '; '-separated changes (sometimes with a 'vX.Y.Z — ' prefix); fall back to
     newlines / sentence splits so anything reads cleanly as a list."""
-    msg = message.strip()
+    msg = strip_trailers(message)
     msg = re.sub(r"^v[\d.]+\s*—\s*", "", msg)          # drop a leading version prefix
     msg = re.sub(r"^v[\d.]+\s*—\s*", "", msg)          # ...twice (ship double-prefixes shell msgs)
     parts = [msg] if "\n" not in msg else msg.splitlines()
@@ -179,7 +188,7 @@ def main() -> int:
         if ui:
             sys.path.insert(0, str(ROOT / "build"))
             from publish_bundle import as_bullets, split_message  # noqa: E402
-            notes = as_bullets(split_message(args.message))
+            notes = as_bullets(split_message(strip_trailers(args.message)))
             print(f"\nin-app notes ({len(notes)} chars):\n{notes}")
         label = f"v{new_version}" if shell else "<bundle version>"
         posts = discord_messages(label, args.message)

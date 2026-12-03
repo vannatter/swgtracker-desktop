@@ -1379,6 +1379,7 @@ async function boot() {
   initPurchases();
   initCharactersPage();
   initHarvesters();
+  if (typeof initHarvService === "function") initHarvService();
   initInventory();
   initComponents();
   initInvLog();

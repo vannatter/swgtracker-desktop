@@ -120,7 +120,9 @@ def as_bullets(lines: list[str]) -> str:
 
 def split_message(message: str) -> list[str]:
     """ship.py's one-line '; '-separated message (optionally 'vX.Y.Z — ' prefixed) → clauses."""
-    return re.split(r";\s+", re.sub(r"^v[0-9.]+ — ", "", message.strip()))
+    msg = "\n".join(l for l in message.strip().splitlines()
+                    if not re.match(r"^\s*[A-Za-z][\w-]*-[Bb]y:\s", l)).strip()  # never ship git trailers
+    return [c for c in re.split(r";\s+|\n+", re.sub(r"^v[0-9.]+ — ", "", msg)) if c.strip()]
 
 
 def shell_version() -> str:

@@ -4,6 +4,8 @@
    reduced-motion keeps it still. The website runs the same file as js/decor.js.
 
    October: bats drifting across a pale moon (Dustin, 2026-10-27).
+   December 1–26: slow snowfall under a twinkling string of lights (Dustin, 2026-12-03) —
+   the same window as the holiday logo.
    Preview another season: localStorage.setItem('decor-preview', 'halloween').
 
      decorMount(hostEl)   // idempotent; call once the header exists
@@ -37,6 +39,35 @@
           const bob = (4 + Math.random() * 8).toFixed(1);          // px of rise and fall
           out.push(`<span class="hd-bat" style="--x:${Math.round(Math.random() * 90)}%;--sz:${size}px;--top:${top}%;--dur:${dur}s;--delay:${delay}s;--flap:${flap}s;--bob:${bob}px;--o:${(0.75 + Math.random() * 0.25).toFixed(2)}">`
             + `<span class="hd-bat-bob">${BAT}</span></span>`);
+        }
+        return out.join('');
+      },
+    },
+    christmas: {
+      when: (m, d) => m === 12 && d <= 26,
+      html() {
+        const out = [];
+        // the light string: a wire sagging in drapes along the top, bulbs hung on it
+        const drapes = 8, perDrape = 4, sag = 10, top = 3;
+        const w = 1000 / drapes;
+        let path = `M0 ${top}`;
+        for (let k = 0; k < drapes; k++) path += ` Q${(k + 0.5) * w} ${top + sag * 2} ${(k + 1) * w} ${top}`;
+        out.push(`<svg class="hd-wire" viewBox="0 0 1000 ${top + sag * 2}" preserveAspectRatio="none"><path d="${path}"/></svg>`);
+        const colors = ['r', 'g', 'y', 'b'];
+        const n = drapes * perDrape;
+        for (let i = 0; i < n; i++) {
+          const u = ((i % perDrape) + 0.5) / perDrape;             // position inside its drape
+          const y = top + sag * 4 * u * (1 - u);                     // on the wire's curve
+          const dur = (1.6 + Math.random() * 1.8).toFixed(2);
+          out.push(`<span class="hd-bulb hd-bulb-${colors[i % colors.length]}" style="left:${(((i + 0.5) / n) * 100).toFixed(2)}%;top:${y.toFixed(1)}px;--tw:${dur}s;--twd:-${(Math.random() * dur).toFixed(2)}s"></span>`);
+        }
+        // snow: soft flakes falling with a little sideways sway, near ones bigger and quicker
+        for (let i = 0; i < 46; i++) {
+          const near = Math.random();
+          const size = (1.6 + near * 3.4).toFixed(1);               // 1.6–5px
+          const dur = Math.round(16 - near * 8 + Math.random() * 4); // 8–20s per fall
+          out.push(`<span class="hd-flake" style="left:${(Math.random() * 100).toFixed(1)}%;--fs:${size}px;--fd:${dur}s;--fdl:-${(Math.random() * dur).toFixed(1)}s;--fo:${(0.45 + near * 0.5).toFixed(2)};--sw:${(6 + Math.random() * 14).toFixed(0)}px;--swd:${(2.5 + Math.random() * 3).toFixed(1)}s;--fy:${(10 + Math.random() * 80).toFixed(0)}%">`
+            + '<span class="hd-flake-sway"></span></span>');
         }
         return out.join('');
       },

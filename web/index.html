@@ -1065,6 +1065,7 @@
           <select id="harv-charfilter" class="form-select filter-select head-filter"></select>
           <input id="harv-search" type="text" class="form-control filter-input head-search" placeholder="Search..."
                  title="Searches nickname, type, resource, planet, and character" autocomplete="off">
+          <button id="harv-service" class="btn btn-sm btn-outline-secondary" title="Which harvesters need power, maintenance or emptying soon — grouped by planet, with what to bring"><i class="fa-solid fa-route"></i> Service run</button>
           <button id="harv-emptyall" class="btn btn-sm btn-outline-secondary" title="Mark every hopper in view emptied — the pulled units get offered to your stockpile"><i class="fa-solid fa-box-open"></i> Empty All</button>
           <button id="harv-packall" class="btn btn-sm btn-outline-secondary" title="Pack up (redeed) every harvester in view — hopper contents offered to your stockpile first"><i class="fa-solid fa-box-archive"></i> Pack All</button>
           <button id="harv-newgroup" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-folder-plus"></i> New Group</button>
@@ -3550,6 +3551,22 @@
   <!-- Add-to-stockpile dialog: optional amount (300k / 4.5m) + optional CPU.
        Cancelling or leaving both blank still stockpiles the resource. -->
   <!-- compact power/maintenance refill dialog: estimate + slider + quick-add pills -->
+  <div id="harv-svc-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card harv-svc-card">
+      <h2>Service run</h2>
+      <div class="harv-svc-ctl">
+        <label for="harv-svc-days">Harvesters that need a visit in</label>
+        <select id="harv-svc-days" class="form-select filter-select"></select>
+      </div>
+      <div id="harv-svc-sum" class="settings-hint harv-svc-sum"></div>
+      <div id="harv-svc-list" class="harv-svc-list"></div>
+      <div class="inv-add-actions">
+        <button id="harv-svc-close" class="btn btn-sm btn-outline-secondary">Close</button>
+        <button id="harv-svc-copy" class="btn btn-sm btn-accent" title="Copy the whole run — planets, what to bring, each stop and its waypoint"><i class="fa-solid fa-copy"></i> Copy trip list</button>
+      </div>
+    </div>
+  </div>
+
   <div id="harv-pool-modal" class="key-gate" hidden>
     <div class="key-gate-card sp-card harv-pool-card">
       <h2 id="harv-pool-title">Set Power</h2>
@@ -4552,6 +4569,7 @@
   <script src="js/insights-profit.js?v=20261101prof"></script>
   <script src="js/purchases.js?v=20261031b"></script>
   <script src="js/harvesters.js?v=20261117ux2"></script>
+  <script src="js/harvesters-service.js?v=20261203svc"></script>
   <script src="js/factories.js?v=20261118stk"></script>
   <script src="js/factories-ready.js?v=20261103dh"></script>
   <script src="js/factories-stock.js?v=20261120min"></script>

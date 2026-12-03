@@ -2457,6 +2457,21 @@ tr.row-detail > td { background: var(--bg-tertiary); padding: 0; }
 
 /* compact refill dialog (power / maintenance / hopper) */
 .harv-pool-card { max-width: 400px; }
+/* service run (Ideas #46) */
+.harv-svc-card { max-width: 860px; width: 92vw; }
+.harv-svc-ctl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.harv-svc-ctl .filter-select { width: auto; }
+.harv-svc-sum { margin-top: 10px; }
+.harv-svc-list { max-height: 60vh; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 14px; }
+.harv-svc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.harv-svc-pname { font-weight: 600; }
+.harv-svc-pmeta { color: var(--text-muted); font-size: 12px; }
+.harv-svc-head .harv-svc-wp { margin-left: auto; }
+.harv-svc-grid td, .harv-svc-grid th { white-space: nowrap; }
+.harv-svc-res { color: var(--text-muted); font-size: 11px; margin-left: 4px; }
+.harv-svc-late { color: var(--danger, #e05555); font-weight: 600; }
+.harv-svc-soon { color: var(--warning, #e0a040); }
+.harv-svc-bring { color: var(--text-muted); font-size: 11px; }
 .harv-pool-now { font-size: 12px; color: var(--text-muted); margin: -4px 0 12px; }
 .harv-pool-now b { color: var(--text-hover); }
 /* native track renders WHITE in WKWebView — draw our own (fill painted via JS gradient) */
@@ -4884,6 +4899,30 @@ tr.top-new td.col-name { color: var(--text-hover); }
   .hd-bat { animation: none; left: var(--x); }
   .hd-bat-bob, .hd-wing, .hd-wisp { animation: none; }
   .hd-wisp { left: calc(50% - var(--ww) / 2); }
+}
+/* December 1–26: a string of lights sagging along the top, bulbs twinkling out of step,
+   and snow drifting down through the band (it fades out with the band's ::after) */
+.hd-wire { position: absolute; left: 0; top: 0; width: 100%; height: 24px; overflow: visible; }
+.hd-wire path { fill: none; stroke: rgba(20, 40, 24, .9); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.hd-bulb { position: absolute; width: 6px; height: 9px; margin-left: -3px; border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%;
+  background: var(--bc); box-shadow: 0 0 6px 2px var(--bg); animation: hd-twinkle var(--tw) ease-in-out var(--twd) infinite alternate; }
+.hd-bulb::before { content: ''; position: absolute; left: 1px; top: -2px; width: 4px; height: 3px; border-radius: 1px; background: #2c3a2e; }
+.hd-bulb-r { --bc: #ff4d4d; --bg: rgba(255, 70, 70, .55); }
+.hd-bulb-g { --bc: #4ddf6a; --bg: rgba(70, 225, 110, .5); }
+.hd-bulb-y { --bc: #ffd34d; --bg: rgba(255, 210, 80, .55); }
+.hd-bulb-b { --bc: #5cb6ff; --bg: rgba(90, 180, 255, .55); }
+@keyframes hd-twinkle { from { opacity: .35; box-shadow: 0 0 2px 0 var(--bg); } to { opacity: 1; box-shadow: 0 0 8px 3px var(--bg); } }
+.hd-flake { position: absolute; top: -8px; width: var(--fs); height: var(--fs); opacity: var(--fo);
+  animation: hd-fall var(--fd) linear var(--fdl) infinite; }
+.hd-flake-sway { display: block; width: 100%; height: 100%; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 255, 255, .85) 45%, rgba(255, 255, 255, 0) 72%);
+  animation: hd-sway var(--swd) ease-in-out infinite alternate; }
+@keyframes hd-fall { from { top: -8px; } to { top: 100%; } }
+@keyframes hd-sway { from { transform: translateX(calc(var(--sw) * -1)); } to { transform: translateX(var(--sw)); } }
+@media (prefers-reduced-motion: reduce) {
+  .hd-bulb { animation: none; opacity: .9; }
+  .hd-flake { animation: none; top: var(--fy); }
+  .hd-flake-sway { animation: none; }
 }
 
 /* ---- Ideas board (ideas.js) ---- */

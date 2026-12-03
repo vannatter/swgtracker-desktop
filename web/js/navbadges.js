@@ -17,7 +17,7 @@ const PAGE_BADGES = {
   prices: { tag: 'updated', since: '2026-11-16' },
   lab: { tag: 'updated', since: '2026-12-03' },
   insights: { tag: 'updated', since: '2026-11-17' },
-  harvesters: { tag: 'updated', since: '2026-11-17' },
+  harvesters: { tag: 'updated', since: '2026-12-03' },
   upkeep: { tag: 'updated', since: '2026-11-12' },
   schematics: { tag: 'updated', since: '2026-11-24' },
   inventory: { tag: 'updated', since: '2026-11-18' },

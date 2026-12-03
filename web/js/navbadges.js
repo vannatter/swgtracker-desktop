@@ -15,7 +15,7 @@ const PAGE_BADGES = {
   quests: { tag: 'updated', since: '2026-11-05' },
   settings: { tag: 'updated', since: '2026-11-07' },
   prices: { tag: 'updated', since: '2026-11-16' },
-  lab: { tag: 'updated', since: '2026-11-16' },
+  lab: { tag: 'updated', since: '2026-12-03' },
   insights: { tag: 'updated', since: '2026-11-17' },
   harvesters: { tag: 'updated', since: '2026-11-17' },
   upkeep: { tag: 'updated', since: '2026-11-12' },
@@ -28,7 +28,7 @@ const PAGE_BADGES = {
   resources: { tag: 'updated', since: '2026-11-20' },
   alerts: { tag: 'updated', since: '2026-11-18' },
   stockpile: { tag: 'updated', since: '2026-11-20' },
-  factories: { tag: 'updated', since: '2026-11-18' },
+  factories: { tag: 'updated', since: '2026-12-03' },
 };
 const NAV_BADGE_DAYS = 30;
 const NAV_BADGE_KEY = 'nav-badges-seen';

@@ -569,6 +569,8 @@ function renderScdTable() {
 
 function renderSchematicPage(s) {
   scdState.schematic = s;
+  // the Lab only has something to do when there are resource slots to fill
+  $('#scd-lab').hidden = !(s.resourcesNeeded || []).some((r) => safeInt(r.units) > 0);
 
   // Breadcrumb — every level navigates: Schematics (all) › Parent (profession
   // filter) › Category (exact subcategory filter) › Name
@@ -1248,6 +1250,11 @@ function initSchematicPage() {
     if (cb.checked) scdState.activeFormulas.add(cb.dataset.scdfid);
     else scdState.activeFormulas.delete(cb.dataset.scdfid);
     refetchScdBest();
+  });
+
+  // Open in Lab (Ideas #75) — a fresh experiment on this schematic
+  $('#scd-lab').addEventListener('click', () => {
+    if (scdState.id && typeof labOpenWith === 'function') labOpenWith(scdState.id, scdState.schematic?.schematicName);
   });
 
   // Hide/Show Mustafar resources — re-fetch with the server-side mustafar filter

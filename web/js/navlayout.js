@@ -5,7 +5,9 @@
    between folders or to the top level and drag folders to reorder. Reset puts the
    HTML default back. Pages added in a later version slot into their default spot.
 
-   layout = { entries: [ { page: 'home' } | { group: 'galaxy', label, icon, items: ['pulse', …] } … ] }
+   layout = { entries: [ { page: 'home' } | { group: 'galaxy', label, icon, items: ['pulse', …] } … ], hidden: ['decor', …] }
+   hidden = pages you've taken out of the menu (Ideas #71, Murt_88): the eye in Edit mode.
+   They stay reachable by search and shortcuts; Edit mode shows them dimmed to bring back.
    Folders carry their label + icon (the HTML's for built-ins, yours for ones you create:
    group ids 'custom-<n>'). Rename / re-icon any folder; custom ones can be deleted. */
 
@@ -32,7 +34,30 @@ function navLayoutFromDom() {
     if (li.dataset.group && cur && cur.group === li.dataset.group) cur.items.push(li.dataset.page);
     else { cur = null; entries.push({ page: li.dataset.page }); }
   });
-  return { entries };
+  const hidden = [...document.querySelectorAll('.app-sidebar .nav-list > li.nav-item.nav-hidden[data-page]')].map((li) => li.dataset.page);
+  return { entries, hidden };
+}
+
+// Home and Settings can't be hidden — Settings is where the menu editor lives
+const NAV_UNHIDEABLE = new Set(['home', 'settings']);
+// a folder whose pages are all hidden drops out of the menu too
+function navHideSync() {
+  document.querySelectorAll('.app-sidebar .nav-group-head[data-navgroup]').forEach((h) => {
+    const its = [...document.querySelectorAll(`.app-sidebar .nav-item[data-group="${h.dataset.navgroup}"]`)];
+    h.classList.toggle('nav-allhidden', its.length > 0 && its.every((li) => li.classList.contains('nav-hidden')));
+  });
+}
+function navHideBtns() {
+  document.querySelectorAll('.app-sidebar .nav-list > li.nav-item[data-page]').forEach((li) => {
+    if (NAV_UNHIDEABLE.has(li.dataset.page) || li.querySelector('[data-navhide]')) return;
+    li.insertAdjacentHTML('beforeend', '<a role="button" class="nav-hide-btn" data-navhide title="Hide from the menu"><i class="fa-solid fa-eye"></i></a>');
+  });
+}
+function navHidePaint(li) {
+  const b = li.querySelector('[data-navhide]'); if (!b) return;
+  const off = li.classList.contains('nav-hidden');
+  b.title = off ? 'Hidden — click to show it in the menu again' : 'Hide from the menu';
+  b.innerHTML = `<i class="fa-solid ${off ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
 }
 
 // saved layout + anything the default knows that the saved one doesn't (new pages/folders)
@@ -58,6 +83,7 @@ function navLayoutMerge(saved) {
     if (!g) { g = { group: e.group, label: e.label, icon: e.icon, items: [] }; out.entries.push(g); placedGroups.add(e.group); }
     e.items.forEach((p) => { if (!placed.has(p)) { g.items.push(p); placed.add(p); } });
   });
+  out.hidden = (saved && Array.isArray(saved.hidden) ? saved.hidden : []).filter((p) => pages.has(p) && !NAV_UNHIDEABLE.has(p));
   return out;
 }
 
@@ -94,6 +120,9 @@ function navLayoutApply(layout) {
     }
   });
   ul.appendChild(frag);
+  const hid = new Set(layout.hidden || []);
+  Object.entries(items).forEach(([p, li]) => { li.classList.toggle('nav-hidden', hid.has(p)); navHidePaint(li); });
+  navHideSync();
   Object.keys(heads).forEach((g) => { if (g.startsWith('custom-') && !keepHeads.has(g)) heads[g].remove(); }); // deleted / reset-away folders
   if (typeof syncNavGroupDots === 'function') syncNavGroupDots();
   if (typeof navSearchApply === 'function' && $('#nav-search') && $('#nav-search').value) navSearchApply();
@@ -181,6 +210,7 @@ function navFolderDelete() {
 function initNavLayout() {
   // built-in heads get the shared markup (edit tools included); their HTML label/icon is the default
   document.querySelectorAll('.app-sidebar .nav-group-head').forEach((h) => navHeadFill(h, navHeadLabel(h), navHeadIcon(h)));
+  navHideBtns();
   navLayoutState.def = navLayoutFromDom();
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('nav_layout') || 'null'); } catch (_) {}
@@ -218,6 +248,12 @@ function initNavLayout() {
   ul.addEventListener('click', (e) => {
     if (!navLayoutState.editing) return;
     e.stopPropagation(); e.preventDefault();
+    const hb = e.target.closest('[data-navhide]');
+    if (hb) {
+      const li = hb.closest('.nav-item[data-page]');
+      if (li) { li.classList.toggle('nav-hidden'); navHidePaint(li); navHideSync(); navLayoutSave(); }
+      return;
+    }
     const ed = e.target.closest('[data-navedit]'); const del = e.target.closest('[data-navdel]');
     const head = e.target.closest('.nav-group-head');
     if (ed && head) navFolderDialog(head.dataset.navgroup);

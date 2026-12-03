@@ -734,6 +734,17 @@ function labAutoPick(mode) {
 
 // ---- schematic loading ----
 
+// "Open in Lab" from a schematic page or a My Schematics entry (Ideas #75, Canda):
+// a fresh, unsaved experiment on that schematic — try spawns before committing.
+// The Lab's first load ends on its home view, so finish it before switching.
+async function labOpenWith(id, name) {
+  if (!safeInt(id)) return;
+  if (!loadedPages.has('lab')) { loadedPages.add('lab'); await loadLab(); }
+  showPage('lab');
+  $('#lab-new').click();            // same blank slate as + New experiment
+  await labLoadSchematic(id, name || '');
+}
+
 async function labLoadSchematic(id, name) {
   labState.schematic = { id: safeInt(id), name };
   labState.detail = null;

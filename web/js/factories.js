@@ -288,6 +288,29 @@ function facUpdateViewToggle() {
   btn.title = grid ? 'Switch to card view' : 'Switch to grid view';
 }
 
+// A re-render rebuilds every card, which used to drop the caret — tabbing
+// Product → Duration → … landed nowhere (Ideas #70, Canda). Remember which
+// card field had focus (by factory + field) and put it back afterwards.
+const FAC_FOCUS_ATTRS = ['data-facfield', 'data-facwp', 'data-fachistq'];
+function facFocusKey() {
+  const el = document.activeElement;
+  const card = el && el.closest && el.closest('#fac-list [data-facid]');
+  if (!card) return null;
+  const attr = FAC_FOCUS_ATTRS.find((a) => el.hasAttribute(a));
+  if (!attr) return null;
+  let sel = null;
+  try { sel = el.selectionStart != null ? [el.selectionStart, el.selectionEnd] : null; } catch (_) { /* select/checkbox */ }
+  return { id: card.dataset.facid, attr, val: el.getAttribute(attr), sel };
+}
+function facFocusRestore(k) {
+  if (!k) return;
+  const card = document.querySelector(`#fac-list [data-facid="${CSS.escape(k.id)}"]`);
+  const el = card && card.querySelector(`[${k.attr}="${CSS.escape(k.val)}"]`);
+  if (!el || el.disabled) return;
+  el.focus({ preventScroll: true });
+  if (k.sel) { try { el.setSelectionRange(k.sel[0], k.sel[1]); } catch (_) { /* not a text input */ } }
+}
+
 function renderFactories() {
   // never re-render mid-press: clicking Start right after typing a value fires
   // blur → change → render, which destroyed the button under the cursor and
@@ -311,6 +334,7 @@ function renderFactories() {
     ? facState.items.filter((f) => facTags(f).includes(facState.tagFilter))
     : facState.items;
   const sections = grpSections(facState.groups, items, (f) => f.group_id);
+  const keep = facFocusKey();
 
   if (facState.view === 'grid') {
     // the edit dialog hosts the regular card and lives INSIDE #fac-list so
@@ -334,6 +358,7 @@ function renderFactories() {
         : body;
     }).join('');
   }
+  facFocusRestore(keep);
   facUpdateViewToggle();
   facCacheForNotify();
   facSyncSel();
@@ -610,7 +635,7 @@ function initFactories() {
       f.x = m.length > 0 ? parseInt(m[0], 10) : null;
       f.y = m.length > 1 ? parseInt(m[1], 10) : null;
       facSaveSoon(f);
-      renderFactories();
+      setTimeout(renderFactories, 0);
       return;
     }
     const field = e.target.dataset.facfield;
@@ -623,7 +648,9 @@ function initFactories() {
     if (field === 'product') f.schematic_id = '';   // a new product = match its schematic afresh
     facSaveSoon(f);
     // change (not input) = a committed edit, so a re-render never fights typing
-    if (['time_value', 'time_unit', 'quantity', 'group_id', 'owner', 'tags', 'planet'].includes(field)) renderFactories();
+    // deferred a tick: a Tab out of the field fires change BEFORE focus moves,
+    // so rendering now would destroy the field focus is heading to (Ideas #70)
+    if (['time_value', 'time_unit', 'quantity', 'group_id', 'owner', 'tags', 'planet'].includes(field)) setTimeout(renderFactories, 0);
     if (field === 'notify_desktop') facCacheForNotify();
     if (field === 'product' && typeof facReadyPaint === 'function') facReadyPaint();
   });

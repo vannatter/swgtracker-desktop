@@ -615,6 +615,7 @@ async function openMySchematicPage(item) {
   mysdState.analysis = null;
   mysdState.stockedByType = null;
   mysdState.calcRendered = false; // fresh calc for the new schematic
+  $('#mysd-lab').hidden = !safeInt(item.schematic_id);
   showPage('myschematic');
   mysdSelectTab('ingredients'); // always land on the grid
 
@@ -1766,6 +1767,9 @@ function initMySchematics() {
     showPage('factories');
   });
 
+  $('#mysd-lab').addEventListener('click', () => {
+    if (mysdState.item && typeof labOpenWith === 'function') labOpenWith(mysdState.item.schematic_id, mysdState.item.name);
+  });
   $('#mysd-open-schem').addEventListener('click', () => {
     if (mysdState.item) openSchematicPage(String(mysdState.item.schematic_id), mysdState.item.name);
   });

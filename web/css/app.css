@@ -4727,6 +4727,14 @@ tr.gx-rowlink:hover .gx-detail-link { color: var(--text-hover); } /* hover brigh
 .nav-head-tools a:hover { color: var(--text-hover); }
 .app-sidebar.nav-editing .nav-head-tools { display: inline-flex; }
 .app-sidebar.collapsed .nav-head-tools { display: none !important; }
+/* hidden pages (Ideas #71): gone from the menu; Edit mode shows them dimmed with the eye to bring back */
+.app-sidebar:not(.nav-editing) .nav-item.nav-hidden, .app-sidebar:not(.nav-editing) .nav-group-head.nav-allhidden { display: none !important; }
+.app-sidebar.nav-editing .nav-item.nav-hidden { opacity: .4; }
+.nav-hide-btn { display: none; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 10px; cursor: pointer; }
+.app-sidebar.nav-editing .nav-item .nav-pill, .app-sidebar.nav-editing .nav-item .nav-key { display: none !important; } /* the eye owns the right edge while editing */
+.nav-hide-btn:hover { color: var(--text-hover); }
+.app-sidebar.nav-editing .nav-hide-btn { display: inline-block; }
+.app-sidebar.collapsed .nav-hide-btn { display: none !important; }
 /* folder dialog */
 .navfolder-card { max-width: 460px; }
 .navfolder-icons { display: grid; grid-template-columns: repeat(11, 1fr); gap: 6px; margin-top: 4px; }

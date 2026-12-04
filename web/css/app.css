@@ -2928,7 +2928,7 @@ tr.row-detail > td { background: var(--bg-tertiary); padding: 0; }
 .sb-draftmain { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--text-primary); }
 .sb-draftage { color: var(--text-muted); font-size: 12px; }
 .sb-chip { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted);
-  border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
+  border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; white-space: nowrap; flex-shrink: 0; }
 .sb-chip-pub { color: #45e97e; border-color: #45e97e; }
 .sb-savestate { color: var(--text-muted); font-size: 12px; }
 .sb-errors { background: rgba(226, 67, 80, .08); border: 1px solid var(--accent); border-radius: 8px;
@@ -3562,6 +3562,14 @@ body.dev-mode .scd-hiddenrow { display: block; opacity: .55; }
 .sch-review-cat { color: var(--text-muted); flex: 1; }
 .sch-review-votes { color: var(--text-muted); font-size: 12px; }
 .sb-chip-todo { color: var(--q-accept); border-color: var(--q-accept); }
+.sch-review-votes { white-space: nowrap; }
+@media (max-width: 720px) {
+  .sch-review-head { flex-wrap: wrap; row-gap: 4px; }
+  .sch-review-head .al-comm-sub { flex-basis: 100%; }
+  .sch-review-row { flex-wrap: wrap; row-gap: 6px; gap: 8px; padding: 10px 4px; }
+  .sch-review-row > b { flex-basis: 100%; }
+  .sch-review-cat { flex: 1 1 auto; }
+}
 /* review button owns the right-dock; when it's hidden the builder button
    inherits the push so the head never collapses left */
 #sch-review-btn[hidden] + #schem-builder-btn { margin-left: auto; }

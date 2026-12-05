@@ -1237,9 +1237,15 @@ async function labLoadExperiment(e) {
     });
     labRenderPriorities();
   }
+  // a schematic can take the same class twice (Interplanetary Survey Droid: two
+  // Chemical slots) — match slot name + class, each slot once, so the second
+  // pick no longer lands on the first slot and leaves its own empty (Murt_88)
+  const used = new Set();
   for (const p of e.picks || []) {
-    const slot = labState.slots.find((s) => s.code === String(p.code));
+    const free = labState.slots.filter((s) => !used.has(s) && s.code === String(p.code));
+    const slot = free.find((s) => s.label === p.slot) || free[0];
     if (slot) {
+      used.add(slot);
       slot.pick = slot.pool.find((r) => String(r.id) === String(p.id)) || null;
       slot.collapsed = !!slot.pick;
     }

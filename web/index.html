@@ -94,6 +94,7 @@
           <span id="nav-harv-pill" class="nav-pill" title="Full hoppers waiting to be emptied" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="factories" data-group="structures"><i class="fa-solid fa-industry"></i> Factories
           <span id="nav-fac-pill" class="nav-pill" title="Finished runs ready to collect" hidden></span></li>
+        <li class="nav-item nav-group-item" data-page="signs" data-group="structures" title="Colour your structure signs"><i class="fa-solid fa-signs-post"></i> Signs</li>
         <li class="nav-group-head" data-navgroup="tools"><i class="fa-solid fa-toolbox"></i> Tools <i class="fa-solid fa-caret-down nav-group-caret"></i><span class="nav-group-dot" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="characters" data-group="tools"><i class="fa-solid fa-user-group"></i> Characters</li>
         <li class="nav-item nav-group-item" data-page="monitor" data-group="tools"><i class="fa-solid fa-envelope"></i> Mail</li>
@@ -1956,6 +1957,71 @@
               </div>
               <textarea id="note-f-content" class="notes-content" spellcheck="false"
                         placeholder="Waypoints, customer notes, shopping lists — anything you want at hand."></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-signs" class="page">
+        <div class="page-head">
+          <h1>Signs</h1>
+          <i class="fa-solid fa-circle-info info-tip"
+             title="Colour your house, shop and harvester names. Type the sign, pick letters on the sign (or select them in the text box) and click a colour or apply an effect (fades, there and back, alternate, by word, sparkle, presets like Chrome and Gold), then Copy for game — in game open the structure's radial menu, choose Set Name and paste. The game reads \#RRGGBB colour codes (each runs until the next) and \n for a new line. Saved signs keep their earlier versions and stay on this machine."></i>
+          <input id="signs-search" type="text" class="form-control filter-input head-search head-right" placeholder="Search..." autocomplete="off">
+          <button id="signs-new" class="btn btn-sm btn-accent"><i class="fa-solid fa-plus"></i> New Sign</button>
+        </div>
+        <div id="signs-layout" class="notes-layout">
+          <div class="notes-side">
+            <div id="signs-list"></div>
+          </div>
+          <div class="notes-main sign-main">
+            <div class="notes-editor-head">
+              <input id="sign-f-title" class="form-control filter-input notes-title" placeholder="Label it for yourself (optional) — e.g. Main house" autocomplete="off" maxlength="60">
+              <button id="sign-dup" class="btn btn-sm btn-outline-secondary" title="Save a copy of this sign to start a variation"><i class="fa-regular fa-clone"></i> Duplicate</button>
+              <button id="sign-del" class="btn btn-icon" title="Delete this sign" hidden><i class="fa-solid fa-trash-can"></i></button>
+              <button id="sign-copy" class="btn btn-sm btn-outline-secondary" title="Copy the game text — then radial menu → Set Name and paste"><i class="fa-solid fa-copy"></i> Copy for game</button>
+              <button id="sign-save" class="btn btn-sm" disabled title="Save to your sign library (Ctrl/⌘+S)"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+            </div>
+            <div class="sign-split">
+              <div class="sign-col">
+                <div class="ins-panel sign-panel">
+                  <div class="ins-panel-head"><h2>Sign</h2>
+                    <div id="sign-bgs" class="sign-bgs" title="Preview background only — in game it's the sign you placed"></div></div>
+                  <div class="sign-board"><div id="sign-preview" class="sign-preview"></div></div>
+                  <div id="sign-hint" class="sign-hint"></div>
+                  <textarea id="sign-f-text" class="form-control filter-input sign-text" rows="2" spellcheck="false"
+                            placeholder="Type your sign — Enter starts a new line"></textarea>
+                  <div id="sign-count" class="sign-count"></div>
+                </div>
+                <div class="ins-panel sign-panel">
+                  <div class="ins-panel-head"><h2>Game text</h2><span class="ins-sub">paste an existing sign here to edit it</span></div>
+                  <input id="sign-f-code" type="text" class="form-control filter-input sign-code" spellcheck="false" autocomplete="off"
+                         placeholder="\#FF0000Welcome to\n\#00FFFFMy Home">
+                  <details id="sign-versions" class="sign-versions" hidden>
+                    <summary>Earlier versions (<span id="sign-versions-n">0</span>)</summary>
+                    <div id="sign-versions-list"></div>
+                  </details>
+                </div>
+              </div>
+              <div id="sign-colours-panel" class="ins-panel sign-panel sign-colours">
+                <div class="ins-panel-head" title="Colours go on the picked letters — or the whole sign if none are picked"><h2>Colours</h2></div>
+                <div id="sign-swatches"></div>
+                <div id="sign-custom-box">
+                  <div id="sign-custom-label" class="sign-sw-label">My colours</div>
+                  <div class="sign-swatches">
+                    <span id="sign-custom-list" class="sign-swatches-inline"></span>
+                    <label class="sign-swatch sign-swatch-add" title="Add your own colour"><input type="color" id="sign-custom" value="#ffffff"><i class="fa-solid fa-plus"></i></label>
+                  </div>
+                </div>
+                <div id="sign-fx-panel" class="sign-fx">
+                  <div class="ins-panel-head" title="Spreads colours across the picked letters (or the whole sign). Each letter gets its own code, so effects make the paste longer.">
+                    <h2>Effects</h2><select id="sign-fx-mode" class="form-select filter-select sign-fx-select"></select></div>
+                  <div class="sign-fx-colrow"><div id="sign-fx-stops" class="sign-fx-stops"></div></div>
+                  <div id="sign-fx-bar" class="sign-fx-bar"></div>
+                  <div id="sign-fx-presets" class="sign-fx-presets"></div>
+                  <button id="sign-fade-go" type="button" class="btn btn-sm btn-outline-secondary sign-fx-go"><i class="fa-solid fa-wand-magic-sparkles"></i> Apply effect</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -4583,6 +4649,7 @@
   <script src="js/mail.js?v=20261117ux2"></script>
   <script src="js/isd.js?v=20261117nest"></script>
   <script src="js/notes.js?v=20261022es"></script>
+  <script src="js/signs.js?v=20261204tight2"></script>
   <script src="js/macro_commands.js?v=20261012a"></script>
   <script src="js/macros.js?v=20261022es"></script>
   <script src="js/aliases.js?v=20261022es"></script>

@@ -98,6 +98,7 @@ const PAGE_LOADERS = {
   upkeep: () => loadVendorUpkeep(),
   alerts: () => loadAlerts(),
   notes: () => loadNotes(),
+  signs: () => loadSigns(),
   macros: () => loadMacros(),
   aliases: () => loadAliases(),
   schembuilder: () => loadSchemBuilder(),
@@ -1393,6 +1394,7 @@ async function boot() {
   initScanner();
   initFactories();
   initNotesPage();
+  if (typeof initSignsPage === "function") initSignsPage();
   initIdeas();
   initPriceGuide();
   initMacros();

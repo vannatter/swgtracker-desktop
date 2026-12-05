@@ -370,9 +370,12 @@ async function schemCalcRender(host, item) {
     });
   }
 
+  // The host is reused for every schematic opened, so the listeners are wired
+  // once but always dispatch to the newest render's handlers — the first
+  // schematic's model/store used to stay bound (Artho: "Cannot set properties
+  // of undefined (setting 'included')" after opening another schematic).
   function bind() {
-    if (host._scWired) return; host._scWired = true;
-    host.addEventListener('click', async (e) => {
+    const onClick = async (e) => {
       const pb = e.target.closest('.sc-pickbtn');
       if (pb) { openPick(model.resources[+pb.dataset.pick]); return; }
       const exp = e.target.closest('.sc-expand');
@@ -383,8 +386,8 @@ async function schemCalcRender(host, item) {
         if (bd) { bd.hidden = !c.expanded; const td = bd.querySelector('td'); if (td) td.innerHTML = c.expanded ? breakdownHtml(c) : ''; }
         return;
       }
-    });
-    host.addEventListener('change', async (e) => {
+    };
+    const onChange = async (e) => {
       if (e.target.classList.contains('sc-opt')) {
         const c = model.components[+e.target.closest('tr').dataset.ci];
         c.included = e.target.checked; store.opt[c.id] = c.included; save(); refresh();
@@ -394,8 +397,8 @@ async function schemCalcRender(host, item) {
         store.comp[c.id] = c.craftId; save();
         await ensureTree(c.craftId, 1, [sid]); c.cost = craftCostCached(c.craftId, 1, [sid]); c.expanded = false; render();
       }
-    });
-    host.addEventListener('input', (e) => {
+    };
+    const onInput = (e) => {
       if (e.target.classList.contains('sc-myprice')) {
         const r = model.resources[+e.target.closest('tr').dataset.ri];
         r.myCpu = safeInt(e.target.value); store.myprice[r.gk] = r.myCpu; save(); refresh();
@@ -413,7 +416,10 @@ async function schemCalcRender(host, item) {
         const mn = host.querySelector('.sc-run-my'); if (mn) mn.textContent = fmtNum(t.my * model.runs);
         const mk = host.querySelector('.sc-run-mkt'); if (mk) mk.textContent = fmtNum(t.mkt * model.runs);
       }
-    });
+    };
+    host._scH = { click: onClick, change: onChange, input: onInput };
+    if (host._scWired) return; host._scWired = true;
+    ['click', 'change', 'input'].forEach((t) => host.addEventListener(t, (e) => host._scH[t](e)));
   }
 
   await scRateRestore();

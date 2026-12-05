@@ -2863,6 +2863,71 @@ tr.row-detail > td { background: var(--bg-tertiary); padding: 0; }
 .notes-none { color: var(--text-muted); flex: 1; display: flex; align-items: center; justify-content: center; }
 .notes-none[hidden] { display: none; }
 .notes-layout[hidden] { display: none; }
+/* ---- Signs page (structure name colours) ---- */
+.page.active > #signs-layout { flex: 1 1 auto; min-height: 0; }
+#signs-list { overflow-y: auto; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.sign-main { gap: 12px; overflow-y: auto; }
+.sign-list-preview { background: #0b0d10; border-radius: 4px; padding: 3px 7px; white-space: pre; }
+.notes-item-sel .sign-list-preview { color: inherit; }
+.sign-split { display: flex; gap: 12px; align-items: flex-start; }
+.sign-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.sign-panel.ins-panel { margin-bottom: 0; padding: 12px 14px; }
+.sign-panel .ins-panel-head { cursor: default; align-items: center; margin-bottom: 10px; min-height: 26px; }
+.sign-colours { flex: 0 0 262px; }
+.sign-board { background: linear-gradient(#3a2c1e, #2a1f15); border: 1px solid #5a4630; border-radius: 6px; padding: 8px; }
+.sign-preview { background: #0b0d10; border: 1px solid #000; border-radius: 4px; padding: 12px 16px; min-height: 52px;
+  font-size: 22px; font-weight: 600; line-height: 1.3; text-align: center; white-space: pre-wrap; word-break: break-word;
+  user-select: none; -webkit-user-select: none; cursor: text; }
+.sign-preview [data-i] { border-radius: 2px; }
+.sign-preview .sign-ch-pick { background: rgba(255,255,255,.22); box-shadow: 0 2px 0 var(--accent); }
+.sign-placeholder { color: var(--text-muted); font-weight: 400; font-style: italic; }
+.sign-br-mark { color: var(--text-muted); font-weight: 400; padding: 0 4px; }
+.sign-hint { color: var(--text-muted); font-size: 12px; margin: 6px 0 8px; }
+.sign-hint b { color: var(--text); }
+.sign-pick-clear { background: none; border: 0; padding: 0 0 0 6px; color: var(--accent); font-size: 12px; cursor: pointer; }
+.sign-pick-clear:hover { text-decoration: underline; }
+.sign-bgs { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.sign-bg { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-input); color: var(--text-muted); font-size: 12px; font-weight: 400; cursor: pointer; }
+.sign-bg span { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); }
+.sign-bg input { width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.sign-bg:hover { color: var(--text); }
+.sign-bg.is-on { border-color: var(--accent); color: var(--text); }
+.sign-text.form-control.filter-input { width: 100%; max-width: none; resize: vertical; font-size: 14px; line-height: 1.4; min-height: 50px; }
+.sign-count { color: var(--text-muted); font-size: 12px; margin-top: 6px; }
+.sign-code.filter-input { width: 100%; max-width: none; }
+.sign-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.sign-sw-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 0 0 5px; }
+.sign-sw-label .sign-pick-clear { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 11px; padding-left: 8px; }
+.sign-swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.sign-swatches-inline { display: contents; }
+.sign-swatch { width: 22px; height: 22px; border-radius: 4px; border: 1px solid rgba(255,255,255,.25); padding: 0; cursor: pointer; flex: 0 0 auto; }
+.sign-swatch:hover { transform: scale(1.15); }
+.sign-swatch-wrap { position: relative; width: 22px; height: 22px; }
+.sign-swatch-x { position: absolute; top: -6px; right: -6px; width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--bg-card); color: var(--text-muted); font-size: 9px; line-height: 14px; display: none; cursor: pointer; box-shadow: 0 0 0 1px var(--border); }
+.sign-swatch-wrap:hover .sign-swatch-x { display: block; }
+.sign-swatch-x:hover { color: var(--text); }
+.sign-swatch-add { position: relative; display: inline-flex; align-items: center; justify-content: center; background: var(--bg-input); border-style: dashed; color: var(--text-muted); font-size: 10px; overflow: hidden; }
+.sign-swatch-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.sign-swatch-add:hover { color: var(--text); }
+.sign-fx { border-top: 1px solid var(--border); margin: 2px -14px 0; padding: 10px 14px 0; }
+.sign-fx-select.form-select.filter-select { margin-left: auto; width: 130px; min-width: 0; max-width: 130px; height: 26px; font-size: 12px; padding: 1px 26px 1px 8px; }
+.sign-fx-stops { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.sign-fx-stop { width: 26px; height: 24px; }
+.sign-fade-col { width: 26px; height: 24px; padding: 1px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-input); cursor: pointer; }
+.sign-fade-arrow { color: var(--text-muted); font-size: 9px; }
+.sign-fx-add { width: 24px; height: 24px; }
+.sign-fx-bar { height: 8px; border-radius: 4px; border: 1px solid var(--border); margin: 8px 0; }
+.sign-fx-presets { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+.sign-fx-dot { width: 19px; height: 19px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); padding: 0; cursor: pointer; }
+.sign-fx-dot:hover { transform: scale(1.15); }
+.sign-fx-go { width: 100%; justify-content: center; }
+.sign-versions { margin-top: 10px; }
+.sign-versions summary { cursor: pointer; color: var(--text-muted); font-size: 12px; }
+#sign-versions-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.sign-version { display: flex; align-items: center; gap: 10px; }
+.sign-version-preview { flex: 1; min-width: 0; background: #0b0d10; border-radius: 4px; padding: 4px 8px; white-space: pre; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.sign-version-at { color: var(--text-muted); font-size: 12px; }
 .res-wpmark { color: var(--accent-green); font-size: 9px; margin-left: 3px; }
 .notes-gamebar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; color: var(--text-muted); font-size: 13px; }
 .notes-gamebar .filter-select { width: auto; max-width: 320px; }

@@ -49,9 +49,9 @@ function alRuleSentence(r) {
   if (statBits.length) bits.push(statBits.join(', '));
   if (r.schematic_id && (r.rank_max || r.quality_min)) {
     const sBits = [];
-    if (r.rank_max) sBits.push(`top ${r.rank_max}`);
+    if (r.rank_max) sBits.push(`top ${r.rank_max} all-time`);
     if (r.quality_min) sBits.push(`quality ≥ ${r.quality_min}`);
-    bits.push(`${sBits.join(' / ')} for ${r.schematic_name || `schematic #${r.schematic_id}`}`);
+    bits.push(`${sBits.join(' or ')} for ${r.schematic_name || `schematic #${r.schematic_id}`}`);
   }
   return bits.join(' · ') || 'any spawn';
 }

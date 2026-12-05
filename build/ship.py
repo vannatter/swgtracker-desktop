@@ -123,6 +123,26 @@ def changed_files() -> list[str]:
     return [line[3:].split(" -> ")[-1].strip('"') for line in out.splitlines() if line.strip()]
 
 
+def stale_cache_tokens(files: list[str]) -> list[str]:
+    """Changed web/ css/js files whose ?v= token in index.html is the same as in HEAD.
+    The webview caches those files by URL, so a player who applies the bundle
+    mid-session keeps running the OLD copy next to the new index.html — that broke
+    the Signs page on 2026.12.04.1 (fresh signs.js, stale app.js/app.css)."""
+    idx_now = (ROOT / "web" / "index.html").read_text()
+    head = run("git", "show", "HEAD:web/index.html", check=False)
+    idx_head = head.stdout if head.returncode == 0 else ""
+    stale = []
+    for f in files:
+        if not f.startswith("web/") or not f.endswith((".js", ".css")):
+            continue
+        ref = re.escape(f[len("web/"):])
+        now = re.search(ref + r"\?v=([^\"']+)", idx_now)
+        was = re.search(ref + r"\?v=([^\"']+)", idx_head)
+        if now and was and now.group(1) == was.group(1):
+            stale.append(f"{f} (still ?v={now.group(1)})")
+    return stale
+
+
 def classify(files: list[str]) -> tuple[bool, bool]:
     ui = any(f.startswith(UI_PATHS) for f in files)
     shell = any(f.startswith(SHELL_PATHS) for f in files)
@@ -173,6 +193,14 @@ def main() -> int:
         print("nothing to ship — working tree is clean")
         return 0
     ui, shell = classify(files)
+    stale = stale_cache_tokens(files)
+    if stale:
+        print("these changed files still have their old ?v= token in web/index.html —")
+        print("players who apply the bundle mid-session would keep the cached old copy:")
+        for f in stale:
+            print(f"  {f}")
+        print("bump each token, then ship again")
+        return 1
     if args.version:
         shell = True  # an explicit version IS a shell release, whatever changed
     version = current_version()

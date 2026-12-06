@@ -5582,6 +5582,13 @@ body.inv-pdragging, body.inv-pdragging * { cursor: grabbing !important; user-sel
 @media (max-width: 768px) { .hm-fund-headtotal { flex-basis: 100%; order: 5; } .hm-fund-head { flex-wrap: wrap; } .hm-fund-headline { text-align: left; } }
 .hm-fund-caret { flex: none; color: var(--text-muted); transition: transform .15s; }
 #home-fund.collapsed .hm-fund-caret { transform: rotate(-90deg); }
+
+/* Expand / Collapse pill on the fund head (the year's covered → it starts folded) */
+.hm-fund-expand { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.hm-fund-head:hover .hm-fund-expand { color: var(--text-primary); border-color: var(--accent); }
+.hm-fund-xo { display: none; }
+.hm-fund.collapsed .hm-fund-xo, #home-fund.collapsed .hm-fund-xo { display: inline; }
+.hm-fund.collapsed .hm-fund-xc, #home-fund.collapsed .hm-fund-xc { display: none; }
 #home-fund:not(.collapsed) .hm-fund-headtotal { display: none; }
 .hm-fund-why p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; color: color-mix(in srgb, var(--text-primary) 88%, transparent); }
 .hm-fund-why p:last-child { margin-bottom: 0; }

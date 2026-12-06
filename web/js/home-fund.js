@@ -57,7 +57,9 @@ function homeFundRender() {
     return `<span class="hm-fund-s${fill >= 100 ? ' full' : fill > 0 ? ' part' : ''}" title="${tip}"><i style="width:${fill}%"></i></span>`;
   }).join('');
   const segLbl = MN.map((m) => `<span>${m[0]}</span>`).join('');
-  const folded = (() => { try { return localStorage.getItem(`homeFundFolded:${year}`) === '1'; } catch (_) { return false; } })();
+  // once the whole year is covered it starts folded for everyone, every time — Expand opens it (Dustin, 2026-12-05)
+  const funded = months >= 12;
+  const folded = funded || (() => { try { return localStorage.getItem(`homeFundFolded:${year}`) === '1'; } catch (_) { return false; } })();
   const notes = (d.notes || []).map((x) => `<figure class="hm-fund-note">
       <blockquote>${escapeHtml(x.message)}</blockquote>
       <figcaption>— ${escapeHtml(x.name || 'Anonymous')} <span>${new Date(safeInt(x.created) * 1000).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span></figcaption>
@@ -68,13 +70,13 @@ function homeFundRender() {
       <span class="hm-fund-badge"><i class="fa-solid fa-heart"></i></span>
       <span class="hm-fund-titles">
         <span class="hm-fund-kicker">${year} server fund · until Dec 31</span>
-        <span class="hm-fund-h">Help keep SWG Tracker running in ${year}</span>
+        <span class="hm-fund-h">${funded ? `${year} is covered — thank you, supporters!` : `Help keep SWG Tracker running in ${year}`}</span>
       </span>
       <span class="hm-fund-headtotal">
         <span class="hm-fund-headline"><b>${money(raised)}</b> of ${money(fullYear)} · ${full} of 12 months</span>
         <span class="hm-fund-headbar"><span style="width:${all}%"></span><i style="left:${(goal / Math.max(1, fullYear) * 100).toFixed(1)}%"></i></span>
       </span>
-      <i class="fa-solid fa-chevron-down hm-fund-caret"></i>
+      <span class="hm-fund-expand"><span class="hm-fund-xo">Expand</span><span class="hm-fund-xc">Collapse</span><i class="fa-solid fa-chevron-down hm-fund-caret"></i></span>
     </div>
     <div class="hm-fund-body">
       <div class="hm-fund-main">

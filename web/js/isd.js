@@ -71,6 +71,8 @@ async function isdWatch() {
 async function isdLoadPanel() {
   const panel = $('#isd-panel');
   if (!panel) return;
+  // the galaxy sweep grid above (js/isd-sweep.js, #64) — shown even with no reports of your own
+  if (typeof isdLoadSweep === 'function') isdLoadSweep();
   let res;
   // every report still waiting for stats comes back on its own, however old,
   // so a big batch can't push one off the panel (Izre)

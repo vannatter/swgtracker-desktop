@@ -768,6 +768,7 @@ async function loadResources() {
   const tokens = resState.filters.map(filterToken).filter(Boolean);
   const search = [nameText, ...tokens].join(' ').trim();
   renderResPills();
+  if (typeof oddsSyncResStrip === 'function') oddsSyncResStrip(); // spawn odds strip for the class (js/spawn-odds.js, #28)
   const status = effectiveStatus();
   // 'score' is the public alias; the sortable server column is value_rating
   let sort = resState.sortField === 'score' ? 'value_rating' : resState.sortField;

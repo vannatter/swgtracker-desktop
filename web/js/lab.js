@@ -19,6 +19,7 @@ const labState = {
   experiments: [],
   currentExpId: null,  // experiment being edited on the bench (null = unsaved draft)
   draftNotes: '',      // notes for a not-yet-saved experiment
+  draftName: '',       // name for a not-yet-saved one opened from a shared build (#44)
   homeQuery: '',       // free-text filter on the experiments home page
   homeView: 'cards',   // 'cards' | 'grid' — sticky via lab_settings.homeView
   banned: new Set(),   // resource ids hidden from pools/auto-picks ("no vendor supply")
@@ -225,10 +226,11 @@ function labRelevantStats() {
 function labRenderBench() {
   const bench = $('#lab-bench');
   bench.hidden = !labState.schematic; // no empty shell before a schematic is picked
-  if (!labState.schematic) { bench.innerHTML = ''; $('#lab-save').disabled = true; $('#lab-savemys').disabled = true; return; }
+  if (!labState.schematic) { bench.innerHTML = ''; $('#lab-save').disabled = true; $('#lab-savemys').disabled = true; if ($('#lab-share')) $('#lab-share').disabled = true; return; }
   const { byFormula, complete, picked, cost } = labBench();
   $('#lab-save').disabled = false;
   $('#lab-savemys').disabled = false;
+  if ($('#lab-share')) $('#lab-share').disabled = !labState.slots.some((sl) => sl.pick); // lab-share.js (#44)
 
   // the voila moment: last slot just filled → pour the experiment before revealing.
   // First completion gets the full pour; later swaps a quick top-up.
@@ -811,6 +813,7 @@ async function labLoadSchematic(id, name) {
   labState.celebratedOnce = false; // fresh schematic earns the full pour again
   labState.currentExpId = null;
   labState.draftNotes = '';
+  labState.draftName = ''; // a shared build opened on the bench names itself (lab-share.js)
   labRenderAll();
 }
 
@@ -880,6 +883,7 @@ function labShowView(view) {
   $('#lab-back').hidden = home;
   $('#lab-save').hidden = home;
   $('#lab-savemys').hidden = home;
+  if ($('#lab-share')) $('#lab-share').hidden = home;
   if (home) $('#lab-mys-pop').hidden = true;
   if (home) labRenderHome();
 }
@@ -964,6 +968,7 @@ function labGridRowHtml(e) {
     <td class="col-actions">
       <button class="btn btn-icon" data-load="${e.id}" title="Open on bench"><i class="fa-solid fa-flask"></i></button>
       <button class="btn btn-icon" data-savemys="${e.id}" title="Save as a draft My Schematics entry"><i class="fa-solid fa-scroll"></i></button>
+      <button class="btn btn-icon" data-shareexp="${e.id}" title="Share this build — get a code other crafters can open in their Laboratory"><i class="fa-solid fa-share-nodes"></i></button>
       <button class="btn btn-icon" data-delexp="${e.id}" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
     </td>
   </tr>`).join('');
@@ -1032,6 +1037,7 @@ function labCardHtml(e) {
           <button class="btn btn-sm btn-outline-secondary" data-load="${e.id}"><i class="fa-solid fa-flask"></i> Open on bench</button>
           <button class="btn btn-sm btn-outline-secondary" data-savemys="${e.id}"
                   title="Save as a draft My Schematics entry — lines + picked resources carry over"><i class="fa-solid fa-scroll"></i> My Schematic</button>
+          <button class="btn btn-icon al-rule-btn" data-shareexp="${e.id}" title="Share this build — get a code other crafters can open in their Laboratory"><i class="fa-solid fa-share-nodes"></i></button>
           <button class="btn btn-icon al-rule-btn" data-delexp="${e.id}" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
         </span>
         <span class="lab-exp-when">${fmtNum(e.cost)} cr · ${fmtAgoTip(e.created)} · ${escapeHtml(e.schematic_name)}</span>
@@ -1162,7 +1168,7 @@ function labBenchSnapshot() {
     && labState.experiments.find((x) => x.id === labState.currentExpId);
   return {
     schematic_id: labState.schematic.id,
-    name: (existing && existing.name) || labState.schematic.name,
+    name: (existing && existing.name) || labState.draftName || labState.schematic.name,
     schematic_name: labState.schematic.name,
     formula_ids: [...labState.checked],
     picks: labState.slots.filter((s) => s.pick).map((s) => ({
@@ -1200,7 +1206,7 @@ async function labSaveExperiment() {
     && labState.experiments.find((x) => x.id === labState.currentExpId);
   const entry = {
     id: existing ? existing.id : String(Date.now()),
-    name: existing ? existing.name : labState.schematic.name, // rename on the card
+    name: existing ? existing.name : (labState.draftName || labState.schematic.name), // rename on the card
 
     schematic_id: labState.schematic.id,
     schematic_name: labState.schematic.name,
@@ -1520,6 +1526,7 @@ function initLab() {
     labState.checked = new Set();
     labState.currentExpId = null;
     labState.draftNotes = '';
+    labState.draftName = '';
     labState.wasComplete = false;
     labState.celebratedOnce = false;
     $('#lab-formulas').innerHTML = '';
@@ -1581,6 +1588,12 @@ function initLab() {
       e.stopPropagation(); // the document click-away handler must not instantly close it
       const exp = labState.experiments.find((x) => x.id === mys.dataset.savemys);
       if (exp) labOpenMysPop(mys, exp); // same naming popover as the bench button
+      return;
+    }
+    const share = e.target.closest('[data-shareexp]');
+    if (share) {
+      const exp = labState.experiments.find((x) => x.id === share.dataset.shareexp);
+      if (exp && typeof lshOpenShare === 'function') lshOpenShare(exp);
       return;
     }
     const del = e.target.closest('[data-delexp]');

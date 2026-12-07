@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261207seen">
+  <link rel="stylesheet" href="css/app.css?v=20261207craft">
   <link rel="stylesheet" href="css/share.css?v=20261022x">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
 </head>
@@ -1343,10 +1343,13 @@
               <button id="lab-home-clear" type="button" title="Clear filter" hidden><i class="fa-solid fa-xmark"></i></button>
             </span>
             <button id="lab-newgroup" class="btn btn-sm btn-outline-secondary" title="Add a folder — drag experiments into it"><i class="fa-solid fa-folder-plus"></i> New Group</button>
+            <button id="lab-openshared" class="btn btn-sm btn-outline-secondary" title="Open a build another crafter shared — paste its LAB- code"><i class="fa-solid fa-file-import"></i> Open shared build</button>
             <button id="lab-new" class="btn btn-sm btn-accent"><i class="fa-solid fa-plus"></i> New Experiment</button>
             <button id="lab-viewtoggle" class="btn btn-icon" title="Switch to grid view"><i class="fa-solid fa-table-cells-large"></i></button>
             <button id="lab-home-refresh" class="btn btn-icon" title="Reload experiments"><i class="fa-solid fa-rotate-right"></i></button>
           </span>
+          <button id="lab-share" class="btn btn-sm btn-outline-secondary" hidden disabled
+                  title="Share this build — get a code other crafters can open in their Laboratory"><i class="fa-solid fa-share-nodes"></i> Share</button>
           <button id="lab-savemys" class="btn btn-sm btn-outline-secondary" hidden disabled
                   title="Track this build in My Schematics — the picked resources carry over as the loadout's Using list"><i class="fa-solid fa-screwdriver-wrench"></i> Add to My Schematics</button>
           <button id="lab-save" class="btn btn-sm btn-accent" hidden disabled><i class="fa-solid fa-flask"></i> Save Experiment</button>
@@ -4627,12 +4630,12 @@
   <script src="js/share-card.js?v=20261022y"></script>
   <script src="js/share-wizard.js?v=20261022es"></script>
   <script src="js/resource.js?v=20261207ld2"></script>
-  <script src="js/schematics.js?v=20261124diff"></script>
+  <script src="js/schematics.js?v=20261207craft"></script>
   <script src="js/stockpile.js?v=20261120min"></script>
   <script src="js/stockpile-summary.js?v=20261118muted"></script>
   <script src="js/stockpile-min.js?v=20261120min"></script>
   <script src="js/wishlist.js?v=20261022es"></script>
-  <script src="js/myschematics.js?v=20261119up"></script>
+  <script src="js/myschematics.js?v=20261207craft"></script>
   <script src="js/schemcalc.js?v=20261204sgn"></script>
   <script src="js/inventory.js?v=20261118compact"></script>
   <script src="js/components.js?v=20261105var"></script>
@@ -4659,7 +4662,8 @@
   <script src="js/settings.js?v=20261117digest"></script>
   <script src="js/insight-alerts.js?v=20261102al"></script>
   <script src="js/alerts.js?v=20261207seen"></script>
-  <script src="js/lab.js?v=20261204sgn"></script>
+  <script src="js/lab.js?v=20261207craft"></script>
+  <script src="js/lab-share.js?v=20261207craft"></script>
   <script src="js/mail.js?v=20261117ux2"></script>
   <script src="js/isd.js?v=20261117nest"></script>
   <script src="js/notes.js?v=20261022es"></script>
@@ -4669,7 +4673,9 @@
   <script src="js/aliases.js?v=20261022es"></script>
   <script src="js/community_macros.js?v=20261022es"></script>
   <script src="js/galaxy.js?v=20261026ca"></script>
-  <script src="js/schembuilder.js?v=20261124diff"></script>
+  <script src="js/schembuilder.js?v=20261207craft"></script>
+  <script src="js/schem-watch.js?v=20261207craft"></script>
+  <script src="js/schem-catfix.js?v=20261207craft"></script>
   <script src="js/scanner.js?v=20261207add"></script>
   <script src="js/addres.js?v=20261207adm3"></script>
   <script src="js/topspawns.js?v=20261107seen"></script>

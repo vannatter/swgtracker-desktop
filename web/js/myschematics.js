@@ -148,6 +148,7 @@ function renderMysList() {
   }
   $('#mys-status').textContent = mysState.items.length
     ? `${visible.length}${visible.length === mysState.items.length ? '' : ` of ${mysState.items.length}`} schematics in your crafting list — click one to manage its resources` : '';
+  if (typeof scwDecorateMys === 'function') scwDecorateMys(); // "may be out of date" marks (schem-watch.js, #30)
 }
 // ---- notes dialog (hover the icon to preview, click to edit) ---------------
 let mysNoteFor = null;
@@ -544,6 +545,7 @@ async function loadMySchematics() {
   mysState.schematicIds = new Set(mysState.items.map((i) => String(i.schematic_id)));
   refreshMysIcons();
   renderMysList();
+  if (typeof scwLoadMine === 'function') scwLoadMine(); // which of these may be out of date (#30)
 
   // fill status column as each analysis lands; roll totals into the page badge.
   // Cells are found by user_schematic_id so search/sort re-renders don't orphan them.

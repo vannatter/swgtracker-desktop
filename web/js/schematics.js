@@ -804,6 +804,9 @@ async function openSchematicPage(id, name) {
     return;
   }
   renderSchematicPage(s);
+  // add-ons that hang off a loaded schematic (schem-watch.js: out-of-date bar,
+  // schem-catfix.js: Fix category) listen for this instead of being wired in here
+  document.dispatchEvent(new CustomEvent('scd:loaded', { detail: { id: scdState.id, schematic: s } }));
   if (typeof sbRenderVerifyBar === 'function') {
     sbRenderVerifyBar(scdState.id, !!s.communitySubmitted); // community badge + Confirm (also pending-fix banner on normal schematics)
   }
@@ -1029,6 +1032,10 @@ function scdEditFieldLabel(f) {
 }
 function scdEditSentence(ed) {
   const who = escapeHtml(ed.by);
+  if (ed.field === 'category') { // Ideas #73 — moved to the right item category
+    return `${who} moved it to <b>${escapeHtml(ed.new_label || 'another category')}</b>${ed.old_label
+      ? ` <span class="stat_off">(was ${escapeHtml(ed.old_label)})</span>` : ''}`;
+  }
   if (ed.field === 'recipe') {
     return `<i class="fa-solid fa-wrench"></i> ${who} corrected the whole recipe — a community fix, verified by fellow crafters`;
   }

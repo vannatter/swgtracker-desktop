@@ -383,7 +383,11 @@ async function sbPrefillFromFix(fid, name) {
       b.type = String(p.schematicType || 'Learned');
       b.crate_size = safeInt(p.crateSize);
       b.manufactured = String(p.manufactured) === 'yes' || !!b.crate_size;
-      const cat = (sbState.cats || []).find((c) => c.description === p.schematicCategory);
+      // match the profession too — "Container", "Item", "Repair Tool"… now live
+      // under several professions (#73), and the first by name could be the wrong one
+      const cats = sbState.cats || [];
+      const cat = cats.find((c) => c.description === p.schematicCategory && c.parent === p.schematicCategoryParent)
+        || cats.find((c) => c.description === p.schematicCategory);
       if (cat) b.category_id = safeInt(cat.category_id);
       b.resources = (p.resourcesNeeded || []).map((r) => ({
         desc: r.desc || '', code: String(r.id || ''), resourceName: r.resourceName || '',

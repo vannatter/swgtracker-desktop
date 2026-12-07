@@ -615,7 +615,8 @@ function homeWidgetTileHtml(w) {
       return homeTile(label, `<span class="hm-link" data-hmgo="wishlist">${n ? `${n} in spawn now` : 'None in spawn'}</span>`,
         n ? names + (n > 3 ? ` and ${n - 3} more` : '') : `${d.total ? `${d.total} wished for, none spawning` : 'your wishlist is empty'}`, '', '', attrs);
     }
-    default: return '';
+    // ...and their own tile
+    default: return def.tile ? def.tile(w, d, label, attrs) : '';
   }
 }
 
@@ -697,7 +698,8 @@ async function homeWidgetFetch(w) {
       const rows = (r.data && r.data.results) || [];
       return { ok: true, data: { total: rows.length, live: rows.filter((x) => String(x.status ?? '0') === '1') } };
     }
-    default: return { ok: false, error: 'unknown widget' };
+    // widget types registered from their own files (sales-goals.js) bring their own fetch
+    default: return HOME_WIDGETS[w.type] && HOME_WIDGETS[w.type].fetch ? HOME_WIDGETS[w.type].fetch(p, w) : { ok: false, error: 'unknown widget' };
   }
 }
 

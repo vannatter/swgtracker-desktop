@@ -93,6 +93,7 @@ function saleRowHtml(sale, idx) {
 async function loadSales() {
   showGridLoading('#sales-loading');
   $('#sales-empty').hidden = true;
+  if (typeof sgLoad === 'function') sgLoad();   // goal strip (sales-goals.js) — its own fetch, cached briefly
 
   let res;
   try {

@@ -606,6 +606,7 @@ function insPickPriceItem(name) {
 async function loadInsPrices() {
   const item = insState.priceItem;
   const facts = $('#ins-price-facts');
+  if (typeof wsbLoad === 'function') wsbLoad(item);   // Where it sells best (sales-where.js)
   if (!item) { facts.innerHTML = '<div class="empty-state is-compact">No items sold in this window.</div>'; drawInsPrice([]); return; }
   let res;
   try {

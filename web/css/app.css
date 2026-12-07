@@ -6124,3 +6124,55 @@ body.inv-pdragging, body.inv-pdragging * { cursor: grabbing !important; user-sel
 .bsh-diffs { max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
 .bsh-diffs .bsh-table { margin: 0; }
 .bsh-card #bsh-name { max-width: 320px; }
+/* ---- Survey Droid: galaxy sweep grid (#64, js/isd-sweep.js) ---- */
+.isd-sw-head { cursor: pointer; user-select: none; }
+.isd-sw-head .fa-earth-americas { color: var(--accent); }
+.isd-sw-caret { margin-left: auto; color: var(--text-muted); font-size: 12px; }
+.isd-sweep:has(.isd-sw-body[hidden]) .isd-sw-head { border-bottom: 0; }
+.isd-sw-body { padding: 8px 14px 12px; }
+.isd-sw-body[hidden] { display: none; }
+.isd-sw-intro { margin: 0 0 10px; color: var(--text-muted); font-size: 13px; }
+.isd-sw-wrap { overflow-x: auto; }
+.isd-sw-grid { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+.isd-sw-grid th { font-weight: 600; color: var(--text-muted); white-space: nowrap; padding: 2px 8px; }
+.isd-sw-grid thead th { text-align: center; }
+.isd-sw-grid tbody th { text-align: left; color: var(--text-primary); }
+.isd-sw-cell { min-width: 92px; height: 24px; text-align: center; border-radius: 4px; font-variant-numeric: tabular-nums; cursor: default; }
+.isd-sw-fresh { background: rgba(76, 175, 122, .28); color: #9fe3bb; }
+.isd-sw-aging { background: rgba(255, 159, 67, .22); color: var(--q-accept); }
+.isd-sw-stale { background: rgba(229, 72, 77, .24); color: #ff9a9d; }
+.isd-sw-never { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.isd-sw-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 10px; font-size: 12px; color: var(--text-muted); }
+.isd-sw-legend { display: inline-flex; gap: 12px; }
+.isd-sw-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.isd-sw-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.isd-sw-next b { color: var(--text-primary); font-weight: 600; }
+.isd-sw-nextage { color: var(--text-muted); }
+/* ---- Spawn odds (#28, js/spawn-odds.js): Resources strip + resource page line ---- */
+.res-odds { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 10px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--bg-card, var(--bg-elev)); font-size: 13px; }
+.res-odds[hidden] { display: none; }
+.res-odds .odds-ico { color: var(--accent); }
+.res-odds .odds-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.res-odds .odds-q { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.res-odds .odds-sel { width: auto; min-width: 0; padding: 2px 26px 2px 8px; height: 28px; font-size: 13px; }
+.res-odds .odds-every { color: var(--text-hover); }
+.res-odds .odds-label { color: var(--text-muted); }
+.res-odds .odds-now { color: var(--q-fair); }
+.res-odds .odds-last { color: var(--text-hover); cursor: pointer; }
+.res-odds .odds-last:hover { color: var(--accent); }
+.res-odds .odds-list { white-space: nowrap; }
+.res-odds { flex-wrap: wrap; }
+.res-odds .odds-ai { flex-basis: 100%; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
+  padding-top: 8px; border-top: 1px solid var(--border); color: var(--text-primary); }
+.res-odds .odds-ai[hidden] { display: none; }
+.res-odds .odds-ai .fa-wand-magic-sparkles { color: var(--accent); }
+.res-odds .odds-ai-label { color: var(--text-muted); }
+.res-odds .odds-ai-text { flex: 1; min-width: 240px; }
+.res-odds .odds-ai-conf { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid currentColor; white-space: nowrap; cursor: default; }
+.res-odds .odds-ai-high { color: var(--q-fair); }
+.res-odds .odds-ai-medium { color: var(--q-accept); }
+.res-odds .odds-ai-low { color: var(--text-muted); }
+.rd-odds a { cursor: pointer; color: var(--text-primary); }
+.rd-odds a:hover { color: var(--accent); }
+.rd-odds b { color: var(--text-hover); font-weight: 600; }

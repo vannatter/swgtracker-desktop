@@ -200,6 +200,7 @@ function renderResourcePage(data) {
   document.querySelector('.rd-hero').hidden = false; // data's in — show the finished header
   rdRenderStockTags(r.id);
   rdRenderWaypoints(r);
+  if (typeof oddsRdShow === 'function') oddsRdShow(r); // "Spawns like this: about every N weeks" (js/spawn-odds.js, #28)
   rdLocationsReset(r); // the Locations tab's planet picker + map follow the new resource
   cmtMount('#rd-comments', 'resource', r.id); // community notes live in their own tab
   rdSyncNotesTab();

@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261207m1">
+  <link rel="stylesheet" href="css/app.css?v=20261207m2">
   <link rel="stylesheet" href="css/share.css?v=20261022x">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
 </head>
@@ -1323,6 +1323,7 @@
              title="Interplanetary Survey Droid reports the monitor uploaded from your mail. Resources in spawn get the surveyed planet added on the site; new names wait until they have stats — Enter stats adds them yourself. Reports still waiting for stats always list first (Danvar)."></i>
           <button class="btn btn-icon head-right" data-refresh="isd" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
         </div>
+        <div id="isd-sweep" class="isd-panel isd-sweep" hidden></div>
         <div id="isd-panel" class="isd-panel"></div>
         <div id="isd-empty" class="empty-state" hidden>No survey droid reports yet — send an Interplanetary Survey Droid in game; its report mail lands here once the monitor uploads it.</div>
       </section>
@@ -4625,10 +4626,11 @@
   <script src="js/report.js?v=20261119"></script>
   <script src="js/shop.js?v=20261207ld"></script>
   <script src="js/help.js?v=20261012a"></script>
-  <script src="js/resources.js?v=20261120wp"></script>
+  <script src="js/resources.js?v=20261207odds"></script>
   <script src="js/share-card.js?v=20261022y"></script>
   <script src="js/share-wizard.js?v=20261022es"></script>
-  <script src="js/resource.js?v=20261207ld2"></script>
+  <script src="js/resource.js?v=20261207odds"></script>
+  <script src="js/spawn-odds.js?v=20261207odds"></script>
   <script src="js/schematics.js?v=20261124diff"></script>
   <script src="js/stockpile.js?v=20261120min"></script>
   <script src="js/stockpile-summary.js?v=20261118muted"></script>
@@ -4663,7 +4665,8 @@
   <script src="js/alerts.js?v=20261207seen"></script>
   <script src="js/lab.js?v=20261204sgn"></script>
   <script src="js/mail.js?v=20261117ux2"></script>
-  <script src="js/isd.js?v=20261207sort"></script>
+  <script src="js/isd.js?v=20261207sweep"></script>
+  <script src="js/isd-sweep.js?v=20261207sweep"></script>
   <script src="js/notes.js?v=20261022es"></script>
   <script src="js/signs.js?v=20261204tight2"></script>
   <script src="js/macro_commands.js?v=20261012a"></script>

@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261207m2">
+  <link rel="stylesheet" href="css/app.css?v=20261207m4">
   <link rel="stylesheet" href="css/share.css?v=20261022x">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -86,8 +86,13 @@
         <li class="nav-item nav-group-item" data-page="insights" data-group="vendors"><i class="fa-solid fa-chart-line"></i> Sales Insights</li>
         <li class="nav-item nav-group-item" data-page="customers" data-group="vendors"><i class="fa-solid fa-users"></i> My Customers
           <span id="nav-cust-pill" class="nav-pill" title="Customer follow-ups due" hidden></span></li>
+        <li class="nav-item nav-group-item" data-page="commissions" data-group="vendors" title="Custom orders you've taken"><i class="fa-solid fa-file-signature"></i> Commissions
+          <span id="nav-comm-pill" class="nav-pill" title="Orders overdue or due today" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="purchases" data-group="vendors"><i class="fa-solid fa-cart-shopping"></i> My Purchases</li>
         <li class="nav-item nav-group-item" data-page="inventory" data-group="vendors"><i class="fa-solid fa-warehouse"></i> My Inventory</li>
+        <li class="nav-item nav-group-item" data-page="restock" data-group="vendors" title="Tick off Needs restock vendor by vendor"><i class="fa-solid fa-list-check"></i> Restock Run</li>
+        <li class="nav-item nav-group-item" data-page="expired" data-group="vendors" title="Listings that ended unsold — what to relist"><i class="fa-solid fa-rotate-left"></i> Expired Listings
+          <span id="nav-exp-pill" class="nav-pill" title="Unsold listings to relist" hidden></span></li>
         <li class="nav-item nav-group-item power-only" data-page="upkeep" data-group="vendors"><i class="fa-solid fa-store"></i> Vendor Upkeep</li>
         <li class="nav-item nav-group-item" data-page="prices" data-group="vendors" title="Going rates from everyone's tracked sales"><i class="fa-solid fa-scale-balanced"></i> Price Guide</li>
         <li class="nav-group-head" data-navgroup="structures"><i class="fa-solid fa-building"></i> Structures <i class="fa-solid fa-caret-down nav-group-caret"></i><span class="nav-group-dot" hidden></span></li>
@@ -4764,9 +4769,12 @@
   <script src="js/ideas.js?v=20261120shr"></script>
   <script src="js/priceguide.js?v=20261117ux3"></script>
   <script src="js/vendor-upkeep.js?v=20261112sel"></script>
-  <script src="js/navbadges.js?v=20261207res"></script>
+  <script src="js/navbadges.js?v=20261207m4"></script>
   <script src="js/tour.js?v=20261207tour"></script>
   <script src="js/beastshare.js?v=20261207bsh"></script>
-  <script src="js/app.js?v=20261207tour"></script>
+  <script src="js/app.js?v=20261207m4"></script>
+  <script src="js/restock.js?v=20261207rr"></script>
+  <script src="js/commissions.js?v=20261207co"></script>
+  <script src="js/expired.js?v=20261207ex"></script>
 </body>
 </html>

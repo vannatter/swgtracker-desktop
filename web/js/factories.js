@@ -8,6 +8,7 @@
 const facState = { flashId: null,   // card to spotlight after "Manufacture" hands off here
                    checked: new Set(), lastSel: null, // grid-view selection (bulk tags)
                    items: [], history: [], timer: null, saveTimers: {}, dragId: null,
+                   costRuns: [], unitCosts: {},       // logged run costs (factories-cost.js, Ideas #9)
                    view: 'cards', viewLoaded: false,  // 'cards' | 'grid', sticky via config fac_view
                    tagFilter: null,                    // active tag-cloud filter, session-only
                    groups: [],                         // api/groups.php folders (kind=factory)
@@ -122,6 +123,8 @@ function facCardHtml(f, embed = false) {
       </div>
       ${typeof facReadyCardHtml === 'function' ? facReadyCardHtml(f) : ''}
       ${typeof facStkCardHtml === 'function' ? facStkCardHtml(f) : ''}
+      ${typeof facCostCardHtml === 'function' ? facCostCardHtml(f) : ''}
+      ${typeof facUpCardHtml === 'function' ? facUpCardHtml(f) : ''}
       ${open ? `<div class="fac-grid fac-meta">
         <label class="fac-field"><span class="fac-label">Group</span>
           <select class="form-select filter-select" data-facfield="group_id">
@@ -183,7 +186,7 @@ function facGridHtml(items) {
     const st = facStatus(f), dur = facDuration(f);
     return `<tr class="fac-${st}" data-facid="${f.id}" data-facstate="${st}" draggable="true">
       <td class="pin-cell fac-sel-cell"><input type="checkbox" class="fac-sel" data-selid="${f.id}"${facState.checked.has(String(f.id)) ? ' checked' : ''}></td>
-      <td class="col-name" title="${escapeHtml([facLoc(f), f.tags].filter(Boolean).join(' · '))}">${escapeHtml(f.name)}</td>
+      <td class="col-name" title="${escapeHtml([facLoc(f), f.tags].filter(Boolean).join(' · '))}">${escapeHtml(f.name)}${typeof facUpGridFlag === 'function' ? facUpGridFlag(f) : ''}</td>
       <td class="col-text">${escapeHtml(f.owner || '—')}</td>
       <td><span class="fac-badge">${st === 'running' ? '<i class="fa-solid fa-gear fac-gear"></i> ' : ''}${st.toUpperCase()}</span></td>
       <td class="col-name">${escapeHtml(f.product || '—')}</td>
@@ -443,6 +446,8 @@ async function loadFactories() {
   }
   facState.items = res.data.factories || [];
   facState.history = res.data.history || [];
+  facState.costRuns = res.data.cost_runs || [];   // older site: none
+  facState.unitCosts = res.data.unit_costs || {};
   renderFactories();
   clearInterval(facState.timer);
   facState.timer = setInterval(facTick, 1000);
@@ -479,6 +484,11 @@ async function facClone(f) {
     notify_email: f.notify_email ? 1 : 0,
   } });
   if (res.ok) {
+    // power/maintenance RATES carry over (same kind of factory); the pools
+    // themselves are the new factory's own — set them when you fill it
+    const rates = {};
+    ['power', 'maint'].forEach((p) => { if (Number(f[`${p}_rate`]) > 0) rates[`${p}_rate`] = Number(f[`${p}_rate`]); });
+    if (Object.keys(rates).length && res.data && res.data.id) await facPost({ action: 'upkeep', id: res.data.id, ...rates });
     toast(`Duplicated — ${facCloneName(f.name)} is ready to start`);
     loadFactories();
   }
@@ -488,7 +498,10 @@ async function facStartRun(f) {
   clearTimeout(facState.saveTimers[f.id]);
   await facPost({ action: 'save', factory: f });   // capture any unsaved edits
   const res = await facPost({ action: 'start', id: f.id });
-  if (res.ok) loadFactories();
+  if (res.ok) {
+    if (typeof facUpStartWarn === 'function') facUpStartWarn(f);   // won't finish on what's loaded (factories-upkeep.js)
+    loadFactories();
+  }
   return res;
 }
 

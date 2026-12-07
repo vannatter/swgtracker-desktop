@@ -48,6 +48,9 @@ function isdRenderSweep(d) {
   const now = safeInt(d.now) || Math.floor(Date.now() / 1000);
   const fresh = safeInt(d.absent_max_age) || 2 * 86400;
   const cells = d.cells || {};
+  // planets no one has ever surveyed (Kashyyyk, Mustafar — droids don't go there) would
+  // sit at the top of "Most needed" forever; show only planets with at least one report
+  d = { ...d, planets: d.planets.filter((p) => Object.keys(cells[p.key] || {}).length) };
   const counts = { fresh: 0, aging: 0, stale: 0, never: 0 };
   const needed = []; // [age or Infinity, planet, class] — the stalest first
   const body = d.planets.map((p) => {

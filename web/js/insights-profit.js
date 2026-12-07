@@ -1,17 +1,20 @@
 /* Sales Insights → Items: Profit by item, and → Vendors: Same item, different
    vendors. One fetch of api/sales.php?action=profit per Insights load (follows
    the range picker). The server works out each sale's cost
-   (includes/insights_profit.php): a unit cost you set on the item, else your
-   average price for it in My Purchases, else none — uncosted sales are left out
+   (includes/insights_profit.php): a unit cost you set on the item, else what it
+   cost to make in your logged factory runs (Factories → Note what this run cost,
+   Ideas #9), else your average price for it in My Purchases, else none — uncosted sales are left out
    of profit, never counted as free. Both panels are built here so the page
    markup stays untouched. */
 
 const insProfit = { seq: 0, data: null, sort: ['revenue', -1], filter: '', saving: new Set() };
 
+// [hover, class, icon] — where a cost came from when you didn't type it here
 const INS_PROFIT_SRC = {
-  set: ['You set this', 'ins-prof-src-set'],
-  purchases: ['Average price you paid in My Purchases', 'ins-prof-src-buy'],
-  mixed: ['Partly your cost, partly My Purchases', 'ins-prof-src-buy'],
+  set: ['You set this', 'ins-prof-src-set', ''],
+  run: ['What it cost to make — from the runs you logged on the Factories page', 'ins-prof-src-buy', 'fa-industry'],
+  purchases: ['Average price you paid in My Purchases', 'ins-prof-src-buy', 'fa-cart-shopping'],
+  mixed: ['Partly your cost, partly your factory runs or My Purchases', 'ins-prof-src-buy', 'fa-cart-shopping'],
 };
 
 function insProfitMount() {
@@ -29,7 +32,7 @@ function insProfitMount() {
     <div class="ins-panel-body">
       <div class="ins-prof-strip" id="ins-profit-strip"></div>
       <div class="ins-prof-note">Type what one costs you to make in <b>Unit cost</b> — it applies to every sale of that item, buckets included.
-        Items you resell use what you paid in My Purchases until you set one. Items with no cost stay out of the totals.</div>
+        Items you make use what your factory runs cost (note it on a Factories card), items you resell use what you paid in My Purchases — until you set one. Items with no cost stay out of the totals.</div>
       <div class="table-wrap ins-tablewrap">
         <table class="data-grid"><thead><tr id="ins-profit-head"></tr></thead>
           <tbody id="ins-profit-body"></tbody></table>
@@ -148,9 +151,9 @@ function renderInsProfit() {
       <td class="stat">${fmtShort(r.avg)}</td>
       <td class="stat ins-prof-costcell">
         <input type="text" inputmode="numeric" class="ins-prof-cost" data-key="${escapeHtml(r.key)}"
-               data-was="${shown === '' ? '' : fmtNum(shown)}" value="${shown === '' ? '' : fmtNum(shown)}" placeholder="${r.cost_source === 'purchases' ? fmtShort(r.avg_cost) : 'Set…'}"
+               data-was="${shown === '' ? '' : fmtNum(shown)}" value="${shown === '' ? '' : fmtNum(shown)}" placeholder="${r.cost_source === 'purchases' || r.cost_source === 'run' ? fmtShort(r.avg_cost) : 'Set…'}"
                ${insProfit.saving.has(r.key) ? 'disabled' : ''} aria-label="Unit cost for ${escapeHtml(r.name)}">
-        ${src && r.cost_source !== 'set' ? `<i class="fa-solid fa-cart-shopping ${src[1]}" title="${src[0]}"></i>` : ''}
+        ${src && src[2] ? `<i class="fa-solid ${src[2]} ${src[1]}" title="${src[0]}"></i>` : ''}
       </td>
       <td class="stat ${pcls}">${r.profit === null ? '<span class="stat_off" title="No cost for this item yet">no cost</span>' : fmtShort(r.profit)}${partial}</td>
       <td class="stat ${pcls}">${r.profit === null ? '<span class="stat_off">—</span>' : insProfitPct(r.margin)}</td>

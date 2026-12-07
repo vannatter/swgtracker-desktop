@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/app.css?v=20261207seen">
   <link rel="stylesheet" href="css/share.css?v=20261022x">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
+  <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
 </head>
 <body>
   <div id="holiday-bar" class="holiday-bar" hidden></div>
@@ -3523,6 +3524,71 @@
     </div>
   </div>
 
+  <!-- Factories: power & maintenance pools (factories-upkeep.js, Ideas #78) -->
+  <div id="facup-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card facup-card">
+      <h2><i class="fa-solid fa-bolt"></i> Power &amp; maintenance — <span id="facup-name"></span></h2>
+      <p class="settings-sub facup-sub">Copy these from the factory's Status window in game. Power only runs down while a run is going; maintenance runs down all the time. Leave a box empty to keep it as it is.</p>
+      <div class="facup-pool">
+        <div class="facup-pool-hd"><b>Power</b> <span id="facup-power-now" class="settings-sub"></span></div>
+        <div class="facup-fields">
+          <label class="fac-field"><span class="fac-label">Power in it now</span>
+            <input id="facup-power-left" type="text" inputmode="decimal" class="form-control filter-input" autocomplete="off"></label>
+          <label class="fac-field"><span class="fac-label">Uses per hour</span>
+            <input id="facup-power-rate" type="text" inputmode="decimal" class="form-control filter-input" placeholder="from Status" autocomplete="off"></label>
+        </div>
+        <div class="harv-pool-pills">
+          <button type="button" class="harv-pill" data-facupadd="power:1000">+1k</button>
+          <button type="button" class="harv-pill" data-facupadd="power:5000">+5k</button>
+          <button type="button" class="harv-pill" data-facupadd="power:10000">+10k</button>
+          <button type="button" class="harv-pill" data-facupadd="power:25000">+25k</button>
+          <span id="facup-power-lasts" class="facup-lasts"></span>
+        </div>
+      </div>
+      <div class="facup-pool">
+        <div class="facup-pool-hd"><b>Maintenance</b> <span id="facup-maint-now" class="settings-sub"></span></div>
+        <div class="facup-fields">
+          <label class="fac-field"><span class="fac-label">Credits in it now</span>
+            <input id="facup-maint-left" type="text" inputmode="decimal" class="form-control filter-input" autocomplete="off"></label>
+          <label class="fac-field"><span class="fac-label">Costs per hour</span>
+            <input id="facup-maint-rate" type="text" inputmode="decimal" class="form-control filter-input" placeholder="from Status" autocomplete="off"></label>
+        </div>
+        <div class="harv-pool-pills">
+          <button type="button" class="harv-pill" data-facupadd="maint:10000">+10k</button>
+          <button type="button" class="harv-pill" data-facupadd="maint:25000">+25k</button>
+          <button type="button" class="harv-pill" data-facupadd="maint:50000">+50k</button>
+          <button type="button" class="harv-pill" data-facupadd="maint:100000">+100k</button>
+          <span id="facup-maint-lasts" class="facup-lasts"></span>
+        </div>
+      </div>
+      <div class="inv-add-actions">
+        <button id="facup-clear" type="button" class="btn btn-sm btn-outline-secondary facup-clear" hidden>Stop tracking</button>
+        <button id="facup-cancel" type="button" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="facup-save" type="button" class="btn btn-sm btn-accent"><i class="fa-solid fa-check"></i> Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Factories: what a run cost, feeding Profit by item (factories-cost.js, Ideas #9) -->
+  <div id="faccost-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card faccost-card">
+      <h2><i class="fa-solid fa-receipt"></i> What did this run cost?</h2>
+      <p class="settings-sub faccost-sub">For <b id="faccost-run"></b>. List what went into it — the cost per unit shows up in Sales Insights → Profit by item, so you see a real margin when it sells.</p>
+      <div id="faccost-body" class="faccost-body"></div>
+      <div class="faccost-tools">
+        <button id="faccost-add" type="button" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-plus"></i> Add a line</button>
+        <span id="faccost-total" class="faccost-total"></span>
+      </div>
+      <label class="fac-field faccost-soldas"><span class="fac-label">Sells as <span class="settings-sub">— only if your vendor lists it under a different name</span></span>
+        <input id="faccost-soldas" type="text" class="form-control filter-input" maxlength="128" autocomplete="off" spellcheck="false"></label>
+      <div class="inv-add-actions">
+        <button id="faccost-forget" type="button" class="btn btn-sm btn-outline-secondary" hidden>Remove cost</button>
+        <button id="faccost-cancel" type="button" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="faccost-save" type="button" class="btn btn-sm btn-accent"><i class="fa-solid fa-check"></i> Save</button>
+      </div>
+    </div>
+  </div>
+
   <div id="inv-add-modal" class="key-gate" hidden>
     <div class="key-gate-card sp-card inv-add-card">
       <h2 id="inv-modal-title">Add Inventory Item</h2>
@@ -4646,13 +4712,15 @@
   <script src="js/insights-momentum.js?v=20261101mom"></script>
   <script src="js/insights-lost.js?v=20261101lost"></script>
   <script src="js/insights-outlook.js?v=20261117ux3"></script>
-  <script src="js/insights-profit.js?v=20261101prof"></script>
+  <script src="js/insights-profit.js?v=20261207run"></script>
   <script src="js/purchases.js?v=20261031b"></script>
   <script src="js/harvesters.js?v=20261207fill"></script>
   <script src="js/harvesters-service.js?v=20261203svc"></script>
-  <script src="js/factories.js?v=20261118stk"></script>
+  <script src="js/factories.js?v=20261207upk"></script>
   <script src="js/factories-ready.js?v=20261103dh"></script>
   <script src="js/factories-stock.js?v=20261120min"></script>
+  <script src="js/factories-upkeep.js?v=20261207upk"></script>
+  <script src="js/factories-cost.js?v=20261207upk"></script>
   <script src="js/freshness.js?v=20261207add"></script>
   <script src="js/customers.js?v=20261117follow"></script>
   <script src="js/characters.js?v=20261022es"></script>

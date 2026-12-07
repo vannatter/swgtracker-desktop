@@ -1,0 +1,49 @@
+/* ===== Factories: power & maintenance (factories-upkeep.js, Ideas #78) and
+   run costs (factories-cost.js, Ideas #9). Meters reuse the harvester
+   .harv-meter-* classes from app.css so both pages read the same. ===== */
+
+/* the opt-in links ("Track power & maintenance", "Note what this run cost") */
+/* (.fac-body is a flex column, so they stack — pulled tight under each other) */
+.fac-stk.fac-mini { margin-top: -4px; }
+.fac-stk.fac-cost > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.fac-up { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-primary); }
+.fac-up-meters { display: flex; flex-direction: column; gap: 6px; }
+.fac-up .harv-meter-text { min-width: 140px; }
+.fac-up-warn { margin-top: 6px; font-size: 12px; color: #e0a040; line-height: 1.35; }
+.fac-up-warn i { margin-right: 4px; }
+.fac-up-acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.fac-up-flag { color: #e0a040; font-size: 11px; margin-left: 4px; }
+
+/* power & maintenance dialog */
+.facup-card { max-width: 520px; text-align: left; }
+.facup-card h2 { font-size: 16px; text-align: left; margin: 0 0 6px; }
+.facup-sub { margin: 0 0 12px; }
+.facup-pool { padding: 10px 0; border-top: 1px solid var(--border); }
+.facup-pool-hd { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+.facup-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.facup-fields .form-control { width: 100%; max-width: none; }
+.facup-card .harv-pool-pills { margin-top: 8px; align-items: center; }
+.facup-lasts { font-size: 12px; color: var(--text-muted); margin-left: 6px; }
+.facup-clear { margin-right: auto; }
+
+/* run cost dialog */
+.faccost-card { max-width: 720px; text-align: left; }
+.faccost-card h2 { font-size: 16px; text-align: left; margin: 0 0 6px; }
+.faccost-sub { margin: 0 0 12px; }
+.faccost-body { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
+.faccost-row { display: grid; grid-template-columns: minmax(180px, 1fr) 100px 100px 70px 28px; gap: 8px; align-items: start; }
+.faccost-row .form-control { width: 100%; max-width: none; }
+.faccost-head { align-items: end; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.faccost-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.faccost-name .settings-sub { font-size: 11px; }
+.faccost-line { padding-top: 9px; font-size: 12px; text-align: right; color: var(--text-primary); }
+.faccost-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.faccost-total { font-size: 13px; }
+.faccost-soldas { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.faccost-soldas .form-control { width: 100%; max-width: none; }
+@media (max-width: 720px) {
+  .faccost-row { grid-template-columns: 1fr 1fr; }
+  .faccost-head { display: none; }
+  .facup-fields { grid-template-columns: 1fr; }
+}

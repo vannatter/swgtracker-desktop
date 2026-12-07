@@ -6306,3 +6306,63 @@ td.ex-actions { white-space: nowrap; }
 .lsh-code-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; }
 .lsh-code { font: 600 20px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 2px; color: var(--text-hover);
   padding: 4px 10px; border: 1px dashed var(--border); border-radius: 6px; user-select: all; }
+
+/* ==== Seller tools (Ideas #36 goals, #37 recap, #38 where it sells, #33 regulars) ==== */
+/* Sales goals strip on My Sales (js/sales-goals.js) */
+.sg-strip { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.sg-strip[hidden] { display: none; }
+.sg-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg-secondary); cursor: pointer; font-size: 13px; transition: border-color .15s; }
+.sg-row:hover { border-color: rgba(150, 170, 210, .35); }
+.sg-row-label { font-weight: 700; color: var(--text-hover); white-space: nowrap; }
+.sg-row-label i { color: var(--accent); margin-right: 4px; }
+.sg-row-amt { white-space: nowrap; }
+.sg-row-amt b { color: var(--text-hover); }
+.sg-row .sg-bar { flex: 1 1 160px; min-width: 120px; }
+.sg-row-pct { font-weight: 800; color: var(--text-hover); min-width: 38px; text-align: right; }
+.sg-row-pct.hit, .sg-row-line.hit, .sg-row-line.pace { color: #45e97e; }
+.sg-row-line.behind { color: var(--q-accept); }
+.sg-row-line, .sg-row-left { white-space: nowrap; }
+.sg-bar { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--bg-input); overflow: visible; }
+.sg-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--q-accept); }
+.sg-bar.pace > span, .sg-bar.hit > span { background: #45e97e; }
+.sg-bar > i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-hover); opacity: .55; border-radius: 1px; }
+.sg-hist { display: inline-flex; gap: 3px; }
+.sg-hist i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--text-muted); }
+.sg-hist i.hit { background: #45e97e; border-color: #45e97e; }
+.sg-tilebar { width: 100%; padding: 4px 2px 0; }
+.sg-card { max-width: 460px; }
+.sg-field { margin-top: 10px; }
+.sg-ref { margin-top: 3px; min-height: 1em; }
+.sg-home { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; font-size: 13px; cursor: pointer; }
+/* Monthly recap dialog (js/sales-recap.js) */
+.rc-card { max-width: 860px; width: 92vw; text-align: left; }
+.rc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.rc-bar select { width: auto; }
+.rc-bar #rc-who { flex: 1 1 200px; max-width: 280px; }
+.rc-opt { display: flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.rc-headline { margin: 0 0 8px; font-size: 14px; color: var(--text-hover); }
+.rc-headline i { color: var(--accent); margin-right: 4px; }
+.rc-headline[hidden] { display: none; }
+.rc-img-wrap { border-radius: 10px; overflow: hidden; background: var(--bg-primary); aspect-ratio: 1000 / 560; display: flex; align-items: center; justify-content: center; }
+.rc-img { width: 100%; height: auto; display: block; }
+.rc-rendering { color: var(--text-muted); font-size: 13px; padding: 20px; text-align: center; }
+/* Where it sells best — Insights → Pricing (js/sales-where.js) */
+#wsb-panel h2 i { color: var(--accent); margin-right: 4px; }
+.wsb-table td.col-name { white-space: nowrap; }
+.wsb-table .wsb-barcell { width: 40%; }
+.wsb-bar { display: block; height: 8px; border-radius: 4px; background: var(--bg-input); }
+.wsb-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.wsb-other .wsb-bar > span { background: var(--text-muted); }
+.wsb-trophy { color: #ffd76e; }
+.wsb-top td { color: var(--text-hover); font-weight: 600; }
+.wsb-note { margin-top: 8px; }
+.wsb-note i { margin-right: 4px; }
+/* Tell regulars it's back (js/sales-regulars.js) */
+.reg-card { max-width: 640px; }
+.reg-cb { width: 28px; text-align: center; }
+.reg-msg { width: 100%; resize: vertical; margin: 4px 0 2px; font-size: 13px; padding: 8px 10px; border-radius: 6px;
+  background: var(--bg-input); color: var(--text-hover); border: 1px solid var(--border); }
+.reg-msg:focus { outline: none; border-color: var(--accent); background: var(--bg-input); color: var(--text-hover); }
+#reg-body { max-height: 38vh; overflow: auto; margin-bottom: 10px; }
+.reg-from-sales { margin-left: auto; margin-right: 6px; }

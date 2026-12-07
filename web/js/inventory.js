@@ -832,6 +832,7 @@ async function invQuickSave(input) {
     return;
   }
   input.classList.remove('inv-quick-saved'); void input.offsetWidth; input.classList.add('inv-quick-saved');
+  if (field === 'stocked' && typeof regOnRestock === 'function') regOnRestock(item, before, value);   // sales-regulars.js
   if (input.dataset.vi !== undefined) invRecalcTotal(invState.items[safeInt(input.dataset.idx)]);
   // the row's low / oversold colour follows the new numbers
   const cell = input.closest('tr')?.querySelector('[data-edit="stocked"]');
@@ -880,6 +881,8 @@ function openInvEditor(cell) {
       if (res.ok) {
         item[field] = value;
         toast(`${item.item_name}: ${field} → ${value}`);
+        // sold out → back in stock: offer the list of past buyers (sales-regulars.js)
+        if (field === 'stocked' && typeof regOnRestock === 'function') regOnRestock(item, current, value);
         loadInventory(); // re-render for low/negative highlighting
       } else {
         cell.textContent = String(current);
@@ -1469,6 +1472,7 @@ function initInventory() {
     const item = invCellItem(cell);   // the item (its variants' sales too) or one variant
     if (!item) return;
     $('#inv-sales-title').textContent = `Sales — ${item.item_name}`;
+    invState.salesItem = item;   // the dialog's "Tell regulars" button (sales-regulars.js) works on it
     $('#inv-sales-modal').hidden = false;
     const renderSales = async () => {
       $('#inv-sales-body').innerHTML = 'Loading…';

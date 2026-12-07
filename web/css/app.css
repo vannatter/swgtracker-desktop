@@ -6084,3 +6084,90 @@ body.inv-pdragging, body.inv-pdragging * { cursor: grabbing !important; user-sel
 .al-tabs { align-items: center; }
 .al-tabs .al-tabs-end { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-bottom: 6px; }
 .al-tabs .al-tabs-end[hidden] { display: none; }
+
+/* ===== Restock Run · Commissions · Expired Listings (restock.js, commissions.js, expired.js — ideas #32/#35/#34) ===== */
+/* Restock Run: a checklist, one card per vendor, big tick targets (it's walked, not read) */
+.rr-summary { margin: -4px 0 12px; }
+.rr-sumtxt { font-size: 13px; color: var(--text-primary); }
+.rr-sumtxt b { color: var(--text-hover); }
+.rr-since { color: var(--text-muted); margin-left: 6px; font-size: 12px; }
+.rr-prog { height: 6px; border-radius: 3px; background: var(--bg-input); overflow: hidden; margin-bottom: 6px; max-width: 520px; }
+.rr-prog > span { display: block; height: 100%; background: var(--accent-green); transition: width .25s; }
+.rr-wrap { position: relative; min-height: 120px; }
+.rr-body { display: flex; flex-direction: column; gap: 12px; max-width: 760px; padding-bottom: 16px; }
+.rr-vendor { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.rr-vendor.all-done { opacity: .7; }
+.rr-vhead { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: rgba(255,255,255,.02); }
+.rr-vhead > i { color: var(--accent); }
+.rr-vname { font-weight: 700; color: var(--text-hover); }
+.rr-vcount { color: var(--text-muted); font-size: 12px; margin-left: auto; }
+.rr-vendor.all-done .rr-vcount { color: var(--accent-green); }
+.rr-vall { margin-left: 4px; }
+.rr-line { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-top: 1px solid rgba(255,255,255,.04); }
+.rr-line:first-of-type { border-top: 0; }
+.rr-line.done .rr-name { text-decoration: line-through; color: var(--text-muted); }
+.rr-line.gone { opacity: .55; }
+.rr-check { position: relative; flex: 0 0 auto; cursor: pointer; margin: 0; }
+.rr-check input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.rr-box { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px;
+  border: 2px solid var(--text-muted); color: transparent; transition: background .12s, border-color .12s; }
+.rr-check:hover .rr-box { border-color: var(--text-primary); }
+.rr-check input:checked + .rr-box { background: var(--accent-green); border-color: var(--accent-green); color: #fff; }
+.rr-check input:disabled + .rr-box { opacity: .5; cursor: wait; }
+.rr-check input:focus-visible + .rr-box { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rr-main { flex: 1 1 auto; min-width: 0; }
+.rr-name { color: var(--text-hover); overflow-wrap: anywhere; }
+.rr-stock { font-size: 12px; color: var(--text-muted); }
+.rr-stock b { color: var(--text-primary); }
+.rr-was { color: var(--text-muted); }
+.rr-gone { color: var(--q-accept); }
+.rr-plan { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+.rr-plus { color: var(--text-muted); }
+.rr-plan-in { width: 70px; text-align: right; }
+.rr-plan-done { color: var(--accent-green); font-weight: 700; min-width: 70px; text-align: right; }
+.rr-drop { margin-left: 0 !important; color: var(--text-muted); }
+.rr-drop:hover { color: var(--accent); }
+.rr-hidden-note { padding: 8px 12px; font-size: 12px; color: var(--text-muted); }
+.rr-hidedone { margin-left: auto; white-space: nowrap; }
+.rr-hidedone:not([hidden]) ~ .btn-icon { margin-left: 0; }
+/* Commissions */
+.co-summary { display: flex; gap: 16px; margin: -4px 0 10px; font-size: 13px; color: var(--text-muted); }
+.co-summary b { color: var(--text-hover); }
+.co-summary .co-late b, .co-summary .co-late { color: var(--accent); }
+.co-cust { color: var(--text-hover); font-weight: 600; }
+.co-qty { color: var(--text-muted); font-size: 12px; }
+.co-noteico { color: var(--text-muted); font-size: 11px; margin-left: 3px; }
+.co-status { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 10px; font-size: 12px;
+  border: 1px solid var(--border); white-space: nowrap; }
+.co-st-ordered { color: var(--text-primary); }
+.co-st-crafted { color: var(--q-good); border-color: rgba(255,255,110,.3); }
+.co-st-delivered { color: var(--q-accept); border-color: rgba(255,159,67,.35); }
+.co-st-paid { color: #7fd1a8; border-color: rgba(75,121,103,.6); }
+.co-st-cancelled { color: var(--text-muted); text-decoration: line-through; }
+.co-next { margin-left: 6px; padding: 0 7px; font-size: 11.5px; line-height: 20px; }
+.co-next i { font-size: 10px; margin-left: 2px; }
+.co-due { white-space: nowrap; }
+.co-rel { color: var(--text-muted); font-size: 11.5px; margin-left: 3px; }
+.co-due.co-late, .co-due.co-late .co-rel { color: var(--accent); font-weight: 600; }
+.co-due.co-soon .co-rel { color: var(--q-accept); font-weight: 600; }
+.co-owed { color: var(--q-accept); }
+.co-card { max-width: 600px; }
+.co-card .co-f-status { flex: 0 0 150px; }
+.co-card .co-f-item { flex: 2 1 0; }
+.co-card .co-f-qty { flex: 0 0 100px; }
+.co-card input[type="date"] { color-scheme: dark; }
+/* Expired Listings */
+.ex-hint { font-size: 12.5px; color: var(--text-muted); margin: -4px 0 10px; }
+.ex-hint i { color: var(--accent); margin-right: 4px; }
+.ex-n { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 8px; font-size: 11px; line-height: 16px;
+  background: var(--bg-input); color: var(--text-hover); }
+.ex-where i { color: var(--text-muted); margin-right: 4px; font-size: 11px; }
+.ex-loc { font-size: 11px; color: var(--text-muted); }
+.ex-span { color: var(--text-muted); font-size: 11.5px; }
+.ex-status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
+.ex-st-open { color: var(--q-accept); }
+.ex-st-relisted { color: #7fd1a8; }
+.ex-st-dismissed { color: var(--text-muted); }
+.ex-st-lost { color: var(--accent); }
+td.ex-actions { white-space: nowrap; }
+.ex-relist { padding: 1px 8px; font-size: 12px; margin-left: 2px; }

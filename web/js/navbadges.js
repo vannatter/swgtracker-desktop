@@ -9,6 +9,9 @@
 // like any other pill. Seen state is per device (localStorage) — losing it only means
 // seeing a flag twice.
 const PAGE_BADGES = {
+  restock: { tag: 'new', since: '2026-12-07' },
+  commissions: { tag: 'new', since: '2026-12-07' },
+  expired: { tag: 'new', since: '2026-12-07' },
   signs: { tag: 'new', since: '2026-12-04' },
   stables: { tag: 'new', since: '2026-11-24' },
   components: { tag: 'updated', since: '2026-11-05' },
@@ -21,7 +24,7 @@ const PAGE_BADGES = {
   harvesters: { tag: 'updated', since: '2026-12-07' },
   upkeep: { tag: 'updated', since: '2026-11-12' },
   schematics: { tag: 'updated', since: '2026-11-24' },
-  inventory: { tag: 'updated', since: '2026-11-18' },
+  inventory: { tag: 'updated', since: '2026-12-07' },
   monitor: { tag: 'updated', since: '2026-11-05' },
   isd: { tag: 'updated', since: '2026-11-17' },
   sales: { tag: 'updated', since: '2026-11-12' },

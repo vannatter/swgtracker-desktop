@@ -30,6 +30,9 @@ function updateRdWishButton() {
   btn.innerHTML = wished
     ? '<i class="fa-solid fa-heart"></i> On Wishlist — Remove'
     : '<i class="fa-regular fa-heart"></i> Wishlist';
+  // icon-only on the resource page — the hover says what it does
+  btn.title = wished ? 'On your Wishlist — click to remove' : 'Add to your Wishlist';
+  delete btn.dataset.tip;
   if (wished) reserveConfirmWidth(btn);
 }
 
@@ -146,8 +149,9 @@ function renderResourcePage(data) {
     r.type_code
       ? `<a role="button" data-navcat="${escapeHtml(r.type_code)}" title="See all ${escapeHtml(r.type_name || '')} spawns">${escapeHtml(r.type_name || '')}</a>${jtlChip(r.type_code)}`
       : escapeHtml(r.type_name || ''),
-    `<span class="crumb-current">${escapeHtml(r.name || '')}</span>${ext}`,
+    `<span class="crumb-current">${escapeHtml(r.name || '')}</span>${typeof arCrumbChip === 'function' ? arCrumbChip(r.id) : ''}${ext}`,
   ].filter(Boolean).join('<span class="crumb-sep">›</span>');
+  if (typeof arRdAdmin === 'function') arRdAdmin(r);
 
   $('#rd-meta').innerHTML = rdAgeText(r);
 
@@ -796,6 +800,7 @@ function shareSelected(kind) {
 }
 
 async function openResourcePage(name) {
+  rdState.loading = true;   // page:show listeners (shop.js) must not re-show the last resource's buttons
   showPage('resource');
   $('#rd-crumbs').innerHTML = '<a role="button" data-nav="resources">Resources</a>';
   $('#rd-meta').textContent = '';
@@ -803,7 +808,10 @@ async function openResourcePage(name) {
   $('#rd-wish').hidden = true;
   $('#rd-edit').hidden = true;
   $('#rd-disable').hidden = true;
+  $('#rd-delete').hidden = true;
   $('#rd-share').hidden = true;
+  if ($('#rd-shop')) $('#rd-shop').hidden = true;   // shop.js shows it again once the page has its resource
+  $('#rd-more-menu').hidden = true;
   if ($('#rd-watch')) $('#rd-watch').hidden = true;
   $('#rd-scoreline').textContent = '';
   // the whole hero hides while loading — a stale gauge + a placeholder card
@@ -827,6 +835,7 @@ async function openResourcePage(name) {
   catch (e) { res = { ok: false, error: String(e) }; }
 
   $('#rd-loading').hidden = true;
+  rdState.loading = false;
 
   if (!res.ok || !res.data || !res.data.resource) {
     $('#rd-cards').innerHTML = '';

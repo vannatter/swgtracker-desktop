@@ -616,11 +616,13 @@ function harvSummaryRows(items) {
   for (const h of items) {
     if (!h.resource_name) continue;
     const key = String(h.resource_name).toLowerCase();
-    const r = by.get(key) || { name: h.resource_name, n: 0, units: 0, rate: 0, running: 0 };
+    const r = by.get(key) || { name: h.resource_name, n: 0, units: 0, size: 0, fullAt: 0, rate: 0, running: 0 };
     const hop = harvHopper(h);
     r.n++;
     if (hop) {
       r.units += hop.units;
+      r.size += hop.size;
+      if (hop.fullAt && hop.units < hop.size && (!r.fullAt || hop.fullAt < r.fullAt)) r.fullAt = hop.fullAt;
       if (!hop.stalled && !hop.frozen && hop.units < hop.size) { r.rate += Number(h.extraction_rate) || 0; r.running++; }
     }
     by.set(key, r);
@@ -665,9 +667,12 @@ function renderHarvSummary(items) {
   const totUnits = rows.reduce((t, r) => t + r.units, 0);
   const totRate = rows.reduce((t, r) => t + r.rate, 0);
   box.hidden = false;
-  // shared scales: hopper bars against the fullest resource; lifelines on one
-  // 0–24 day track (stretched if something has outlived it)
-  const maxUnits = Math.max(1, ...rows.map((r) => r.units));
+  // hopper bars: how full that resource's hoppers are against their combined
+  // capacity — they used to scale against the resource with the most units, so
+  // the top row always read full at 0.5% (Danvar). Lifelines share one 0–24 day
+  // track (stretched if something has outlived it)
+  const fillPct = (r) => (r.size > 0 ? Math.min(100, (r.units / r.size) * 100) : 0);
+  const pctText = (p) => (p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`);
   const span = Math.max(24, ...rows.filter((r) => !r.gone && r.age !== null).map((r) => Math.ceil(r.age) + 1));
   const pct = (d) => `${Math.min(100, (d / span) * 100).toFixed(2)}%`;
   const ticks = [0, HARV_LIFE_MIN, HARV_LIFE_MAX].map((d) =>
@@ -676,7 +681,7 @@ function renderHarvSummary(items) {
       <i class="fa-solid ${open ? 'fa-caret-down' : 'fa-caret-right'} grp-caret"></i>
       <span class="harv-sum-title">What you're pulling</span>
       <span class="harv-sum-tot">${rows.length} resource${rows.length === 1 ? '' : 's'} · ${fmtNum(Math.floor(totUnits))} units in hoppers · ${fmtNum(Math.round(totRate))}/hr</span>
-      ${open ? `<span class="harv-sum-key"><span class="harv-sum-key-hop"></span> in hoppers
+      ${open ? `<span class="harv-sum-key"><span class="harv-sum-key-hop"></span> hopper fill
         <span class="harv-sum-key-win"></span> usual despawn (${HARV_LIFE_MIN}–${HARV_LIFE_MAX} days in spawn)</span>` : ''}
     </div>
     ${open ? `<div class="harv-sum-body">
@@ -691,9 +696,9 @@ function renderHarvSummary(items) {
             <b class="harv-reslink" data-res="${escapeHtml(r.name)}" title="${escapeHtml(harvResTip(r.name))}">${escapeHtml(r.name)}</b>
             <span class="harv-sum-sub">${r.n} harvester${r.n === 1 ? '' : 's'}${r.rate ? ` · ${fmtNum(Math.round(r.rate))}/hr` : r.n ? ' · stopped' : ''}</span>
           </span>
-          <span class="harv-hop" title="${fmtNum(Math.floor(r.units))} units waiting in ${r.n === 1 ? 'its hopper' : `${r.n} hoppers`}${r.running < r.n ? ` — ${r.n - r.running} stopped (full, out of power or despawned)` : ''}">
-            <span class="harv-hop-track">${r.units >= 1 ? `<span class="harv-hop-fill" style="width:${((r.units / maxUnits) * 100).toFixed(1)}%"></span>` : ''}</span>
-            <span class="harv-hop-val">${fmtNum(Math.floor(r.units))}</span>
+          <span class="harv-hop" title="${fmtNum(Math.floor(r.units))} of ${fmtNum(Math.floor(r.size))} units of hopper space full (${pctText(fillPct(r))}) across ${r.n === 1 ? 'its hopper' : `${r.n} hoppers`}${r.fullAt ? ` — the first fills ${harvDay(r.fullAt)}` : ''}${r.running < r.n ? ` · ${r.n - r.running} stopped (full, out of power or despawned)` : ''}">
+            <span class="harv-hop-track">${r.units >= 1 ? `<span class="harv-hop-fill" style="width:${Math.max(1.5, fillPct(r)).toFixed(1)}%"></span>` : ''}</span>
+            <span class="harv-hop-val">${fmtNum(Math.floor(r.units))} <span class="harv-hop-pct">${r.size ? pctText(fillPct(r)) : ''}</span></span>
           </span>
           <span class="harv-life" title="${escapeHtml(lifeTip)}">
             <span class="harv-life-track${r.gone ? ' is-gone' : ''}">

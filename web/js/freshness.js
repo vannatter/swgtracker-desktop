@@ -10,6 +10,7 @@
 
 const FRESH_SPAWN_H = 3;      // the feed normally lands well inside this
 const FRESH_PRICE_H = 36;     // the guide rebuilds nightly
+const FRESH_DOWN_H = 12;      // this far behind, SWGAide is likely down — offer Add resource
 const FRESH_POLL_MS = 10 * 60 * 1000;
 const freshState = { spawn: null, price: null, now: 0 };
 
@@ -39,7 +40,10 @@ function freshRender() {
   if (bar) {
     bar.hidden = !late || hidden === s;
     if (late) {
-      $('#fresh-text').textContent = `Spawn data is ${freshAgeText(s)} old — the resource feed hasn't updated since ${freshClock(s)}, so new spawns and despawns since then aren't showing yet.`;
+      const down = freshAgeH(s) >= FRESH_DOWN_H;
+      $('#fresh-text').textContent = `Spawn data is ${freshAgeText(s)} old — the resource feed hasn't updated since ${freshClock(s)}, so new spawns and despawns since then aren't showing yet.`
+        + (down ? ' SWGAide may be down — you can add new spawns yourself.' : '');
+      if ($('#fresh-add')) $('#fresh-add').hidden = !down;
       bar.title = 'swgtracker.com reads the galaxy’s resource feed through the day. This clears by itself once it catches up.';
     }
   }

@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261205fold">
+  <link rel="stylesheet" href="css/app.css?v=20261207seen">
   <link rel="stylesheet" href="css/share.css?v=20261022x">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
 </head>
@@ -163,6 +163,7 @@
       <div id="fresh-bar" class="ann-nagbar fresh-bar" hidden>
         <i class="fa-solid fa-clock-rotate-left"></i>
         <span id="fresh-text" class="ann-nagtext"></span>
+        <button class="btn btn-sm btn-outline-secondary" id="fresh-add" hidden title="Add a spawn straight to swgtracker.com from its examine window"><i class="fa-solid fa-plus"></i> Add resource</button>
         <button class="btn btn-icon" id="fresh-hide" title="Hide until it updates"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <!-- Home page: the start page — Hot Resources / At a Glance (the website's
@@ -232,6 +233,8 @@
           <h1>Resources</h1>
           <button id="res-wp-note" class="btn btn-sm btn-outline-secondary head-right"
                   title="Save the community waypoints for the resources on screen (active spawns only) as a note — filter first to narrow it down"><i class="fa-solid fa-location-dot"></i> Waypoints → note</button>
+          <button id="res-add" class="btn btn-sm btn-outline-secondary"
+                  title="Add a spawn straight to swgtracker.com from its examine window — for when the SWGAide feed is behind or down"><i class="fa-solid fa-plus"></i> Add resource</button>
           <button class="btn btn-icon" data-refresh="resources" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
         </div>
 
@@ -297,14 +300,22 @@
         <div class="rd-head">
           <nav class="crumbs" id="rd-crumbs"></nav>
           <span class="rd-actions">
-            <button id="rd-edit" class="btn btn-sm btn-outline-secondary" hidden
-                    title="Fix this resource's stats — community data, changes apply for everyone"><i class="fa-solid fa-pen"></i> Edit stats</button>
-            <button id="rd-disable" class="btn btn-sm btn-outline-secondary rd-disable" hidden
-                    title="Disable a bad/bogus resource — hides it for everyone (recoverable, nothing is deleted)"><i class="fa-solid fa-ban"></i> Disable</button>
-            <button id="rd-wish" class="btn btn-sm btn-outline-secondary" hidden><i class="fa-regular fa-heart"></i> Wishlist</button>
-            <button id="rd-shop" class="btn btn-sm btn-outline-secondary rd-shop" hidden title="Shortlist it to compare with others of its class"><i class="fa-solid fa-scale-balanced"></i> Shortlist</button>
-            <button id="rd-watch" class="btn btn-sm btn-outline-secondary rd-watch" hidden><i class="fa-regular fa-bell"></i> Despawn alert</button>
-            <button id="rd-share" class="btn btn-sm btn-outline-secondary" hidden title="Make a WTS / WTB card for Discord"><i class="fa-solid fa-share-nodes"></i> Share</button>
+            <button id="rd-wish" class="btn btn-sm btn-outline-secondary rd-icon-btn" hidden><i class="fa-regular fa-heart"></i> Wishlist</button>
+            <button id="rd-shop" class="btn btn-sm btn-outline-secondary rd-shop rd-icon-btn" hidden title="Shortlist it to compare with others of its class"><i class="fa-solid fa-scale-balanced"></i> Shortlist</button>
+            <button id="rd-watch" class="btn btn-sm btn-outline-secondary rd-watch rd-icon-btn" hidden><i class="fa-regular fa-bell"></i> Despawn alert</button>
+            <button id="rd-share" class="btn btn-sm btn-outline-secondary rd-icon-btn" hidden title="Share — make a WTS / WTB card for Discord" aria-label="Share"><i class="fa-solid fa-share-nodes"></i></button>
+            <!-- less-used actions live behind ⋯ (the row had grown to eight buttons) -->
+            <span class="rd-more-wrap">
+              <button id="rd-more" class="btn btn-sm btn-outline-secondary rd-icon-btn" title="More actions — edit stats, disable" aria-haspopup="menu"><i class="fa-solid fa-ellipsis"></i></button>
+              <div id="rd-more-menu" class="rd-more-menu" role="menu" hidden>
+                <button id="rd-edit" class="btn btn-sm" hidden
+                        title="Fix this resource's stats — community data, changes apply for everyone"><i class="fa-solid fa-pen"></i> Edit stats</button>
+                <button id="rd-disable" class="btn btn-sm rd-disable" hidden
+                        title="Disable a bad/bogus resource — hides it for everyone (recoverable, nothing is deleted)"><i class="fa-solid fa-ban"></i> Disable</button>
+                <button id="rd-delete" class="btn btn-sm rd-delete" hidden
+                        title="Admin: delete this player-added spawn for good — for junk or bad entries"><i class="fa-solid fa-trash"></i> Delete (admin)</button>
+              </div>
+            </span>
             <button id="rd-add" class="btn btn-sm btn-accent" hidden><i class="fa-solid fa-plus"></i> Add to Stockpile</button>
             <button id="rd-refresh" class="btn btn-icon" title="Refresh this resource"><i class="fa-solid fa-rotate-right"></i></button>
           </span>
@@ -679,6 +690,11 @@
           <li><button type="button" class="scd-tab" data-altab="matches" title="Spawns that matched your rules or subscriptions">My Alerts<span id="al-tab-unseen" class="al-tab-count" hidden></span></button></li>
           <li><button type="button" class="scd-tab" data-altab="community" id="al-tab-community-btn" hidden
             title="Site-wide spawn announcements — subscribe to get them as alerts">Announcements<span id="al-tab-annnew" class="al-tab-count" hidden></span></button></li>
+          <!-- My Alerts' one control rides the tab row (it had a whole row to itself) -->
+          <li class="al-tabs-end" id="al-seen-wrap" hidden>
+            <span id="al-unseen" class="mys-badge up" hidden></span>
+            <button id="al-seen" class="btn btn-sm btn-outline-secondary">Mark all seen</button>
+          </li>
         </ul>
 
         <div id="al-pane-rules" class="al-pane">
@@ -692,10 +708,6 @@
         </div>
 
         <div id="al-pane-matches" class="al-pane" hidden>
-        <div class="page-head al-feed-head">
-          <span id="al-unseen" class="mys-badge up" hidden></span>
-          <button id="al-seen" class="btn btn-sm btn-outline-secondary head-filter">Mark all seen</button>
-        </div>
         <div class="table-wrap ann-wrap">
           <table class="data-grid ann-cards">
             <thead><tr>
@@ -1597,13 +1609,15 @@
               <h2>New spawn worklist <span id="scan-wl-count2" class="scan-wl-count"></span></h2>
               <div class="scan-wl-actions">
                 <button id="scan-wl-clear" class="btn btn-sm btn-outline-secondary">Clear list</button>
-                <button id="scan-wl-copy" class="btn btn-sm btn-accent"><i class="fa-solid fa-copy"></i> Copy SWGAide lines</button>
+                <button id="scan-wl-copy" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-copy"></i> Copy SWGAide lines</button>
+                <button id="scan-wl-submit" class="btn btn-sm btn-accent" title="Add every finished row straight to swgtracker.com — in spawn for everyone now, marked unverified until confirmed"><i class="fa-solid fa-cloud-arrow-up"></i> Add to swgtracker</button>
                 <button id="scan-wl-close" class="btn btn-icon" title="Close"><i class="fa-solid fa-xmark"></i></button>
               </div>
             </div>
             <p class="page-hint scan-wl-hint">Spawns not in the system yet, captured by the scanner. Pick the
-              <b>resource class</b> and the <b>planet(s)</b> it spawned on, then copy the lines into your
-              SWGAide submit file — new spawns flow through SWGAide so the rest of the community gets them too.</p>
+              <b>resource class</b> and the <b>planet(s)</b> it spawned on, then <b>Add to swgtracker</b> — they're
+              in spawn for everyone right away — and copy the lines into your SWGAide submit file too, so SWGAide
+              users get them. When SWGAide lists them, they fold into the same rows (never twice).</p>
             <div class="scan-wl-cols">
               <span></span><span>Name</span><span>Resource class</span><span>Planet(s)</span>
               <span>Stats <span class="scan-wl-colhint">— scanned order</span></span><span></span>
@@ -4607,12 +4621,12 @@
   <script src="js/class_caps.js?v=20261012a"></script>
   <script src="js/shared.js?v=20261120wsum"></script>
   <script src="js/report.js?v=20261119"></script>
-  <script src="js/shop.js?v=20261017b"></script>
+  <script src="js/shop.js?v=20261207ld"></script>
   <script src="js/help.js?v=20261012a"></script>
   <script src="js/resources.js?v=20261120wp"></script>
   <script src="js/share-card.js?v=20261022y"></script>
   <script src="js/share-wizard.js?v=20261022es"></script>
-  <script src="js/resource.js?v=20261122used"></script>
+  <script src="js/resource.js?v=20261207ld2"></script>
   <script src="js/schematics.js?v=20261124diff"></script>
   <script src="js/stockpile.js?v=20261120min"></script>
   <script src="js/stockpile-summary.js?v=20261118muted"></script>
@@ -4634,17 +4648,17 @@
   <script src="js/insights-outlook.js?v=20261117ux3"></script>
   <script src="js/insights-profit.js?v=20261101prof"></script>
   <script src="js/purchases.js?v=20261031b"></script>
-  <script src="js/harvesters.js?v=20261117ux2"></script>
+  <script src="js/harvesters.js?v=20261207fill"></script>
   <script src="js/harvesters-service.js?v=20261203svc"></script>
   <script src="js/factories.js?v=20261118stk"></script>
   <script src="js/factories-ready.js?v=20261103dh"></script>
   <script src="js/factories-stock.js?v=20261120min"></script>
-  <script src="js/freshness.js?v=20261119"></script>
+  <script src="js/freshness.js?v=20261207add"></script>
   <script src="js/customers.js?v=20261117follow"></script>
   <script src="js/characters.js?v=20261022es"></script>
   <script src="js/settings.js?v=20261117digest"></script>
   <script src="js/insight-alerts.js?v=20261102al"></script>
-  <script src="js/alerts.js?v=20261205rank"></script>
+  <script src="js/alerts.js?v=20261207seen"></script>
   <script src="js/lab.js?v=20261204sgn"></script>
   <script src="js/mail.js?v=20261117ux2"></script>
   <script src="js/isd.js?v=20261117nest"></script>
@@ -4656,7 +4670,8 @@
   <script src="js/community_macros.js?v=20261022es"></script>
   <script src="js/galaxy.js?v=20261026ca"></script>
   <script src="js/schembuilder.js?v=20261124diff"></script>
-  <script src="js/scanner.js?v=20261022ro"></script>
+  <script src="js/scanner.js?v=20261207add"></script>
+  <script src="js/addres.js?v=20261207adm3"></script>
   <script src="js/topspawns.js?v=20261107seen"></script>
   <script src="js/restree_data.js?v=20261016a"></script>
   <script src="js/restree.js?v=20261022es"></script>
@@ -4671,12 +4686,12 @@
   <script src="js/decor.js?v=20261027h4"></script>
   <script src="js/home.js?v=20261124review"></script>
   <script src="js/home-fund.js?v=20261205fold"></script>
-  <script src="js/rwatch.js?v=20261118soon"></script>
+  <script src="js/rwatch.js?v=20261207icon"></script>
   <script src="js/mailsetup.js?v=20261019a"></script>
   <script src="js/ideas.js?v=20261120shr"></script>
   <script src="js/priceguide.js?v=20261117ux3"></script>
   <script src="js/vendor-upkeep.js?v=20261112sel"></script>
-  <script src="js/navbadges.js?v=20261204sgn"></script>
+  <script src="js/navbadges.js?v=20261207res"></script>
   <script src="js/app.js?v=20261204sgn"></script>
 </body>
 </html>

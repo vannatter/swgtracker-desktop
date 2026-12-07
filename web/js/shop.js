@@ -114,11 +114,13 @@ function shopUpdatePill() {
 function shopSyncRdButton() {
   const btn = $('#rd-shop');
   if (!btn || typeof rdState === 'undefined' || !rdState.id) return;
+  if (rdState.loading) { btn.hidden = true; return; }   // a refresh/new resource is still loading
   const on = shopHas(rdState.id);
   btn.hidden = false;
   btn.classList.toggle('in-shop', on);
   btn.innerHTML = on ? '<i class="fa-solid fa-scale-balanced"></i> Shortlisted — Remove' : '<i class="fa-solid fa-scale-balanced"></i> Shortlist';
   btn.title = on ? SHOP_ON_TITLE : SHOP_OFF_TITLE;
+  delete btn.dataset.tip;   // initTooltips caches title → data-tip on hover
 }
 
 // ---- the page ----

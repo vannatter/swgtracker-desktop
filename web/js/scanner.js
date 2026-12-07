@@ -400,9 +400,11 @@ async function renderScanQueue() {
 
 // ---- new-spawn worklist ---------------------------------------------------
 
-/* Fresh spawns aren't in the mirror yet, so they can't be stockpiled — they
-   need to enter the ecosystem THROUGH SWGAide (swgtracker pulls from Aide;
-   adding them directly would cut Aide users out of the loop). The worklist
+/* Fresh spawns aren't in the mirror yet, so they can't be stockpiled. They
+   go BOTH ways now: Add to swgtracker puts them straight on the site (so spawn
+   data never hangs on SWGAide alone — addres.js / api/submit_resource.php), and
+   the SWGAide lines still go to Aide so its users get them too; when the feed
+   lists them they fold into the same rows (never twice). The worklist
    collects scanned new spawns — batch up ten, fill in the class each one
    belongs to, and copy paste-ready lines for the SWGAide submit file:
      [planet(s), ]Name , Resource Class, stat1 stat2 ...
@@ -601,6 +603,7 @@ function renderWorklist() {
         </div>
       </div>
       <div class="scan-wl-statwrap">
+        ${w.sent ? `<span class="scan-wl-sent ${w.sentOk ? 'ok' : 'bad'}" title="${escapeHtml(w.sentMsg || '')}"><i class="fa-solid ${w.sentOk ? 'fa-cloud-arrow-up' : 'fa-triangle-exclamation'}"></i> ${escapeHtml(w.sentOk ? 'on swgtracker' : 'not added')}</span>` : ''}
         <input class="form-control filter-input" data-wlfield="stats"
                value="${escapeHtml(w.stats || '')}" spellcheck="false" placeholder="Stats">
         <span class="scan-wl-order" title="The order the stats were scanned in — how they'll be submitted">${escapeHtml(w.order || '')}</span>
@@ -677,6 +680,42 @@ function wlExportLines() {
     ready.push(planets ? `${planets}, ${body}` : body);
   }
   return { ready, missing };
+}
+
+// worklist row → {name, class, planets, stats} for api/submit_resource.php, or
+// a reason it isn't ready. Stats pair with the scanned order ("OQ CD ..."); a
+// row whose stats were hand-edited out of step with that order isn't guessed at.
+function wlSubmission(w) {
+  const name = (w.name || '').trim(), klass = (w.klass || '').trim();
+  if (!name || !klass) return { why: 'needs a name and a resource class' };
+  if (!(w.planets || []).length && !scanClassPlanet(klass)) return { why: 'needs its planet(s)' };
+  const keys = String(w.order || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const vals = String(w.stats || '').trim().split(/[\s,]+/).filter(Boolean);
+  if (!keys.length || keys.length !== vals.length) return { why: 'stats don\'t line up with the scanned order — use Add resource on the Resources page' };
+  const stats = {};
+  keys.forEach((k, i) => { stats[k] = Number(vals[i]); });
+  return { body: { name, class: klass, planets: w.planets || [], stats } };
+}
+
+async function wlSubmitAll() {
+  const btn = $('#scan-wl-submit');
+  if (typeof arSubmit !== 'function' || btn.disabled) return;
+  const todo = scanState.worklist.filter((w) => !w.sentOk);
+  if (!todo.length) { toast('Every row is already on swgtracker', true); return; }
+  btn.disabled = true;
+  let ok = 0, bad = 0;
+  for (const w of todo) {
+    const s = wlSubmission(w);
+    const r = s.body ? await arSubmit(s.body) : { error: `${w.name || 'Row'} ${s.why}` };
+    w.sent = true;
+    w.sentOk = !r.error && ['added', 'verified', 'confirmed', 'corrected'].includes(r.status);
+    w.sentMsg = r.error || r.message || '';
+    if (w.sentOk) ok++; else bad++;
+  }
+  btn.disabled = false;
+  wlSave();
+  renderWorklist();
+  toast(`${ok} added to swgtracker${bad ? ` — ${bad} not added (hover the row's mark for why)` : ''}`, !bad);
 }
 
 // ---- config row -----------------------------------------------------------
@@ -1115,6 +1154,7 @@ function initScanner() {
       toast(`${ready.length} SWGAide line(s) copied${missing.length ? ` — ${missing.length} skipped (missing name/class)` : ''}`);
     } catch (_) { toast('Clipboard copy failed', false); }
   });
+  $('#scan-wl-submit').addEventListener('click', wlSubmitAll);
   $('#scan-wl-clear').addEventListener('click', (e) => {
     if (!confirmArmLabeled(e.currentTarget, `Clear all ${scanState.worklist.length}?`)) return;
     scanState.worklist = [];

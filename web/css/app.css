@@ -5403,7 +5403,7 @@ body:not(.power-tools) .power-only { display: none !important; }
 .harv-hop { display: flex; align-items: center; gap: 8px; }
 .harv-hop-track { flex: 1; height: 6px; border-radius: 3px; background: var(--bg-input); overflow: hidden; }
 .harv-hop-fill { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
-.harv-hop-val { font-size: 12.5px; color: var(--text-primary); min-width: 54px; text-align: right; font-variant-numeric: tabular-nums; }
+.harv-hop-val { font-size: 12.5px; color: var(--text-primary); min-width: 84px; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 /* lifeline: days in spawn on a shared track; shaded = the usual despawn window */
 .harv-life { display: flex; align-items: center; gap: 12px; }
 .harv-life-axis { position: relative; display: block; height: 12px; margin-right: 132px; }
@@ -6031,3 +6031,56 @@ body.inv-pdragging, body.inv-pdragging * { cursor: grabbing !important; user-sel
 .q-filterrow .q-lvl { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
 .q-filterrow .q-lvl-in { width: 62px; }
 .q-filterrow .pin-toggle { white-space: nowrap; flex: 0 0 auto; }
+
+/* Add resource (addres.js) — players add spawns straight to the site */
+.ar-card { max-width: 620px; }
+.ar-card .ar-row { margin-top: 4px; }
+.ar-class-field { position: relative; flex: 1.6 1 0; }
+.ar-class-menu { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; max-height: 240px; overflow-y: auto;
+  margin-top: 3px; background: var(--bg-card, #1b1f27); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+.ar-planets { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.ar-planet { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; cursor: pointer; color: var(--text-muted); }
+.ar-planet input:checked + * , .ar-planet:has(input:checked) { color: var(--text-primary); }
+.ar-known { margin-top: 10px; padding: 7px 10px; border-radius: 6px; font-size: 12px; line-height: 1.45; border: 1px solid var(--border); }
+.ar-known i { margin-right: 4px; }
+.ar-known-info i { color: var(--accent); }
+.ar-known-warn { border-color: var(--q-accept); }
+.ar-known-warn i { color: var(--q-accept); }
+.ar-unv-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 8px; font-size: 10.5px;
+  line-height: 16px; vertical-align: middle; border: 1px dashed var(--text-muted); color: var(--text-muted); white-space: nowrap; }
+.ar-unv-tag { margin-left: 5px; font-size: 10px; color: var(--text-muted); opacity: .85; }
+.scan-wl-sent { display: inline-block; font-size: 10.5px; margin-bottom: 3px; }
+.scan-wl-sent.ok { color: var(--text-muted); }
+.scan-wl-sent.ok i { color: var(--accent); }
+.scan-wl-sent.bad { color: var(--q-accept); }
+.harv-hop-pct { font-size: 11px; color: var(--text-muted); margin-left: 3px; }
+.isd-stats-grid > .settings-hint { grid-column: 1 / -1; }
+/* resource page ⋯ menu (Share / Edit stats / Disable / admin Delete) */
+.rd-more-wrap { position: relative; display: inline-flex; }
+.rd-more-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 40; min-width: 190px; padding: 4px;
+  display: flex; flex-direction: column; background: var(--bg-card, #1b1f27); border: 1px solid var(--border);
+  border-radius: 8px; box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+.rd-more-menu[hidden] { display: none; }
+.rd-more-menu .btn { justify-content: flex-start; text-align: left; width: 100%; border: 0; background: transparent;
+  color: var(--text-primary); padding: 6px 10px; display: flex; align-items: center; gap: 8px; }
+.rd-more-menu .btn[hidden] { display: none; }
+.rd-more-menu .btn:hover { background: rgba(255,255,255,.06); }
+.rd-more-menu .btn i { width: 14px; text-align: center; color: var(--text-muted); }
+.rd-more-menu .rd-delete, .rd-more-menu .rd-delete i { color: var(--accent); }
+/* resource page: secondary actions as icons — the label stays in the DOM (hover
+   title says it), and the "Confirm remove?" countdown shows its words again */
+.rd-icon-btn { font-size: 0 !important; min-width: 0 !important; width: 34px; padding-left: 0; padding-right: 0;
+  display: inline-flex; align-items: center; justify-content: center; transition: color .12s, border-color .12s, background .12s; }
+.rd-icon-btn i { font-size: 14px; margin: 0; }
+.rd-icon-btn:hover { color: var(--accent); border-color: var(--accent); background: rgba(255,255,255,.04); }
+.rd-icon-btn.confirming { font-size: 12.5px !important; width: auto; padding-left: 10px; padding-right: 10px; }
+.rd-icon-btn.confirming i { font-size: inherit; }
+#rd-wish i.fa-solid, #rd-shop.in-shop i, #rd-watch.rd-watching i { color: var(--accent); }
+/* pin the glyph dead-centre: the hidden label (font-size 0) and inherited icon
+   margins nudged the heart and scales left of the ones with no label */
+.rd-icon-btn { position: relative; height: 34px; }
+.rd-icon-btn > i { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0 !important; }
+/* Spawn Alerts: Mark all seen at the right end of the tab row */
+.al-tabs { align-items: center; }
+.al-tabs .al-tabs-end { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-bottom: 6px; }
+.al-tabs .al-tabs-end[hidden] { display: none; }

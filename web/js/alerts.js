@@ -99,6 +99,7 @@ function alShowTab(key) {
   localStorage.setItem('al-tab', key);
   document.querySelectorAll('.al-tabs .scd-tab').forEach((t) => t.classList.toggle('active', t.dataset.altab === key));
   ['rules', 'matches', 'community'].forEach((k) => { $(`#al-pane-${k}`).hidden = k !== key; });
+  $('#al-seen-wrap').hidden = key !== 'matches';
   if (key === 'community') alMarkAnnSeen(); // opening the tab clears its badge
 }
 

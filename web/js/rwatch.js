@@ -41,6 +41,7 @@ function rwSyncRdButton() {
   btn.title = w
     ? (w.despawned_at ? `Left spawn ${fmtAgo(w.despawned_at)} — you were told by ${rwHow(w)}` : `You'll get a ${rwHow(w)} when ${rdState.name} leaves spawn${rwSoonTail(w)} — click to change`)
     : `Get a notice and/or an email when ${rdState.name || 'this resource'} leaves spawn`;
+  delete btn.dataset.tip;   // initTooltips caches title → data-tip on hover
 }
 
 // ---- dialog ----

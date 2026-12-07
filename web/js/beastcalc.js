@@ -35,6 +35,42 @@ const INC_KEYS = ['iq', 'iqr', 'fem', 'geo', 'top', 'bot'];
 const INC_MAX = { iq: 26, iqr: 4, fem: 10, geo: 1000, top: 90, bot: 90 };
 const INC_ALL_IDS = INC_KEYS.flatMap((k) => [1, 2, 3].map((s) => `${k}_${s}`)).concat(['legacy']);
 
+// Pure maths on a saved-inputs object ({ iq_1: '26', ..., legacy: 'no' } — the
+// bc_incubator localStorage shape), so a shared build (beastshare.js) can be
+// scored without touching the page. The page's recompute runs through it too.
+function incCompute(o) {
+  // Inputs are clamped to their labeled "Max of" values (and floored at 0).
+  const val = (k, s) => Math.min(Math.max(parseFloat(o[`${k}_${s}`]) || 0, 0), INC_MAX[k]);
+  const legacyOn = o.legacy === 'yes';
+  function session(s) {
+    const legacy = legacyOn ? 5 : 0;
+    const exotic = val('fem', s) * 2;
+    const power = (val('geo', s) / 1000) * 11;
+    const mult = 1 + 0.01 * (val('iq', s) + val('iqr', s) + power + exotic);
+    return {
+      dps: 0.005 * (val('top', s) + legacy) * mult,
+      lyase: 0.14 * (val('bot', s) + legacy) * mult,
+    };
+  }
+  const out = [session(1), session(2), session(3)];
+  const dpsSum = out[0].dps + out[1].dps + out[2].dps;
+  // Lyase caps at 16 per session; the capped value /10 is the small-stat variant.
+  const lyCapped = out.map((x) => Math.min(x.lyase, 16));
+  const lySum = lyCapped[0] + lyCapped[1] + lyCapped[2];
+  // Final DPS/Armor bonus at egg formation: rounds to one decimal. The cap is
+  // 2.2%, or 2.3% for Legacy DNA pets (legacy adds roughly +0.12 to the total).
+  const cap = legacyOn ? 2.3 : 2.2;
+  const need = cap - 0.05; // the sum that rounds up to the cap (2.15 or 2.25)
+  return { out, dpsSum, lyCapped, lySum, legacy: legacyOn, cap, need,
+    capped: dpsSum >= need, finalBonus: Math.min(Math.round(dpsSum * 10) / 10, cap),
+    lyMaxed: lyCapped.every((l) => l >= 16) };
+}
+const bcReadInputs = (ids, prefix) => {
+  const o = {};
+  ids.forEach((k) => { const el = document.getElementById(prefix + k); if (el) o[k] = el.value; });
+  return o;
+};
+
 function initIncubator() {
   const root = $('#inc-root');
   if (!root) return;
@@ -68,33 +104,10 @@ function initIncubator() {
   </div>`;
   bcRestoreInputs('bc_incubator', 'inc_');
 
-  // Inputs are clamped to their labeled "Max of" values (and floored at 0).
-  function val(k, s) {
-    const el = document.getElementById(`inc_${k}_${s}`);
-    const v = el ? (parseFloat(el.value) || 0) : 0;
-    return Math.min(Math.max(v, 0), INC_MAX[k]);
-  }
   const fmt = (n, d) => n.toFixed(d);
-  const isLegacy = () => document.getElementById('inc_legacy').value === 'yes';
-
-  function session(s) {
-    const legacy = isLegacy() ? 5 : 0;
-    const exotic = val('fem', s) * 2;
-    const power = (val('geo', s) / 1000) * 11;
-    const mult = 1 + 0.01 * (val('iq', s) + val('iqr', s) + power + exotic);
-    return {
-      dps: 0.005 * (val('top', s) + legacy) * mult,
-      lyase: 0.14 * (val('bot', s) + legacy) * mult,
-    };
-  }
 
   function recompute() {
-    const out = [session(1), session(2), session(3)];
-    const dpsSum = out[0].dps + out[1].dps + out[2].dps;
-
-    // Lyase caps at 16 per session; the capped value /10 is the small-stat variant.
-    const lyCapped = out.map((o) => Math.min(o.lyase, 16));
-    const lySum = lyCapped[0] + lyCapped[1] + lyCapped[2];
+    const { out, dpsSum, lyCapped, lySum, cap, need, capped, finalBonus, lyMaxed } = incCompute(bcReadInputs(INC_ALL_IDS, 'inc_'));
 
     const rows = [
       ['Max DPS/Armor Bonus per Session (%)'].concat(out.map((o) => fmt(o.dps, 4)), [`<b>${fmt(dpsSum, 4)}</b>`]),
@@ -104,12 +117,6 @@ function initIncubator() {
     document.getElementById('inc_result').innerHTML = rows.map((r) =>
       `<tr><td class="bc-muted">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
 
-    // Final DPS/Armor bonus at egg formation: rounds to one decimal. The cap is
-    // 2.2%, or 2.3% for Legacy DNA pets (legacy adds roughly +0.12 to the total).
-    const cap = isLegacy() ? 2.3 : 2.2;
-    const need = cap - 0.05; // the sum that rounds up to the cap (2.15 or 2.25)
-    const capped = dpsSum >= need;
-    const finalBonus = Math.min(Math.round(dpsSum * 10) / 10, cap);
     const cls = capped ? 'great' : (dpsSum >= need - 0.15 ? 'good' : (dpsSum >= need - 0.45 ? 'fair' : (dpsSum >= need - 0.85 ? 'ok' : 'poor')));
     const note = capped
       ? `${fmt(dpsSum, 4)} &ge; ${fmt(need, 4)} needed, rounds up to the cap`
@@ -117,7 +124,6 @@ function initIncubator() {
     document.getElementById('inc_verdict').innerHTML =
       `<b class="${bcQ(cls)}">${fmt(finalBonus, 1)}%</b> <span class="bc-muted">DPS/Armor bonus at egg formation (${note})</span>`;
 
-    const lyMaxed = lyCapped.every((l) => l >= 16);
     document.getElementById('inc_lyase_verdict').innerHTML = lyMaxed
       ? `<b class="${bcQ('great')}">+4.8 / +48.0</b> <span class="bc-muted">lyase stats, all three sessions capped</span>`
       : `<b>+${fmt(lySum / 10, 2)} / +${fmt(lySum, 1)}</b> <span class="bc-muted">lyase stats of a possible +4.8 / +48.0</span>`;
@@ -164,6 +170,26 @@ const MUT_FIELDS = [
 const MUT_MAX = { dna: 130, top: 90, bot: 90, mut: null, iq: 4, fer: 9 };
 const MUT_KEYS = Object.keys(MUT_MAX);
 
+// Pure maths on a saved-inputs object (the bc_mutation shape) — see incCompute.
+function mutCompute(o) {
+  // Inputs are clamped to their labeled "Max of" values (and floored at 0).
+  const val = (k) => {
+    const v = Math.max(parseFloat(o[k]) || 0, 0);
+    return MUT_MAX[k] === null ? v : Math.min(v, MUT_MAX[k]);
+  };
+  const bonuses = [
+    ['DNA Bonus <small>(Max of 5.055)</small>', Math.min(val('dna'), 129.99) / 90 * 3.5],
+    ['Isomerase Bonus <small>(Max of 3.5)</small>', (val('top') + val('bot')) / 2 / 90 * 3.5],
+    ['Base Mutation Bonus', 2.0],
+    ['Mutagen Bonus', val('mut') / 20 * 4.5],
+    ['Incubator Bonus <small>(Max of 3.5)</small>', val('iq') / 4 * 3.5],
+    ['Skill Mod Bonus <small>(Max of 0.675)</small>', val('fer') * 0.075],
+  ];
+  const total = bonuses.reduce((t, b) => t + b[1], 0);
+  // Final chance: total capped at 18, rounded to a whole percent.
+  return { bonuses, total, chance: Math.round(Math.min(total, 18)) };
+}
+
 function initMutation() {
   const root = $('#mut-root');
   if (!root) return;
@@ -187,31 +213,15 @@ function initMutation() {
   </div>`;
   bcRestoreInputs('bc_mutation', 'mut_');
 
-  // Inputs are clamped to their labeled "Max of" values (and floored at 0).
-  function val(k) {
-    let v = parseFloat(document.getElementById(`mut_${k}`).value) || 0;
-    v = Math.max(v, 0);
-    return MUT_MAX[k] === null ? v : Math.min(v, MUT_MAX[k]);
-  }
   const fmt = (n, d) => n.toFixed(d);
 
   function recompute() {
-    const bonuses = [
-      ['DNA Bonus <small>(Max of 5.055)</small>', Math.min(val('dna'), 129.99) / 90 * 3.5],
-      ['Isomerase Bonus <small>(Max of 3.5)</small>', (val('top') + val('bot')) / 2 / 90 * 3.5],
-      ['Base Mutation Bonus', 2.0],
-      ['Mutagen Bonus', val('mut') / 20 * 4.5],
-      ['Incubator Bonus <small>(Max of 3.5)</small>', val('iq') / 4 * 3.5],
-      ['Skill Mod Bonus <small>(Max of 0.675)</small>', val('fer') * 0.075],
-    ];
-    const total = bonuses.reduce((t, b) => t + b[1], 0);
+    const { bonuses, total, chance } = mutCompute(bcReadInputs(MUT_KEYS, 'mut_'));
     const rows = bonuses.map((b) =>
       `<tr><td class="bc-muted">${b[0]}</td><td>${fmt(b[1], 3)}</td><td>${total > 0 ? `${fmt(b[1] / total * 100, 1)}%` : ''}</td></tr>`);
     rows.push(`<tr><td class="bc-muted"><b>Total Mutation Bonuses</b></td><td><b>${fmt(total, 3)}</b></td><td></td></tr>`);
     document.getElementById('mut_result').innerHTML = rows.join('');
 
-    // Final chance: total capped at 18, rounded to a whole percent.
-    const chance = Math.round(Math.min(total, 18));
     const cls = chance >= 18 ? 'great' : (chance >= 15 ? 'good' : (chance >= 11 ? 'fair' : (chance >= 6 ? 'ok' : 'poor')));
     const note = total >= 18 ? `${fmt(total, 3)} total, capped at 18` : `${fmt(total, 3)} total of 18 max`;
     document.getElementById('mut_verdict').innerHTML =
@@ -236,6 +246,57 @@ function initMutation() {
 
 // ===================== Hydrolase =====================
 const HY_IDS = ['input_p', 'input_m', 'ge', 'target', 'stage', 'cent_p', 'cent_m', 'proc_p', 'proc_m', 'reproc_p', 'reproc_m', 'tray_p', 'tray_m', 'canister_p', 'canister_m', 'capsule_p', 'capsule_m'];
+
+// Stage definitions in chain order, with their hardware + consumable input keys.
+const HY_STAGES = [
+  { name: 'Centrifuge', H: 'cent', C: 'tray' },
+  { name: 'Processor', H: 'proc', C: 'canister' },
+  { name: 'Re-Processor', H: 'reproc', C: 'capsule' },
+];
+
+// Pure maths on a saved-inputs object (the bc_hydro shape) — see incCompute.
+function hyCompute(o) {
+  // Re-Processor stage: "17.3 + 16, 17 14.3 + 18" averages the five lettered elements.
+  function val(k) {
+    if (o[k] == null) return 0;
+    if (k === 'input_p' || k === 'input_m') {
+      const nums = String(o[k]).split(/[\s,+]+/).map((x) => parseFloat(x)).filter((n) => !Number.isNaN(n));
+      if (nums.length > 1) return nums.reduce((a, b) => a + b, 0) / nums.length;
+    }
+    return parseFloat(o[k]) || 0;
+  }
+  const fmt = (n) => (Math.round(n * 100) / 100).toString();
+
+  // One refining stage: returns [min, max] given prior [min,max], hardware, consumable, factor.
+  function stage(sMin, sMax, H, C, f) {
+    return [sMin + f * (H / 8 + 3 * C / 8), sMax + f * (H / 4 + 3 * C / 4)];
+  }
+
+  const ge = val('ge'); const f = 1 + ge / 100; const target = val('target');
+  const startIdx = (parseInt(val('stage'), 10) || 1) - 1; // selected starting stage
+  const active = HY_STAGES.slice(startIdx);
+
+  let pMin = val('input_p'); let pMax = pMin; let mMin = val('input_m'); let mMax = mMin;
+  const resultRows = [['Input Enzyme', fmt(pMin), fmt(mMin)]];
+  const gainRows = [];
+  let finalP = [pMin, pMax]; let finalM = [mMin, mMax];
+
+  active.forEach((st) => {
+    const Hp = val(`${st.H}_p`); const Cp = val(`${st.C}_p`); const Hm = val(`${st.H}_m`); const Cm = val(`${st.C}_m`);
+    const np = stage(pMin, pMax, Hp, Cp, f);
+    const nm = stage(mMin, mMax, Hm, Cm, f);
+    resultRows.push([st.name, `${fmt(np[0])} to ${fmt(np[1])}`, `${fmt(nm[0])} to ${fmt(nm[1])}`]);
+    gainRows.push([st.name,
+      `+${fmt(f * (Hp / 8 + 3 * Cp / 8))} to +${fmt(f * (Hp / 4 + 3 * Cp / 4))}`,
+      `+${fmt(f * (Hm / 8 + 3 * Cm / 8))} to +${fmt(f * (Hm / 4 + 3 * Cm / 4))}`]);
+    pMin = np[0]; pMax = np[1]; mMin = nm[0]; mMax = nm[1]; finalP = np; finalM = nm;
+  });
+
+  // chance to reach target purity on the final stage (uniform roll)
+  const lo = finalP[0]; const hi = finalP[1]; let chance;
+  if (target <= lo) chance = 100; else if (target > hi) chance = 0; else chance = (hi - target) / (hi - lo) * 100;
+  return { resultRows, gainRows, finalP, finalM, target, pct: Math.round(chance * 100) / 100, fmt };
+}
 
 function initHydro() {
   const root = $('#hy-root');
@@ -277,58 +338,11 @@ function initHydro() {
   </div>`;
   bcRestoreInputs('bc_hydro', 'hy_');
 
-  // Re-Processor stage: "17.3 + 16, 17 14.3 + 18" averages the five lettered elements.
-  function val(k) {
-    const el = document.getElementById(`hy_${k}`);
-    if (!el) return 0;
-    if (k === 'input_p' || k === 'input_m') {
-      const nums = String(el.value).split(/[\s,+]+/).map((s) => parseFloat(s)).filter((n) => !Number.isNaN(n));
-      if (nums.length > 1) return nums.reduce((a, b) => a + b, 0) / nums.length;
-    }
-    return parseFloat(el.value) || 0;
-  }
-  const fmt = (n) => (Math.round(n * 100) / 100).toString();
-
-  // One refining stage: returns [min, max] given prior [min,max], hardware, consumable, factor.
-  function stage(sMin, sMax, H, C, f) {
-    return [sMin + f * (H / 8 + 3 * C / 8), sMax + f * (H / 4 + 3 * C / 4)];
-  }
-
-  // Stage definitions in chain order, with their hardware + consumable input keys.
-  const STAGES = [
-    { name: 'Centrifuge', H: 'cent', C: 'tray' },
-    { name: 'Processor', H: 'proc', C: 'canister' },
-    { name: 'Re-Processor', H: 'reproc', C: 'capsule' },
-  ];
-
   function recompute() {
-    const ge = val('ge'); const f = 1 + ge / 100; const target = val('target');
-    const startIdx = (parseInt(val('stage'), 10) || 1) - 1; // selected starting stage
-    const active = STAGES.slice(startIdx);
-
-    let pMin = val('input_p'); let pMax = pMin; let mMin = val('input_m'); let mMax = mMin;
-    const resultRows = [['Input Enzyme', fmt(pMin), fmt(mMin)]];
-    const gainRows = [];
-    let finalP = [pMin, pMax];
-
-    active.forEach((s) => {
-      const Hp = val(`${s.H}_p`); const Cp = val(`${s.C}_p`); const Hm = val(`${s.H}_m`); const Cm = val(`${s.C}_m`);
-      const np = stage(pMin, pMax, Hp, Cp, f);
-      const nm = stage(mMin, mMax, Hm, Cm, f);
-      resultRows.push([s.name, `${fmt(np[0])} to ${fmt(np[1])}`, `${fmt(nm[0])} to ${fmt(nm[1])}`]);
-      gainRows.push([s.name,
-        `+${fmt(f * (Hp / 8 + 3 * Cp / 8))} to +${fmt(f * (Hp / 4 + 3 * Cp / 4))}`,
-        `+${fmt(f * (Hm / 8 + 3 * Cm / 8))} to +${fmt(f * (Hm / 4 + 3 * Cm / 4))}`]);
-      pMin = np[0]; pMax = np[1]; mMin = nm[0]; mMax = nm[1]; finalP = np;
-    });
-
+    const { resultRows, gainRows, target, pct, fmt } = hyCompute(bcReadInputs(HY_IDS, 'hy_'));
     document.getElementById('hy_result').innerHTML = resultRows.map((r) => `<tr><td class="bc-muted">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
     document.getElementById('hy_gains').innerHTML = gainRows.map((r) => `<tr><td class="bc-muted">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
 
-    // chance to reach target purity on the final stage (uniform roll)
-    const lo = finalP[0]; const hi = finalP[1]; let chance;
-    if (target <= lo) chance = 100; else if (target > hi) chance = 0; else chance = (hi - target) / (hi - lo) * 100;
-    const pct = Math.round(chance * 100) / 100;
     const cls = pct >= 100 ? 'great' : (pct >= 75 ? 'good' : (pct >= 50 ? 'fair' : (pct >= 25 ? 'ok' : (pct > 0 ? 'poor' : 'blank'))));
     document.getElementById('hy_chance').innerHTML = `<b class="${bcQ(cls)}">${pct}%</b> <span class="bc-muted">chance to refine to ${fmt(target)}p+</span>`;
     bcSaveInputs('bc_hydro', HY_IDS, 'hy_');
@@ -343,4 +357,5 @@ function initBeastCalcs() {
   initIncubator();
   initMutation();
   initHydro();
+  if (typeof initBeastShare === 'function') initBeastShare(); // Share / Open a build buttons (beastshare.js)
 }

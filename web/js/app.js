@@ -1141,6 +1141,7 @@ function showKeyGate(msg) {
   const gate = $('#key-gate');
   if (!gate.hidden) return;
   gate.hidden = false;
+  window._tourKeyGateShown = true; // a fresh install always lands here — the first-run tour's cue (tour.js)
   $('#gate-status').textContent = msg && !/^\s*$/.test(msg) ? `Server said: ${msg}` : '';
   $('#gate-key').focus();
 }
@@ -1325,6 +1326,7 @@ function startData() {
   showBuildId();
   checkForUpdate();
   enforceMinShell();
+  if (typeof tourAutoStart === 'function') tourAutoStart(); // first-run tour, new installs only (tour.js)
 }
 
 // ---- sidebar attention pills: full hoppers + finished factory runs --------
@@ -1422,6 +1424,7 @@ async function boot() {
   initPulseChart();
   initTooltips(); // WKWebView shows no native title tooltips
   initHelp();     // delegated — every [data-help] icon, now and later
+  if (typeof initTour === 'function') initTour(); // delegated [data-take-tour] buttons
   initMailSetup();
   // grid veils are inset-0 of the scroll content — follow the wrap's scroll
   // so a reload while scrolled down shows Loading… in view, not above the fold

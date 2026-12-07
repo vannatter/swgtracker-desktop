@@ -11,6 +11,14 @@
 
 // open/items survive a redraw of the panel (Danvar)
 const isdState = { lastUploaded: null, checking: false, open: new Set(), items: new Map(), limit: 25, stripAt: 0 };
+// report order (#76, Zy): newest first, or by planet then class — handy for entering
+// stats one planet at a time. Waiting-for-stats reports stay on top either way.
+function isdSort() { try { return localStorage.getItem('isdSort') === 'planet' ? 'planet' : 'newest'; } catch (_) { return 'newest'; } }
+function isdSorted(list) {
+  if (isdSort() !== 'planet') return list;
+  return list.slice().sort((a, b) => String(a.planet_name).localeCompare(String(b.planet_name))
+    || String(a.res_class).localeCompare(String(b.res_class)) || b.created - a.created);
+}
 const ISD_RESULT_LABEL = {
   planet_added: 'planet added', confirmed: 'already listed', inactive: 'not in spawn on the site',
   added: 'new — added', pending: 'new — waiting for stats',
@@ -70,7 +78,8 @@ async function isdLoadPanel() {
   const d = res.ok && res.data;
   $('#isd-empty').hidden = !!(d && d.total);
   if (!d || !d.total) { panel.hidden = true; return; }
-  const waiting = d.waiting || [];
+  const waiting = isdSorted(d.waiting || []);
+  d.reports = isdSorted(d.reports || []);
   const all = waiting.concat(d.reports);
   if (all.length) isdSetLastId(Math.max(isdLastId(), ...all.map((r) => r.id)));
   const more = d.total - all.length;
@@ -85,7 +94,11 @@ async function isdLoadPanel() {
   panel.innerHTML = `
     <div class="isd-head"><i class="fa-solid fa-satellite"></i> Survey droid reports
       <span class="isd-count">${fmtNum(d.total)}</span>
-      <i class="fa-solid fa-circle-info info-tip" title="Interplanetary Survey Droid mails the monitor uploaded. Resources in spawn get this planet added; new names wait until they have stats; ones the site had here that the droid didn&#39;t list come off this planet, or out of spawn."></i></div>
+      <i class="fa-solid fa-circle-info info-tip" title="Interplanetary Survey Droid mails the monitor uploaded. Resources in spawn get this planet added; new names wait until they have stats; ones the site had here that the droid didn&#39;t list come off this planet, or out of spawn."></i>
+      <span class="isd-sortbox" role="group" aria-label="Order reports">
+        <button type="button" class="isd-sortbtn${isdSort() === 'newest' ? ' active' : ''}" data-isdsort="newest" title="Newest reports first">Newest</button>
+        <button type="button" class="isd-sortbtn${isdSort() === 'planet' ? ' active' : ''}" data-isdsort="planet" title="By planet, then class — enter stats one planet at a time">By planet</button>
+      </span></div>
     ${waiting.length ? `<div class="isd-sub isd-sub-waiting"><i class="fa-solid fa-hourglass-half"></i> Waiting for stats <span class="isd-count">${fmtNum(waiting.length)}</span></div>
     <div class="isd-list">${waiting.map(row).join('')}</div>
     ${d.reports.length ? '<div class="isd-sub">Latest</div>' : ''}` : ''}
@@ -123,7 +136,9 @@ async function isdToggle(id) {
       <div class="isd-item"><span class="isd-name">${escapeHtml(i.name)}</span>
         <span class="isd-cls">${escapeHtml(i.cls)}</span>
         <span class="isd-res isd-res-${escapeHtml(i.result)}">${escapeHtml(ISD_RESULT_LABEL[i.result] || i.result)}</span>${i.result === 'pending'
-          ? `<button type="button" class="btn btn-sm btn-outline-secondary isd-enter" data-isdstats="${escapeHtml(i.name)}" data-isdrep="${safeInt(id)}" title="Type in the stats from the game — the site adds it in spawn on this planet"><i class="fa-solid fa-pen"></i> Enter stats</button>` : ''}</div>`).join('')
+          ? `<button type="button" class="btn btn-sm btn-outline-secondary isd-enter" data-isdstats="${escapeHtml(i.name)}" data-isdrep="${safeInt(id)}" title="Type in the stats from the game — the site adds it in spawn on this planet"><i class="fa-solid fa-pen"></i> Enter stats</button>`
+          : i.result === 'entered'
+            ? `<button type="button" class="btn btn-sm btn-outline-secondary isd-enter" data-isdview="${escapeHtml(i.name)}" title="See the stats you entered"><i class="fa-solid fa-eye"></i> Review</button>` : ''}</div>`).join('')
       : '<div class="isd-item muted">Nothing listed.</div>');
   }
   if (!isdState.open.has(key)) return;   // closed again while loading
@@ -147,6 +162,7 @@ function isdStatsModal() {
       <div class="inv-add-actions">
         <span id="isd-stats-status" class="key-gate-status"></span>
         <button id="isd-stats-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="isd-stats-open" class="btn btn-sm btn-outline-secondary" hidden><i class="fa-solid fa-arrow-up-right-from-square"></i> Open resource</button>
         <button id="isd-stats-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-plus"></i> Add resource</button>
       </div>
     </div>
@@ -155,10 +171,11 @@ function isdStatsModal() {
   const close = () => { m.hidden = true; };
   $('#isd-stats-cancel').addEventListener('click', close);
   $('#isd-stats-save').addEventListener('click', isdSaveStats);
+  $('#isd-stats-open').addEventListener('click', (e) => { const n = e.currentTarget.dataset.name; close(); if (n) openResourcePage(n); });
   m.addEventListener('click', (e) => { if (e.target === m) close(); });
   m.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') close();
-    else if (e.key === 'Enter') { e.preventDefault(); isdSaveStats(); }
+    else if (e.key === 'Enter' && !$('#isd-stats-save').hidden) { e.preventDefault(); isdSaveStats(); }
   });
   return m;
 }
@@ -171,6 +188,7 @@ async function isdOpenStats(name, rep) {
   if (!p) { toast((res.data && res.data.error) || res.error || `${name} is no longer waiting for stats`, false); isdRefreshItems(rep); return; }
   if (!p.fields.length) { toast(`The site doesn't know the class ${p.type_name} yet, so it can't take stats for ${name}`, false); return; }
   Object.assign(isdStats, { name: p.name, rep, fields: p.fields });
+  $('#isd-stats-save').hidden = false; $('#isd-stats-open').hidden = true; $('#isd-stats-cancel').textContent = 'Cancel';
   $('#isd-stats-title').textContent = `Enter stats — ${p.name}`;
   $('#isd-stats-what').innerHTML = `<b>${escapeHtml(p.type_name)}</b> · ${escapeHtml(p.planets.map((x) => x.name).join(', ') || 'no planet yet')}
     <br>Type them from the resource's examine window. It goes in spawn on the site; the SWGAide feed's stats replace these when it lists it.`;
@@ -215,8 +233,41 @@ async function isdRefreshItems(rep) {
   isdToggle(rep);
 }
 
+// ---- Review entered stats (#77, Zy): what you typed, without leaving the page ----
+async function isdViewStats(name) {
+  const m = isdStatsModal();
+  Object.assign(isdStats, { name: '', rep: 0, fields: [] });
+  $('#isd-stats-title').textContent = `You entered — ${name}`;
+  $('#isd-stats-what').textContent = 'Loading…';
+  $('#isd-stats-fields').innerHTML = '';
+  $('#isd-stats-status').textContent = '';
+  $('#isd-stats-save').hidden = true;
+  $('#isd-stats-open').hidden = false;
+  $('#isd-stats-open').dataset.name = name;
+  $('#isd-stats-cancel').textContent = 'Close';
+  m.hidden = false;
+  let res;
+  try { res = await api().get_resource(name); } catch (e) { res = { ok: false, error: String(e) }; }
+  const r = res.ok && res.data && res.data.resource;
+  if (!r) { $('#isd-stats-what').textContent = (res.data && res.data.error) || res.error || `Couldn't load ${name}`; return; }
+  const planets = (Object.keys(r).filter((k) => k.startsWith('planet_') && safeInt(r[k]) === 1)
+    .map((k) => k.slice(7)).map((k) => ({ yavin4: 'Yavin 4' }[k] || k.charAt(0).toUpperCase() + k.slice(1))));
+  $('#isd-stats-what').innerHTML = `<b>${escapeHtml(r.type_name || '')}</b>${planets.length ? ` · ${escapeHtml(planets.join(', '))}` : ''}
+    <br>Spotted a slip? Open its page and use <b>Edit stats</b> under ⋯ — the SWGAide feed's stats also replace these once it lists ${escapeHtml(name)}.`;
+  const order = ['er', 'cr', 'cd', 'dr', 'fl', 'hr', 'ma', 'pe', 'oq', 'sr', 'ut'];
+  $('#isd-stats-fields').innerHTML = order.filter((k) => safeInt(r[k]) > 0).map((k) => `
+    <div class="inv-add-field isd-view-stat">
+      <span class="sp-field-label">${k.toUpperCase()}</span>
+      <span class="isd-view-val">${safeInt(r[k])}</span>
+    </div>`).join('') || '<div class="settings-hint">No stats on the site yet.</div>';
+}
+
 function initIsd() {
   document.addEventListener('click', (e) => {
+    const sortBtn = e.target.closest('[data-isdsort]');
+    if (sortBtn) { try { localStorage.setItem('isdSort', sortBtn.dataset.isdsort); } catch (_) { /* this session */ } isdLoadPanel(); return; }
+    const view = e.target.closest('[data-isdview]');
+    if (view) { isdViewStats(view.dataset.isdview); return; }
     const btn = e.target.closest('[data-isdstats]');
     if (btn) { isdOpenStats(btn.dataset.isdstats, safeInt(btn.dataset.isdrep)); return; }
     if (e.target.closest('#isd-strip [data-nav]')) { showPage('isd'); return; }

@@ -712,28 +712,31 @@ function renderRdTable() {
     // resource of the slot's class ever recorded, not just what's in spawn —
     // the lone spawn of a class used to read "#1" at 550 quality (Oogie)
     const all = d.used_ins || [];
-    const top10 = all.filter((u) => safeInt(u.ranking) <= 10).length;
-    const top100 = all.filter((u) => safeInt(u.ranking) <= 100).length;
+    // ranking 0/null = unranked (uses it, doesn't experiment on it): no rank, sorts last
+    const urk = (u) => safeInt(u.ranking) || Infinity;
+    const top10 = all.filter((u) => urk(u) <= 10).length;
+    const top100 = all.filter((u) => urk(u) <= 100).length;
     const note = $('#rd-tabnote');
     note.hidden = !all.length;
     note.innerHTML = all.length
       ? `Rank = where this resource places among <b>every</b> resource of the needed class the site has recorded, in spawn or not, scored on that schematic's weights — <b class="q-great">top 10</b> in ${fmtNum(top10)} · top 100 in ${fmtNum(top100)}`
       : '';
     const uses = rdSorted(
-      [...all].sort((a, b) => safeInt(a.ranking) - safeInt(b.ranking)), {
+      [...all].sort((a, b) => (urk(a) - urk(b)) || lc(a.schematicName).localeCompare(lc(b.schematicName))), {
         schematicName: (u) => lc(u.schematicName),
         resourceClassName: (u) => lc(u.resourceClassName),
         quality: (u) => Number(u.quality) || 0,
-        ranking: (u) => safeInt(u.ranking),
+        ranking: (u) => urk(u),
       });
     body = uses.map((u) => {
       const q = Number(u.quality) || 0;
+      const rk = safeInt(u.ranking);
       return `
       <tr data-schem="${escapeHtml(String(u.schematicId || ''))}" data-sname="${escapeHtml(u.schematicName || '')}">
         <td class="col-name res-name">${escapeHtml(u.schematicName || '')}</td>
         <td class="col-text res-type">${escapeHtml(u.resourceClassName || '')}</td>
-        <td class="stat ${qualityClass(q / 10)}">${u.quality != null ? q.toFixed(1) : '—'}</td>
-        <td class="stat ${rankClass(safeInt(u.ranking))}">#${fmtNum(safeInt(u.ranking))}${u.pool ? ` <span class="rd-of">of ${fmtNum(u.pool)}</span>` : ''}</td>
+        ${rk && u.quality != null ? `<td class="stat ${qualityClass(q / 10)}">${q.toFixed(1)}</td>` : '<td class="stat stat_off" title="Uses this resource but doesn\'t experiment on it, so there\'s nothing to rank">—</td>'}
+        ${rk ? `<td class="stat ${rankClass(rk)}">#${fmtNum(rk)}${u.pool ? ` <span class="rd-of">of ${fmtNum(u.pool)}</span>` : ''}</td>` : '<td class="stat stat_off">—</td>'}
       </tr>`;
     }).join('');
     emptyMsg = 'No schematics currently rank this resource.';

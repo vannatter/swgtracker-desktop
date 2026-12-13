@@ -52,8 +52,9 @@ function gxSpark(vals, { w = 260, h = 44, color = 'var(--accent)', fill = false 
 // hover (vertical cursor + value tooltip). `opts.w` should be the container's
 // pixel width so the viewBox matches 1:1 and text/strokes aren't upscaled.
 function gxLineChart(series, opts = {}) {
-  const w = Math.max(280, opts.w || 580), h = opts.h || 200, padL = 46, padR = 10, padT = 10, padB = 6;
-  const all = series.flatMap((s) => (s.values || []).map(Number).filter((v) => !Number.isNaN(v)));
+  const w = Math.max(280, opts.w || 580), h = opts.h || 200, padL = 46, padR = 10, padT = 10, padB = opts.xTicks ? 22 : 6;
+  const all = series.filter((s) => !s.hidden).flatMap((s) => [...(s.values || []), ...(s.range ? [...(s.range.lo || []), ...(s.range.hi || [])] : [])])
+    .filter((v) => v != null).map(Number).filter((v) => !Number.isNaN(v));
   if (all.length < 2) return '<div class="settings-sub">not enough history yet</div>';
   let min = Math.min(...all), max = Math.max(...all);
   if (min === max) { min = Math.max(0, min - 1); max += 1; }
@@ -63,10 +64,23 @@ function gxLineChart(series, opts = {}) {
     const raw = Math.max(max, 1) / 4, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
     min = 0; max = 4 * p * [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10].find((x) => f <= x);
   }
+  // nice: a tight axis on round steps (ratios like hours per player, where 0 would flatten the swings)
+  if (opts.nice && !opts.zero) {
+    const lo = min, hi = max;
+    let step = (hi - lo) / 4;
+    const p = 10 ** Math.floor(Math.log10(step)), f = step / p;
+    step = p * [1, 2, 2.5, 5, 10].find((x) => f <= x);
+    min = Math.floor(lo / step) * step;
+    while (min + 4 * step < hi) step = p * [1, 2, 2.5, 5, 10, 20].find((x) => x * p > step);
+    max = min + 4 * step;
+    if (min < 0 && lo >= 0) { min = 0; max = 4 * step; }
+  }
   const span = (max - min) || 1;
   const iw = w - padL - padR, ih = h - padT - padB;
   const n = Math.max(...series.map((s) => (s.values || []).length));
-  const xAt = (i) => padL + (n <= 1 ? 0 : (i / (n - 1)) * iw);
+  // band: one slot per point (bar charts) — points sit in the middle of their slot
+  const band = !!opts.band || series.some((s) => s.bars);
+  const xAt = (i) => band ? padL + ((i + 0.5) / Math.max(1, n)) * iw : padL + (n <= 1 ? 0 : (i / (n - 1)) * iw);
   // invert flips the axis (used by the rank "bump" chart so #1 sits at the top)
   const yAt = (v) => opts.invert
     ? padT + ((v - min) / span) * ih
@@ -80,17 +94,58 @@ function gxLineChart(series, opts = {}) {
     const yl = opts.yFormat ? opts.yFormat(val) : Math.round(val).toLocaleString();
     grid += `<text x="${padL - 6}" y="${(yy + 3).toFixed(1)}" class="gx-ylabel">${yl}</text>`;
   }
-  const paths = series.map((s) => {
+  // series.bars: columns from the baseline, 2px gaps, rounded tops; series.faint[i] dims a column
+  // (a day with no real count, carried from the day before)
+  const base = yAt(min);
+  const slot = iw / Math.max(1, n), gap = slot >= 5 ? 2 : slot >= 3 ? 1 : 0, bw = Math.max(0.6, slot - gap);
+  const bars = series.filter((s) => s.bars && !s.hidden).map((s) => (s.values || []).map((v, i) => {
+    if (v == null || Number.isNaN(Number(v))) return '';
+    const x = padL + i * slot + gap / 2, y = Math.min(base - 0.5, yAt(Number(v))), r = Math.min(3, bw / 2, base - y);
+    const d = `M${x.toFixed(1)},${base.toFixed(1)}V${(y + r).toFixed(1)}Q${x.toFixed(1)},${y.toFixed(1)} ${(x + r).toFixed(1)},${y.toFixed(1)}H${(x + bw - r).toFixed(1)}Q${(x + bw).toFixed(1)},${y.toFixed(1)} ${(x + bw).toFixed(1)},${(y + r).toFixed(1)}V${base.toFixed(1)}Z`;
+    return `<path d="${d}" fill="${s.color}"${s.faint && s.faint[i] ? ' class="gx-bar-faint"' : ''}/>`;
+  }).join('')).join('');
+  const paths = series.filter((s) => !s.bars && !s.hidden).map((s) => {
     const pts = (s.values || []).map((v, i) => (v == null || Number.isNaN(Number(v))) ? null : `${xAt(i).toFixed(1)},${yAt(Number(v)).toFixed(1)}`).filter(Boolean);
     if (pts.length < 2) return '';
     const area = s.fill ? `<polygon points="${padL},${h - padB} ${pts.join(' ')} ${(w - padR).toFixed(1)},${h - padB}" fill="${s.color}" opacity="0.1"/>` : '';
-    return `${area}<polyline points="${pts.join(' ')}" fill="none" stroke="${s.color}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    // series.range {lo, hi}: a shaded band (the usual range) under the series' own line;
+    // series.dash draws that line dashed, series.width sets its weight
+    let rng = '';
+    if (s.range) {
+      const top = [], bot = [];
+      (s.values || []).forEach((_, i) => {
+        const lo = s.range.lo[i], hi = s.range.hi[i];
+        if (lo == null || hi == null) return;
+        top.push(`${xAt(i).toFixed(1)},${yAt(Number(hi)).toFixed(1)}`); bot.unshift(`${xAt(i).toFixed(1)},${yAt(Number(lo)).toFixed(1)}`);
+      });
+      if (top.length > 1) rng = `<polygon points="${top.join(' ')} ${bot.join(' ')}" fill="${s.color}" opacity="0.16"/>`;
+    }
+    // series.halo rings the line in the surface color so it reads on top of bars (series.swatch: the legend/tooltip color when the line's own color wouldn't show)
+    const halo = s.halo ? `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--bg-secondary)" stroke-width="${(s.width || 1.6) + 3}" stroke-linejoin="round" stroke-linecap="round"/>` : '';
+    return `${rng}${area}${halo}<polyline points="${pts.join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.width || 1.6}" stroke-linejoin="round"${s.halo ? ' stroke-linecap="round"' : ''}${s.dash ? ' stroke-dasharray="4 4"' : ''}/>`;
   }).join('');
-  const legend = series.filter((s) => s.name).map((s) => `<span class="gx-legend-item"><span class="gx-legend-sw" style="background:${s.color}"></span>${escapeHtml(s.name)}</span>`).join('');
-  const meta = { w, h, padL, padR, padT, padB, min, max, n, labels: opts.labels || [], series: series.map((s) => ({ name: s.name || '', color: s.color, values: s.values || [] })) };
+  // opts.xTicks: [{ i, label?, line? }] — a time axis under the plot and hairlines at boundaries
+  let xaxis = '';
+  (opts.xTicks || []).forEach((t) => {
+    const x = xAt(t.i);
+    if (t.line) xaxis += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${h - padB}" class="gx-xgrid"/>`;
+    if (t.label) xaxis += `<text x="${Math.min(w - padR - 14, Math.max(padL + 14, x)).toFixed(1)}" y="${h - 6}" class="gx-xlabel">${escapeHtml(t.label)}</text>`;
+  });
+  // series.dot: a "now" marker on the series' last point
+  const dots = series.filter((s) => s.dot).map((s) => {
+    const vals = s.values || [];
+    let i = vals.length - 1;
+    while (i >= 0 && (vals[i] == null || Number.isNaN(Number(vals[i])))) i--;
+    if (i < 0) return '';
+    const cx = xAt(i).toFixed(1), cy = yAt(Number(vals[i])).toFixed(1);
+    return `<circle class="gx-dot-halo" cx="${cx}" cy="${cy}" r="4" fill="${s.color}"/><circle class="gx-dot" cx="${cx}" cy="${cy}" r="4" fill="${s.color}"/>`;
+  }).join('');
+  // series.hidden: shown in the hover tooltip only (not drawn, no legend, not on the axis)
+  const legend = opts.noLegend ? '' : series.filter((s) => s.name && !s.hidden).map((s) => `<span class="gx-legend-item"><span class="gx-legend-sw" style="background:${s.swatch || s.color}"></span>${escapeHtml(s.name)}</span>`).join('');
+  const meta = { w, h, padL, padR, padT, padB, min, max, n, band, labels: opts.labels || [], series: series.map((s) => ({ name: s.name || '', color: s.swatch || s.color, values: s.values || [], range: s.range || null })) };
   return `${legend ? `<div class="gx-legend">${legend}</div>` : ''}<div class="gx-chartwrap">
     <svg class="gx-linechart" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" data-gxmeta='${escapeHtml(JSON.stringify(meta))}'>
-      ${grid}${paths}
+      ${grid}${xaxis}${bars}${paths}${dots}
       <line class="gx-cursor" x1="0" y1="${padT}" x2="0" y2="${h - padB}" style="display:none"/>
     </svg>
     <div class="gx-tip" hidden></div>
@@ -110,14 +165,14 @@ function gxInitChartHover() {
     const vx = (e.clientX - rect.left) / scale;
     const iw = m.w - m.padL - m.padR, ih = m.h - m.padT - m.padB;
     const frac = Math.min(1, Math.max(0, (vx - m.padL) / (iw || 1)));
-    const idx = Math.round(frac * (m.n - 1));
-    const cx = m.padL + (m.n <= 1 ? 0 : (idx / (m.n - 1)) * iw);
+    const idx = m.band ? Math.min(m.n - 1, Math.floor(frac * m.n)) : Math.round(frac * (m.n - 1));
+    const cx = m.band ? m.padL + ((idx + 0.5) / m.n) * iw : m.padL + (m.n <= 1 ? 0 : (idx / (m.n - 1)) * iw);
     const cursor = svg.querySelector('.gx-cursor');
     if (cursor) { cursor.setAttribute('x1', cx); cursor.setAttribute('x2', cx); cursor.style.display = ''; }
     const wrap = svg.closest('.gx-chartwrap'); const tip = wrap && wrap.querySelector('.gx-tip');
     if (!tip) return;
     const lines = m.series.filter((s) => s.values[idx] != null && !Number.isNaN(Number(s.values[idx])))
-      .map((s) => `<span class="gx-tip-row"><span class="gx-tip-sw" style="background:${s.color}"></span>${s.name ? escapeHtml(s.name) + ' ' : ''}<b>${Number(s.values[idx]).toLocaleString()}</b></span>`).join('');
+      .map((s) => `<span class="gx-tip-row"><span class="gx-tip-sw" style="background:${s.color}"></span>${s.name ? escapeHtml(s.name) + ' ' : ''}<b>${Number(s.values[idx]).toLocaleString()}</b>${s.range && s.range.lo[idx] != null ? ` <span class="gx-tip-range">(${Number(s.range.lo[idx]).toLocaleString()}–${Number(s.range.hi[idx]).toLocaleString()})</span>` : ''}</span>`).join('');
     tip.innerHTML = `${m.labels[idx] ? `<div class="gx-tip-label">${escapeHtml(m.labels[idx])}</div>` : ''}${lines}`;
     tip.hidden = false;
     // follow the mouse (offset to the bottom-right, flipped near the right edge)
@@ -1016,36 +1071,242 @@ function initGalaxy() {
 }
 
 
-// ===================== Server Pulse (the website's pulse.php) =====================
-// Concurrent accounts online over a range, daily active accounts, the monthly average,
-// and the today / 7-day / 30-day KPIs — api/pulse_history.php, same thresholds
-// as the site. Ranges 1M/3M/6M/1Y/All, or a custom from/to.
-const pulseState = { range: '6m', from: '', to: '', data: null, loaded: false, loading: false, collapsed: null };
-function pulseCollapsed() {
-  if (!pulseState.collapsed) {
+// ===================== Server Pulse =====================
+// How many people play and when: online right now against a typical day for this
+// weekday (in the viewer's own time), each day this week against a typical one, and —
+// folded under Trends — today / 7 / 30-day averages, a day × hour heatmap, history
+// over a range (online at once, active accounts, hours per player) and the
+// all-time records. api/pulse_history.php — population data only.
+const pulseState = { range: '6m', from: '', to: '', data: null, loaded: false, loading: false };
+// series colors (checked for colorblind separation on the dark card surface):
+// average = accent, daily peak = amber, last year = de-emphasis gray, active accounts = blue, hours = teal
+// one brand hue for this year's numbers; neutrals for peaks, last year and the usual range
+const PULSE_C = { avg: 'var(--accent)', peak: 'rgba(226, 67, 80, .45)', ly: '#7d8291', acct: 'rgba(226, 67, 80, .62)', hpp: 'var(--accent)' };
+const PULSE_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// folded cards (click a card's head), remembered across visits; cards side by side
+// share a key (hero, daily), so one click folds the pair
+let pulseFolded = null;
+function pulseFoldSet() {
+  if (!pulseFolded) {
     let c = [];
-    try { c = JSON.parse(localStorage.getItem('pulse_collapsed') || '[]'); } catch (_) {}
-    pulseState.collapsed = new Set(Array.isArray(c) ? c : []);
+    // Trends starts folded: the page opens on what's happening now
+    try { c = JSON.parse(localStorage.getItem('pulse_folds') || '["trends"]'); } catch (_) { /* fresh */ }
+    pulseFolded = new Set(Array.isArray(c) ? c : ['trends']);
   }
-  return pulseState.collapsed;
+  return pulseFolded;
+}
+function pulseApplyFolds() {
+  const set = pulseFoldSet();
+  document.querySelectorAll('[data-pulsetoggle]').forEach((head) => {
+    const on = set.has(head.dataset.pulsetoggle);
+    const box = head.classList.contains('pulse-sechead') ? head.nextElementSibling : head.closest('.pulse-card');
+    head.classList.toggle('collapsed', on);
+    head.setAttribute('aria-expanded', on ? 'false' : 'true');
+    if (box) box.classList.toggle('collapsed', on);
+  });
 }
 
-async function loadPulsePage(force = false) {
+// 7 × 24 grid of average online in the viewer's time, from the API's UTC grid
+function pulseLocalGrid(utc) {
+  const off = -Math.round(new Date().getTimezoneOffset() / 60); // hours ahead of UTC
+  const g = Array.from({ length: 7 }, () => Array(24).fill(null));
+  for (let w = 0; w < 7; w++) for (let h = 0; h < 24; h++) {
+    const v = utc && utc[w] ? utc[w][h] : null;
+    if (v == null) continue;
+    let lh = h + off, lw = w;
+    if (lh >= 24) { lh -= 24; lw = (lw + 1) % 7; } else if (lh < 0) { lh += 24; lw = (lw + 6) % 7; }
+    g[lw][lh] = v;
+  }
+  return g;
+}
+const pulseHr = (h) => { h = ((h % 24) + 24) % 24; return { n: h % 12 || 12, ap: h < 12 ? 'AM' : 'PM' }; };
+const pulseHourLabel = (h) => { const x = pulseHr(h); return `${x.n} ${x.ap}`; };
+function pulseSpan(s, len) {
+  const a = pulseHr(s), b = pulseHr(s + len);
+  return a.ap === b.ap ? `${a.n}–${b.n} ${b.ap}` : `${a.n} ${a.ap}–${b.n} ${b.ap}`;
+}
+function pulseTzName() {
+  try { return new Date().toLocaleTimeString([], { timeZoneName: 'short' }).split(' ').pop(); } catch (_) { return ''; }
+}
+// signed % change chip with an arrow (direction never rides on color alone)
+function pulseChip(cur, prev, vs, fmt = gxNum) {
+  if (cur == null || !prev) return '';
+  const pct = Math.round((cur - prev) / prev * 100);
+  const cls = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
+  const icon = pct > 0 ? 'fa-caret-up' : pct < 0 ? 'fa-caret-down' : 'fa-minus';
+  return `<span class="pulse-chip pulse-chip-${cls}" title="${escapeHtml(vs)}: ${escapeHtml(fmt(prev))}"><i class="fa-solid ${icon}"></i>${Math.abs(pct)}%<span class="pulse-chip-vs">${escapeHtml(vs)}</span></span>`;
+}
+const pulseDate = (ts, opts = { month: 'short', day: 'numeric', year: 'numeric' }) => ts ? new Date(ts * 1000).toLocaleDateString([], opts) : '';
+const pulseTime = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const pulseHrs = (v) => (v == null ? '—' : Number(v).toFixed(1));
+// time-axis ticks: 'days' = weekday names centred on each day with a hairline at
+// midnight (the live week); otherwise week starts, month starts or years by span.
+// Labels closer than ~48px are dropped so they never collide.
+function pulseTimeTicks(ts, mode, w) {
+  const n = ts.length, out = [];
+  if (n < 2) return out;
+  const pxPer = Math.max(1, (w || 580) - 56) / (n - 1);
+  const dt = (t) => new Date(t * 1000);
+  if (mode === 'days') {
+    const days = [];
+    ts.forEach((t, i) => {
+      const k = dt(t).toDateString();
+      if (!days.length || days[days.length - 1].k !== k) days.push({ k, a: i, b: i, t }); else days[days.length - 1].b = i;
+    });
+    const full = Math.max(...days.map((d) => d.b - d.a));
+    days.forEach((d, j) => {
+      if (j > 0) out.push({ i: d.a, line: true });
+      if (d.b - d.a >= full * 0.4) out.push({ i: Math.round((d.a + d.b) / 2), label: dt(d.t).toLocaleDateString([], { weekday: 'short' }) });
+    });
+    return out;
+  }
+  const span = ts[n - 1] - ts[0];
+  let last = -Infinity;
+  ts.forEach((t, i) => {
+    const d = dt(t), p = i ? dt(ts[i - 1]) : null;
+    let label = '';
+    if (span <= 50 * 86400) { if (p && d.getDay() === 1 && p.getDay() !== 1) label = d.toLocaleDateString([], { month: 'short', day: 'numeric' }); }
+    else if (span <= 420 * 86400) { if (p && d.getMonth() !== p.getMonth()) label = d.getMonth() === 0 ? String(d.getFullYear()) : d.toLocaleDateString([], { month: 'short' }); }
+    else if (p && d.getFullYear() !== p.getFullYear()) label = String(d.getFullYear());
+    if (label && (i - last) * pxPer >= (span <= 50 * 86400 ? 48 : 36)) { out.push({ i, label }); last = i; }
+  });
+  return out;
+}
+// the accounts chart's columns: a day each, or a week each (averaged) when there are too many days
+function pulseDailyCols(daily, dly, w) {
+  const md = (day) => pulseDate(pulseDayTs({ day }), { month: 'short', day: 'numeric' });
+  const days = daily.map((x) => ({
+    t: pulseDayTs(x), total: x.total, ly: dly[x.day] != null ? dly[x.day] : null, filled: !!x.filled, day: x.day,
+    label: (x.date || x.day) + (x.filled ? ' · no count that day (shows the day before)' : ''),
+  }));
+  if ((Math.max(280, w || 580) - 56) / Math.max(1, days.length) >= 3) return days;
+  const weeks = [];
+  days.forEach((d) => {
+    const dt = new Date(d.t * 1000), wk = new Date(dt); wk.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+    const k = wk.toDateString();
+    let c = weeks[weeks.length - 1];
+    if (!c || c.k !== k) { c = { k, t: Math.round(wk.getTime() / 1000) + 43200, first: d.day, tot: [], ly: [], real: 0 }; weeks.push(c); }
+    c.tot.push(d.total); if (d.ly != null) c.ly.push(d.ly); if (!d.filled) c.real++;
+  });
+  const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
+  const out = weeks.map((c) => ({ t: c.t, total: avg(c.tot), ly: avg(c.ly), filled: c.real === 0, label: `Week of ${md(c.first)}${c.real === 0 ? ' · no counts that week (carried over)' : ''}` }));
+  out.weekly = true;
+  return out;
+}
+const pulseDayTs = (x) => Math.round(new Date(`${x.day}T12:00:00`).getTime() / 1000) || x.ts;
+
+// ---- today vs a typical day ----
+const pulseMidnight = (dt) => { const m = new Date(dt); m.setHours(0, 0, 0, 0); return Math.round(m.getTime() / 1000); };
+// a day's readings as 144 ten-minute slots from local midnight (null where there's none)
+function pulseDaySlots(points, t0) {
+  const out = Array(144).fill(null);
+  (points || []).forEach((p) => { const i = Math.floor((p[0] - t0) / 600); if (i >= 0 && i < 144) out[i] = p[1]; });
+  return out;
+}
+// the usual range for each of a local day's slots, from the API's UTC weekday × slot grid
+function pulseTypicalDay(utc, t0) {
+  if (!utc) return null;
+  const lo = [], mid = [], hi = [];
+  for (let i = 0; i < 144; i++) {
+    const dt = new Date((t0 + i * 600 + 300) * 1000);
+    const c = (utc[dt.getUTCDay()] || [])[Math.floor((dt.getUTCHours() * 60 + dt.getUTCMinutes()) / 10)];
+    lo.push(c ? c[0] : null); mid.push(c ? c[1] : null); hi.push(c ? c[2] : null);
+  }
+  return mid.some((v) => v != null) ? { lo, mid, hi } : null;
+}
+function pulseNear(arr, i) {
+  for (let k = 0; k < arr.length; k++) {
+    if (arr[i - k] != null) return arr[i - k];
+    if (arr[i + k] != null) return arr[i + k];
+  }
+  return null;
+}
+// what this time of the week usually looks like — a fact from history, not a verdict on today
+// (the chart shows today against that range); only a near-record gets a callout
+function pulseStatus(now, typ, slot, allTime, dayName, hour) {
+  if (!typ) return '';
+  const mid = pulseNear(typ.mid, slot), lo = pulseNear(typ.lo, slot), hi = pulseNear(typ.hi, slot);
+  if (!mid) return '';
+  const part = hour < 5 ? 'nights' : hour < 12 ? 'mornings' : hour < 17 ? 'afternoons' : hour < 22 ? 'evenings' : 'nights';
+  const r10 = (v) => gxNum(Math.round(v / 10) * 10);
+  const range = lo && hi && hi > lo ? `${r10(lo)}–${r10(hi)}` : `about ${gxNum(mid)}`;
+  const rec = allTime && now >= allTime * 0.97;
+  return `<div class="pulse-status-line${rec ? ' rec' : ''}">${rec ? '<i class="fa-solid fa-fire"></i>As busy as it gets <span class="pulse-status-for">— the server is nearly full</span>'
+      : `${dayName} ${part} usually have <span class="pulse-status-range">${range}</span> online`}</div>
+    <div class="pulse-status-sub">typically about <b>${gxNum(mid)}</b> at this time · last 4 weeks</div>`;
+}
+const pulsePeak = (label, val, sub, icon) => `<div class="pulse-peak">${icon ? `<span class="pulse-peak-ico"><i class="fa-solid ${icon}"></i></span>` : ''}<div class="pulse-tile-label">${label}</div><div class="pulse-peak-val">${val}</div><div class="pulse-tile-sub">${sub}</div></div>`;
+// the busiest 3-hour stretch of a typical day (slot medians → hourly → best window)
+function pulseTypicalPeak(mid) {
+  const hrs = Array.from({ length: 24 }, (_, h) => { const v = mid.slice(h * 6, h * 6 + 6).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
+  let best = null;
+  for (let h = 0; h < 24; h++) {
+    const w = [0, 1, 2].map((k) => hrs[(h + k) % 24]);
+    if (w.some((x) => x == null)) continue;
+    const v = w.reduce((a, b) => a + b, 0) / 3;
+    if (!best || v > best.v) best = { h, v: Math.round(v) };
+  }
+  return best;
+}
+// a midnight-to-midnight axis: a label every 3 hours (every 6 when narrow), hairlines between
+function pulseDayTicks(w) {
+  const every = (w || 580) < 520 ? 6 : 3, out = [];
+  for (let h = 0; h < 24; h += every) out.push({ i: h * 6, label: `${pulseHr(h).n}${pulseHr(h).ap === 'AM' ? 'a' : 'p'}`, line: h > 0 });
+  return out;
+}
+// a day tile's little picture: the day's line over its usual range
+function pulseMiniDay(vals, ty) {
+  const all = [...vals, ...(ty ? ty.hi : [])].filter((v) => v != null);
+  if (all.length < 2) return '';
+  const W = 144, H = 36, max = Math.max(...all) || 1;
+  const y = (v) => (H - 1 - (v / max) * (H - 4)).toFixed(1);
+  let band = '';
+  if (ty) {
+    const top = [], bot = [];
+    ty.hi.forEach((v, i) => { if (v != null && ty.lo[i] != null) { top.push(`${i},${y(v)}`); bot.unshift(`${i},${y(ty.lo[i])}`); } });
+    if (top.length > 1) band = `<polygon points="${top.join(' ')} ${bot.join(' ')}" fill="${PULSE_C.ly}" opacity="0.22"/>`;
+  }
+  const pts = vals.map((v, i) => (v == null ? null : `${i},${y(v)}`)).filter(Boolean);
+  return `<svg class="pulse-day-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" width="100%" height="${H}" aria-hidden="true">${band}<polyline points="${pts.join(' ')}" fill="none" stroke="${PULSE_C.avg}" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// the big number counts to each new reading (from 0 on first show) and gives a little bump when it changes
+function pulseCountTo(el, to) {
+  const from = el.dataset.v != null ? Number(el.dataset.v) : 0;
+  el.dataset.v = to;
+  if (from === to) { el.textContent = gxNum(to); return; }
+  if (el.dataset.v != null && from) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = gxNum(to); return; }
+  const t0 = performance.now(), dur = from ? 700 : 900;
+  cancelAnimationFrame(el._raf);
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = gxNum(Math.round(from + (to - from) * e));
+    if (k < 1) el._raf = requestAnimationFrame(step);
+  };
+  el._raf = requestAnimationFrame(step);
+}
+async function loadPulsePage(force = false, quiet = false) {
   if (pulseState.loaded && !force) { renderPulsePage(); return; }
   if (pulseState.loading) return;
   pulseState.loading = true;
-  $('#pulse-loading').hidden = false; $('#pulse-empty').hidden = true;
+  // a refetch keeps the last render on screen, dimmed — no spinner, no jump
+  // (quiet = the background refresh: no dimming, no error toast — it just tries again next time)
+  const refetch = !!pulseState.data;
+  if (refetch && !quiet) $('#pulse-body').classList.add('pulse-refetch');
+  else $('#pulse-loading').hidden = false;
+  $('#pulse-empty').hidden = true;
   const params = pulseState.from && pulseState.to ? { from: pulseState.from, to: pulseState.to } : { range: pulseState.range };
   let res;
   try { res = await apiFetch('GET', 'api/pulse_history.php', { params }); } catch (e) { res = { ok: false, error: String(e) }; }
   pulseState.loading = false;
   $('#pulse-loading').hidden = true;
+  $('#pulse-body').classList.remove('pulse-refetch');
   if (!res.ok || !res.data) {
-    $('#pulse-empty').textContent = String(res.error || '').includes('404')
-      ? 'Server Pulse needs the site update (api/pulse_history.php) — it lights up once swgtracker.com deploys.'
-      : `Error: ${res.error || 'failed to load'}`;
+    if (refetch) { if (!quiet) toast(`Server Pulse: ${res.error || 'failed to load'}`, false); return; }
+    $('#pulse-empty').textContent = `Error: ${res.error || 'failed to load'}`;
     $('#pulse-empty').hidden = false;
-    $('#pulse-cards').innerHTML = ''; $('#pulse-charts').innerHTML = '';
+    $('#pulse-body').hidden = true;
     return;
   }
   pulseState.data = res.data;
@@ -1057,90 +1318,387 @@ async function loadPulsePage(force = false) {
 function renderPulsePage() {
   const d = pulseState.data;
   if (!d) return;
+  $('#pulse-body').hidden = false;
   document.querySelectorAll('#pulse-rangetabs .gx-aggtab').forEach((b) => b.classList.toggle('active', d.range !== 'custom' && b.dataset.pulserange === pulseState.range));
-  const k = d.kpis || {};
-  // the Wealth page's stat cards: big number, label, delta vs the prior window, a faint sparkline
-  const sp = d.spark || {};
-  const deltaHtml = (cur, prev, vs) => {
-    if (!prev) return `<div class="wealth-delta wealth-delta-flat">—<div class="wealth-delta-sub">${vs}</div></div>`;
-    const diff = cur - prev;
-    const cls = diff > 0 ? 'wealth-delta-up' : diff < 0 ? 'wealth-delta-down' : 'wealth-delta-flat';
-    return `<div class="wealth-delta ${cls}">${diff > 0 ? '+' : ''}${gxNum(diff)}<div class="wealth-delta-sub">${vs}</div></div>`;
+  // the History head names the range the filters above picked (the cards up top are fixed windows)
+  const RANGE_LBL = { '1m': 'last month', '3m': 'last 3 months', '6m': 'last 6 months', '1y': 'last year', all: 'all time' };
+  $('#pulse-range-label').textContent = d.range === 'custom' && d.from
+    ? `${pulseDate(d.from)} – ${pulseDate(d.to)}` : (RANGE_LBL[d.range] || '');
+  pulseApplyFolds();   // before any chart measures its width
+  const k = d.kpis || {}, rec = d.records || {}, sp = d.spark || {};
+  const chartW = (sel) => Math.round($(sel).clientWidth || 580);
+  // an older api/pulse_history.php has no hours / records / hours per player yet:
+  // those pieces stay hidden (set before any chart measures its width)
+  const hasHours = !!(d.hours && d.hours.utc), hasHpp = k.hpp_30 !== undefined, hasTyp = !!(d.typical && d.typical.utc);
+  $('#pulse-heat').closest('.pulse-card').hidden = !hasHours;
+  $('#pulse-records').hidden = !d.records;
+  $('#pulse-records').previousElementSibling.hidden = !d.records;
+  $('#pulse-hpp-chart').closest('.pulse-card').hidden = !hasHpp;
+  $('#page-pulse .pulse-grid2').classList.toggle('solo', !hasHpp);
+  $('#pulse-tiles').classList.toggle('three', !hasHpp);
+
+  // ---- online now: today drawn over a typical day for this weekday ----
+  const live = d.live || { points: [], now: 0 };
+  const lp = live.points || [];
+  const tz = pulseTzName();
+  const nowD = new Date();
+  const t0 = pulseMidnight(nowD);
+  const dayName = PULSE_DAYS[nowD.getDay()];
+  const typUtc = hasTyp ? d.typical.utc : null;
+  const today = pulseDaySlots(lp, t0);
+  const typ = pulseTypicalDay(typUtc, t0);
+  const nowSlot = Math.min(143, Math.max(0, Math.floor((Date.now() / 1000 - t0) / 600)));
+  $('#pulse-live-sub').textContent = `today against a typical ${dayName} · your time${tz ? ` (${tz})` : ''}`;
+  pulseCountTo($('#pulse-now'), live.now); $('#pulse-now-mini').innerHTML = `${gxNum(live.now)}<span>online</span>`;   // shown while the card is folded
+  // the slot of the latest reading (the same moment the AI line describes)
+  const lastSlot = lp.length ? Math.min(143, Math.max(0, Math.floor((lp[lp.length - 1][0] - t0) / 600))) : nowSlot;
+  $('#pulse-now-status').innerHTML = pulseStatus(live.now, typ, lastSlot, rec.peak_online ? rec.peak_online.value : 0, dayName, nowD.getHours());
+  // today's peak · when this weekday usually peaks · the all-time high
+  const peaks = [];
+  const tMax = Math.max(...today.filter((v) => v != null), 0);
+  if (tMax) {
+    const at = today.lastIndexOf(tMax);
+    let sub = pulseTime(t0 + at * 600);
+    if (tMax === rec.today_peak && rec.today_since === 0) sub += ' · an all-time high';
+    else if (tMax === rec.today_peak && rec.today_since && rec.today_since < Date.now() / 1000 - 3 * 86400) sub += ` · most since ${pulseDate(rec.today_since, { month: 'short', day: 'numeric' })}`;
+    peaks.push(pulsePeak("Today's peak", gxNum(tMax), sub, 'fa-bolt'));
+  }
+  const usualPeak = typ ? pulseTypicalPeak(typ.mid) : null;
+  if (usualPeak) peaks.push(pulsePeak("Usual peak", pulseSpan(usualPeak.h, 3), `${dayName}s · about ${gxNum(usualPeak.v)}`, 'fa-clock'));
+  // different accounts on the latest finished day (999 at once is the server's cap, so no all-time-high tile)
+  const ac = d.accounts;
+  if (ac && ac.total) peaks.push(pulsePeak('Active accounts', gxNum(ac.total), `players on ${new Date(`${ac.day}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`, 'fa-users'));
+  $('#pulse-peaks').innerHTML = peaks.join('');
+  // the AI read of the numbers (api/pulse_history.php → includes/pulse_ai.php, every 10 minutes)
+  const ai = d.ai && d.ai.text ? d.ai : null;
+  $('#pulse-ai').hidden = !ai;
+  if (ai) $('#pulse-ai').innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i><span class="pulse-ai-text">${escapeHtml(ai.text)}</span><span class="pulse-ai-meta" title="Written by AI from the numbers on this page">AI summary · ${gxAgo(ai.created)}</span>`;
+  const todayVals = today.map((v, i) => (i <= nowSlot ? v : null));
+  const todaySeries = [];
+  if (typ) todaySeries.push({ name: `Usual ${dayName}`, values: typ.mid, range: { lo: typ.lo, hi: typ.hi }, color: PULSE_C.ly, dash: true, width: 1.2 });
+  todaySeries.push({ name: 'Today', values: todayVals, color: PULSE_C.avg, width: 2.2, dot: true });
+  const tW = chartW('#pulse-today-chart');
+  // expanded: the chart takes the whole card (the number, tiles and AI line step aside)
+  const big = !!pulseState.todayBig;
+  $('.pulse-live').classList.toggle('pulse-live-big', big);
+  $('[data-pulseexpand]').innerHTML = big ? '<i class="fa-solid fa-compress"></i>Shrink chart' : '<i class="fa-solid fa-expand"></i>Expand chart';
+  const drawToday = (h) => {
+    $('#pulse-today-chart').innerHTML = todayVals.some((v) => v != null) || typ
+      ? gxLineChart(todaySeries, { zero: true, h, w: tW, xTicks: pulseDayTicks(tW), labels: today.map((_, i) => pulseTime(t0 + i * 600)) })
+      : '<div class="settings-sub">no samples yet</div>';
   };
+  // expanded fills the card's own height (it never grows the card): draw small, measure, grow into the freed space
+  drawToday(170);
+  if (!big) pulseState.liveCardH = $('.pulse-live').offsetHeight;
+  else drawToday(Math.min(520, 170 + Math.max(0, (pulseState.liveCardH || 0) - $('.pulse-live').offsetHeight)));
+
+  // ---- this week: each day against a typical one ----
+  const days = [];
+  for (let j = 6; j >= 0; j--) {
+    const dd = new Date(nowD); dd.setDate(nowD.getDate() - j);
+    const d0 = pulseMidnight(dd);
+    const vals = j === 0 ? todayVals : pulseDaySlots(lp, d0);
+    const ty = pulseTypicalDay(typUtc, d0);
+    const pairs = vals.map((v, i) => [v, ty ? ty.mid[i] : null]).filter((x) => x[0] != null);
+    if (pairs.length < 12) continue;
+    const avg = pairs.reduce((a, x) => a + x[0], 0) / pairs.length;
+    const withTyp = pairs.filter((x) => x[1] != null);
+    const pct = withTyp.length ? Math.round((withTyp.reduce((a, x) => a + x[0], 0) / Math.max(1, withTyp.reduce((a, x) => a + x[1], 0)) - 1) * 100) : null;
+    days.push({ j, dd, avg, pct, vals, ty });
+  }
+  $('#pulse-days').innerHTML = days.length ? days.map((x) => {
+    // the day's own peak and when — the shaded band in the spark is the typical day
+    let pi = -1;
+    x.vals.forEach((v, i) => { if (v != null && (pi < 0 || v > x.vals[pi])) pi = i; });
+    const peak = pi >= 0 ? `peak <b>${gxNum(x.vals[pi])}</b> ${x.j === 0 ? 'so far' : `at ${pulseTime(pulseMidnight(x.dd) + pi * 600)}`}` : '';
+    const name = x.j === 0 ? 'Today' : x.dd.toLocaleDateString([], { weekday: 'short' });
+    return `<div class="pulse-day${x.j === 0 ? ' today' : ''}" title="${escapeHtml(x.dd.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }))}${x.j === 0 ? ' (so far)' : ''}">
+      <div class="pulse-day-head"><span class="pulse-day-name">${name}</span><span class="pulse-day-date">${x.dd.toLocaleDateString([], { month: 'short', day: 'numeric' })}</span></div>
+      <div class="pulse-day-val">${gxNum(Math.round(x.avg))}<span class="pulse-tile-unit">avg</span></div>
+      ${peak ? `<div class="pulse-day-peak">${peak}</div>` : ''}
+      ${pulseMiniDay(x.vals, x.ty)}
+    </div>`;
+  }).join('') : '<div class="settings-sub">not enough samples yet</div>';
+
+  // the day × hour grid (Trends) in the viewer's time
+  const grid = pulseLocalGrid(hasHours ? d.hours.utc : null);
+
+  // ---- KPI tiles ----
   const spark = (vals, color) => {
     const sv = gxDownsample((vals || []).filter((v) => v != null), 48);
-    const svg = sv.length > 1 ? gxSpark(sv, { w: 240, h: 40, color, fill: true }) : '';
-    return svg ? `<div class="wealth-spark">${svg}</div>` : '';
+    return sv.length > 1 ? `<div class="pulse-tile-spark">${gxSpark(sv, { w: 240, h: 34, color, fill: true })}</div>` : '';
   };
-  const card = (num, label, peak, cur, prev, vs, trend, color) =>
-    `<div class="wealth-statcard"><div class="wealth-stat-num">${gxNum(num)}</div><div class="wealth-stat-label">${label} <span class="pulse-peak">· peak ${gxNum(peak)}</span></div>${deltaHtml(cur, prev, vs)}${spark(trend, color)}</div>`;
-  $('#pulse-cards').innerHTML =
-    card(k.today_avg, 'accounts online at once today, on average', k.today_max, k.today_avg, k.yesterday_avg, 'vs yesterday', sp.today, 'var(--accent)')
-    + card(k.seven_avg, 'accounts online at once over 7 days, on average', k.seven_max, k.seven_avg, k.prev_seven_avg, 'vs the week before', sp.seven, '#45e97e')
-    + card(k.thirty_avg, 'accounts online at once over 30 days, on average', k.thirty_max, k.thirty_avg, k.prev_thirty_avg, 'vs the month before', sp.thirty, 'var(--accent)');
-  const w = Math.round(($('#pulse-charts').getBoundingClientRect().width || 900) - 36);
-  const pulse = d.pulse || [], daily = d.daily || [], monthly = d.monthly || [];
-  const col = pulseCollapsed();
-  $('#pulse-cards-section').classList.toggle('collapsed', col.has('cards'));
-  $('#pulse-cards-section .hm-body').hidden = col.has('cards');
-  const block = (key, title, sub, chart, right = '') => `<section class="hm-section pulse-section${col.has(key) ? ' collapsed' : ''}" data-pulsesec="${key}">
-      <div class="hm-head" data-pulsetoggle="${key}"><i class="fa-solid fa-chart-line hm-icon"></i><span class="hm-title">${title}</span><span class="hm-count">${sub}</span><span class="hm-headright">${right}</span><i class="fa-solid fa-chevron-down hm-caret"></i></div>
-      <div class="hm-body"${col.has(key) ? ' hidden' : ''}><div class="gx-trend pulse-block">${chart}</div></div>
-    </section>`;
+  const tile = (label, value, unit, sub, chips, trend) => `<div class="pulse-tile">
+      <div class="pulse-tile-label">${label}</div>
+      <div class="pulse-tile-val">${value}${unit ? `<span class="pulse-tile-unit">${unit}</span>` : ''}</div>
+      <div class="pulse-tile-chips">${chips || '<span class="pulse-chip pulse-chip-flat">—</span>'}</div>
+      <div class="pulse-tile-sub">${sub}</div>${trend}</div>`;
+  const hppTrend = (d.daily || []).slice(-30).map((x) => x.hpp);
+  $('#pulse-tiles').innerHTML =
+    tile('Online today', gxNum(k.today_avg), 'avg', `peak ${gxNum(k.today_max)}`, pulseChip(k.today_avg, k.yesterday_avg, 'vs yesterday'), spark(sp.today, PULSE_C.avg))
+    + tile('Last 7 days', gxNum(k.seven_avg), 'avg', `peak ${gxNum(k.seven_max)}`, pulseChip(k.seven_avg, k.prev_seven_avg, 'vs week before') + pulseChip(k.seven_avg, k.seven_avg_ly, 'vs last year'), spark(sp.seven, PULSE_C.avg))
+    + tile('Last 30 days', gxNum(k.thirty_avg), 'avg', `peak ${gxNum(k.thirty_max)}`, pulseChip(k.thirty_avg, k.prev_thirty_avg, 'vs month before') + pulseChip(k.thirty_avg, k.thirty_avg_ly, 'vs last year'), spark(sp.thirty, PULSE_C.avg))
+    + (!hasHpp ? '' : tile('Hours per player', pulseHrs(k.hpp_30), 'h a day', 'average over 30 days', pulseChip(k.hpp_30, k.prev_hpp_30, 'vs 30 days before', pulseHrs), spark(hppTrend, PULSE_C.hpp)));
+
+  // ---- day × hour heatmap (Monday first, weekend together at the bottom) ----
+  const vals = grid.flat().filter((v) => v != null);
+  if (vals.length) {
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || 1;
+    const alpha = (v) => (0.07 + 0.93 * ((v - lo) / span)).toFixed(3);
+    const head = '<span></span>' + Array.from({ length: 24 }, (_, h) => `<span class="pulse-heat-h">${h % 3 === 0 ? `${pulseHr(h).n}${pulseHr(h).ap === 'AM' ? 'a' : 'p'}` : ''}</span>`).join('');
+    const rows = [1, 2, 3, 4, 5, 6, 0].map((w) => `<span class="pulse-heat-day">${PULSE_DAYS[w].slice(0, 3)}</span>`
+      + grid[w].map((v, h) => v == null
+        ? `<span class="pulse-heat-cell empty" data-day="${PULSE_DAYS[w]}" data-hr="${pulseHourLabel(h)}"></span>`
+        : `<span class="pulse-heat-cell" style="--a:${alpha(v)}" data-day="${PULSE_DAYS[w]}" data-hr="${pulseHourLabel(h)}" data-v="${gxNum(v)}"${v === hi ? ' data-top="week"' : v === Math.max(...grid[w].filter((x) => x != null)) ? ' data-top="day"' : ''}></span>`).join('')).join('');
+    const steps = [0, 0.25, 0.5, 0.75, 1].map((t) => `<span class="pulse-heat-cell" style="--a:${(0.07 + 0.93 * t).toFixed(3)}"></span>`).join('');
+    $('#pulse-heat').innerHTML = `<div class="pulse-heat-grid">${head}${rows}</div>
+      <div class="pulse-heat-key"><span>about ${gxNum(lo)} online</span>${steps}<span>about ${gxNum(hi)}</span></div>`;
+  } else {
+    $('#pulse-heat').innerHTML = '<div class="settings-sub">not enough history yet</div>';
+  }
+  $('#pulse-heat-sub').textContent = `average online · your time${tz ? ` (${tz})` : ''} · last 8 weeks`;
+
+  // ---- history over the range ----
+  const pulse = d.pulse || [], daily = d.daily || [];
+  const lyOn = new Map((d.pulse_ly || []).map((p) => [p.ts, p.online]));
+  const dly = d.daily_ly || {};
+  const hasLy = lyOn.size > 0;
   const fmtDay = (ts) => wealthDateLabel(ts);
-  // the headline: live, last 7 days, every sample — labels carry the day and time
-  const live = d.live || { points: [], now: 0, step: 0 };
-  const lp = live.points || [];
-  const stepMin = live.step ? Math.max(1, Math.round(live.step / 60)) : 10;
-  const fmtLive = (ts) => { const x = new Date(ts * 1000); return `${x.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${x.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`; };
-  const liveBlock = block('live', '<span class="pulse-live-dot"></span>Concurrent accounts', `accounts online at the same moment · live · last 7 days · every ${stepMin} minutes`,
-    lp.length > 1 ? gxLineChart([{ values: lp.map((x) => x[1]), color: 'var(--accent)', name: 'Online at once', fill: true }], { zero: true, h: 240, w, labels: lp.map((x) => fmtLive(x[0])) }) : '<div class="settings-sub">no samples yet</div>',
-    `<span class="pulse-live-now">${gxNum(live.now)} <span class="settings-sub">online now</span></span>`);
-  $('#pulse-charts').innerHTML = [liveBlock,
-    block('history', 'Concurrent accounts over time', pulse.length ? 'accounts online at the same moment · ' + (d.bucket >= 86400 ? 'daily average and daily peak' : d.bucket >= 3600 ? 'hourly average and peak' : '10-minute samples') : '',
-      pulse.length > 1 ? gxLineChart([
-          { values: pulse.map((p) => p.peak), color: 'rgba(226, 67, 80, .45)', name: 'Peak' },
-          { values: pulse.map((p) => p.online), color: 'var(--accent)', name: 'Average', fill: true },
-        ], { zero: true, h: 220, w, labels: pulse.map((p) => fmtDay(p.ts)) })
-        : '<div class="settings-sub">no samples in this range</div>'),
-    block('accounts', 'Active accounts', 'different accounts that played each day',
-      daily.length > 1 ? gxLineChart([{ values: daily.map((x) => x.total), color: '#5b9bd5', name: 'Active accounts', fill: true }], { zero: true, h: 200, w, labels: daily.map((x) => x.date || fmtDay(x.ts)) })
-        : '<div class="settings-sub">no daily data in this range</div>'),
-    block('monthly', 'Monthly average', 'average concurrent accounts per month',
-      monthly.length > 1 ? gxLineChart([{ values: monthly.map((m) => m.avg), color: '#45e97e', name: 'Monthly average', fill: true }], { zero: true, h: 180, w, labels: monthly.map((m) => m.month) })
-        : '<div class="settings-sub">not enough months in this range</div>'),
+  $('#pulse-hist-sub').textContent = pulse.length ? (d.bucket >= 86400 ? 'daily average and daily peak' : d.bucket >= 3600 ? 'hourly average and peak' : '10-minute samples') + (hasLy ? ' · gray is the same days last year' : '') : '';
+  const histSeries = [
+    { values: pulse.map((p) => p.peak), color: PULSE_C.peak, name: 'Peak', width: 1.2 },
+    { values: pulse.map((p) => p.online), color: PULSE_C.avg, name: 'Average', fill: true },
+  ];
+  if (hasLy) histSeries.push({ values: pulse.map((p) => (lyOn.has(p.ts) ? lyOn.get(p.ts) : null)), color: PULSE_C.ly, name: 'Average last year', dash: true });
+  $('#pulse-hist-chart').innerHTML = pulse.length > 1
+    ? gxLineChart(histSeries, { zero: true, h: 236, w: chartW('#pulse-hist-chart'), xTicks: pulseTimeTicks(pulse.map((p) => p.ts), 'auto', chartW('#pulse-hist-chart')), labels: pulse.map((p) => fmtDay(p.ts)) })
+    : '<div class="settings-sub">no samples in this range</div>';
+  // one column per day — or per week when days would be thinner than 3px (1Y / All)
+  const acctW = chartW('#pulse-acct-chart');
+  const cols = pulseDailyCols(daily, dly, acctW);
+  const acctSeries = [{ values: cols.map((c) => c.total), color: PULSE_C.acct, name: cols.weekly ? 'Weekly average' : 'Active accounts', bars: true, faint: cols.map((c) => c.filled) }];
+  // last year cuts through the bars as a gap in the card's surface color — no extra ink
+  const lyCols = cols.filter((c) => c.ly != null && !c.filled);
+  if (lyCols.length) acctSeries.push({ values: cols.map((c) => (c.filled ? null : c.ly)), color: 'var(--bg-secondary)', swatch: PULSE_C.ly, name: 'Same time last year', width: 3 });
+  const lyPct = lyCols.length ? Math.round((lyCols.reduce((a, c) => a + c.total, 0) / Math.max(1, lyCols.reduce((a, c) => a + c.ly, 0)) - 1) * 100) : null;
+  $('#pulse-acct-sub').textContent = (cols.weekly ? 'daily, averaged by week' : 'different accounts each day')
+    + (lyPct == null ? '' : lyPct === 0 ? ' · same as last year' : ` · ${lyPct > 0 ? 'up' : 'down'} ${Math.abs(lyPct)}% on last year`);
+  $('#pulse-acct-chart').innerHTML = cols.length > 1
+    ? gxLineChart(acctSeries, { zero: true, h: 196, w: acctW, xTicks: pulseTimeTicks(cols.map((c) => c.t), 'auto', acctW), labels: cols.map((c) => c.label) })
+    : '<div class="settings-sub">no daily counts in this range</div>';
+  const stale = d.daily_last && d.daily_last < Date.now() / 1000 - 2 * 86400;
+  $('#pulse-acct-note').hidden = !stale;
+  if (stale) $('#pulse-acct-note').textContent = `No new daily counts since ${pulseDate(d.daily_last, { month: 'short', day: 'numeric' })} — the game's daily-account feed hasn't updated.`;
+  const hpp = daily.filter((x) => x.hpp != null);
+  $('#pulse-hpp-chart').innerHTML = hpp.length > 1
+    ? gxLineChart([{ values: hpp.map((x) => x.hpp), color: PULSE_C.hpp, name: '', fill: true }], { zero: true, h: 196, w: chartW('#pulse-hpp-chart'), xTicks: pulseTimeTicks(hpp.map(pulseDayTs), 'auto', chartW('#pulse-hpp-chart')), labels: hpp.map((x) => x.date || fmtDay(x.ts)), yFormat: (v) => `${Math.round(v * 100) / 100}h` })
+    : '<div class="settings-sub">no daily counts in this range</div>';
+
+  // ---- records ----
+  const recTile = (icon, label, value, unit, when) => `<div class="pulse-record"><i class="fa-solid ${icon} pulse-record-icon"></i><div><div class="pulse-tile-label">${label}</div><div class="pulse-record-val">${value}${unit ? `<span class="pulse-tile-unit">${unit}</span>` : ''}</div><div class="pulse-tile-sub">${when}</div></div></div>`;
+  const po = rec.peak_online, pd = rec.peak_daily, bm = rec.best_month;
+  $('#pulse-records').innerHTML = [
+    po ? recTile('fa-trophy', 'Most online at once', gxNum(po.value), '', `${po.value >= 999 ? 'the server’s cap · first reached ' : ''}${pulseDate(po.ts)}`) : '',
+    pd ? recTile('fa-users', 'Most players in a day', gxNum(pd.value), '', pulseDate(pd.ts)) : '',
+    bm ? recTile('fa-calendar-check', 'Busiest month', gxNum(bm.value), 'avg online', pulseDate(bm.ts, { month: 'long', year: 'numeric' })) : '',
   ].join('');
-  $('#pulse-empty').hidden = !!(pulse.length || daily.length || monthly.length);
-  if (!(pulse.length || daily.length || monthly.length)) $('#pulse-empty').textContent = 'No pulse data in this range.';
 }
 
-// the live chart follows the app's 3-minute pulse tick while the page is open
-setInterval(() => {
-  if (document.getElementById('page-pulse')?.classList.contains('active') && pulseState.loaded && !pulseState.loading) loadPulsePage(true);
-}, 3 * 60 * 1000);
+// while the page is open, check for a new sample every minute (one tiny query) and
+// redraw quietly when one lands — samples come about every 10 minutes
+setInterval(async () => {
+  if (!document.getElementById('page-pulse')?.classList.contains('active') || !pulseState.loaded || pulseState.loading || document.hidden) return;
+  const pts = (pulseState.data && pulseState.data.live && pulseState.data.live.points) || [];
+  const last = pts.length ? pts[pts.length - 1][0] : 0;
+  let res;
+  try { res = await apiFetch('GET', 'api/pulse_history.php', { params: { latest: 1 } }); } catch (_) { return; }
+  if (res && res.ok && res.data && res.data.ts > last) loadPulsePage(true, true);
+}, 60 * 1000);
+
+// ---- custom dates: a booking-site calendar ----
+// drag across days, or click a first day and then a last one; two months side by side (one on a phone).
+// The pointer is captured by the popover so a drag keeps tracking on touch too.
+const pulseIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const pulseIsoLabel = (iso, year = false) => new Date(`${iso}T12:00`).toLocaleDateString([], year ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' });
+function pulseCalLabel() {
+  const b = document.getElementById('pulse-datebtn');
+  if (!b) return;
+  const on = !!(pulseState.from && pulseState.to);
+  b.classList.toggle('active', on);
+  b.innerHTML = `<i class="fa-solid fa-calendar-days"></i><span>${on ? `${pulseIsoLabel(pulseState.from)} – ${pulseIsoLabel(pulseState.to)}` : 'Dates'}</span>`;
+}
+function pulseCalClose() {
+  const pop = document.querySelector('.pulse-cal');
+  if (!pop) return;
+  pop._off();
+  pop.remove();
+  document.getElementById('pulse-datebtn')?.setAttribute('aria-expanded', 'false');
+}
+function pulseCalOpen(btn, onApply) {
+  if (document.querySelector('.pulse-cal')) { pulseCalClose(); return; }
+  const today = pulseIso(new Date());
+  const st = { a: pulseState.from || '', b: pulseState.to || '', hover: '', picking: false, drag: false };
+  const months = () => (window.innerWidth < 640 ? 1 : 2);
+  // the right-hand month shows the end date (or this month)
+  const end = st.b ? new Date(`${st.b}T12:00`) : new Date();
+  let vy = end.getFullYear(), vm = end.getMonth() - (months() - 1);
+  const pop = document.createElement('div');
+  pop.className = 'pulse-cal';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', 'Pick a date range');
+  document.body.appendChild(pop);
+  btn.setAttribute('aria-expanded', 'true');
+
+  const span = () => {
+    let a = st.a, b = st.picking ? (st.hover || '') : st.b;
+    if (a && b && b < a) [a, b] = [b, a];
+    return [a, b || a];
+  };
+  const monthHtml = (y, m) => {
+    const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
+    let h = `<div class="pulse-cal-month"><div class="pulse-cal-title">${first.toLocaleDateString([], { month: 'long', year: 'numeric' })}</div><div class="pulse-cal-grid">`;
+    h += ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => `<span class="pulse-cal-dow">${x}</span>`).join('');
+    for (let i = 0; i < first.getDay(); i++) h += '<span></span>';
+    for (let d = 1; d <= days; d++) {
+      const iso = pulseIso(new Date(y, m, d)), off = iso > today;
+      h += `<button type="button" class="pulse-cal-day${off ? ' off' : ''}${iso === today ? ' today' : ''}" data-d="${iso}"${off ? ' disabled' : ''}>${d}</button>`;
+    }
+    return `${h}</div></div>`;
+  };
+  // repaint the selection in place (no re-render mid-drag)
+  const paint = () => {
+    const [lo, hi] = span();
+    pop.querySelectorAll('.pulse-cal-day').forEach((el) => {
+      const d = el.dataset.d;
+      el.classList.toggle('in', !!lo && d >= lo && d <= hi);
+      el.classList.toggle('lo', d === lo);
+      el.classList.toggle('hi', d === hi);
+    });
+    const n = lo ? Math.round((new Date(`${hi}T12:00`) - new Date(`${lo}T12:00`)) / 86400000) + 1 : 0;
+    const yr = lo && (lo.slice(0, 4) !== hi.slice(0, 4) || lo.slice(0, 4) !== today.slice(0, 4));
+    pop.querySelector('.pulse-cal-sel').innerHTML = !lo ? 'Drag across the days, or pick a first and a last day'
+      : st.picking && !st.drag ? `<b>${pulseIsoLabel(lo, yr)}</b> · now pick the last day`
+      : `<b>${pulseIsoLabel(lo, yr)}</b> – <b>${pulseIsoLabel(hi, yr)}</b> · ${n} day${n === 1 ? '' : 's'}`;
+    pop.querySelector('[data-cal="go"]').disabled = !(st.a && st.b && !st.picking);
+  };
+  const render = () => {
+    const ms = [];
+    for (let i = 0; i < months(); i++) { const dt = new Date(vy, vm + i, 1); ms.push(monthHtml(dt.getFullYear(), dt.getMonth())); }
+    const last = new Date(vy, vm + months() - 1, 1);
+    const atEnd = pulseIso(last).slice(0, 7) >= today.slice(0, 7);
+    pop.innerHTML = `<button type="button" class="pulse-cal-nav prev" data-cal="prev" aria-label="Earlier months"><i class="fa-solid fa-chevron-left"></i></button>
+      <button type="button" class="pulse-cal-nav next" data-cal="next" aria-label="Later months"${atEnd ? ' disabled' : ''}><i class="fa-solid fa-chevron-right"></i></button>
+      <div class="pulse-cal-months">${ms.join('')}</div>
+      <div class="pulse-cal-foot"><span class="pulse-cal-sel"></span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-cal="clear">Clear</button>
+        <button type="button" class="btn btn-sm btn-accent" data-cal="go">Show</button></div>`;
+    paint();
+    place();
+  };
+  const place = () => {
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = `${Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8))}px`;
+    pop.style.top = `${Math.max(8, Math.min(r.bottom + 6, window.innerHeight - h - 8))}px`;
+  };
+  const dayAt = (e) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.pulse-cal-day');
+    return el && !el.disabled && pop.contains(el) ? el.dataset.d : '';
+  };
+
+  pop.addEventListener('pointerdown', (e) => {
+    const d = dayAt(e);
+    if (!d) return;
+    e.preventDefault();
+    if (st.picking) { st.b = d; st.picking = false; } // second click closes the range
+    else { st.a = d; st.b = ''; st.hover = d; st.picking = true; st.drag = true; try { pop.setPointerCapture(e.pointerId); } catch (_) { /* synthetic or already-released pointer */ } }
+    if (!st.picking && st.b < st.a) [st.a, st.b] = [st.b, st.a];
+    paint();
+  });
+  pop.addEventListener('pointermove', (e) => {
+    if (!st.picking) return;
+    const d = dayAt(e);
+    if (d && d !== st.hover) { st.hover = d; paint(); }
+  });
+  pop.addEventListener('pointerup', () => {
+    if (!st.drag) return;
+    st.drag = false;
+    if (st.hover && st.hover !== st.a) { // dragged to another day: the range is done
+      st.b = st.hover; st.picking = false;
+      if (st.b < st.a) [st.a, st.b] = [st.b, st.a];
+    }
+    paint();
+  });
+  pop.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-cal]');
+    if (!c || c.disabled) return;
+    const k = c.dataset.cal;
+    if (k === 'prev' || k === 'next') { const dt = new Date(vy, vm + (k === 'prev' ? -1 : 1), 1); vy = dt.getFullYear(); vm = dt.getMonth(); render(); }
+    else if (k === 'clear') { st.a = ''; st.b = ''; st.hover = ''; st.picking = false; paint(); }
+    else if (k === 'go') { const a = st.a, b = st.b; pulseCalClose(); onApply(a, b); }
+  });
+  const outside = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) pulseCalClose(); };
+  const key = (e) => { if (e.key === 'Escape') pulseCalClose(); };
+  const moved = () => place();
+  document.addEventListener('pointerdown', outside, true);
+  document.addEventListener('keydown', key);
+  window.addEventListener('resize', moved);
+  document.addEventListener('scroll', moved, true);
+  pop._off = () => {
+    document.removeEventListener('pointerdown', outside, true);
+    document.removeEventListener('keydown', key);
+    window.removeEventListener('resize', moved);
+    document.removeEventListener('scroll', moved, true);
+  };
+  render();
+}
+
+// heatmap: an instant tooltip for the cell under the pointer (and its day label lights up)
+function pulseHeatTip(e) {
+  let tip = document.querySelector('.pulse-heat-tip');
+  const cell = e.type === 'pointerleave' ? null : e.target.closest('.pulse-heat-grid .pulse-heat-cell');
+  document.querySelectorAll('.pulse-heat-day.hl').forEach((el) => el.classList.remove('hl'));
+  if (!cell) { if (tip) tip.hidden = true; return; }
+  if (!tip) { tip = document.createElement('div'); tip.className = 'gx-tip pulse-heat-tip'; document.body.appendChild(tip); }
+  const day = cell.dataset.day, hr = cell.dataset.hr, v = cell.dataset.v;
+  let lbl = cell;
+  while (lbl && !lbl.classList.contains('pulse-heat-day')) lbl = lbl.previousElementSibling;
+  if (lbl) lbl.classList.add('hl');
+  const note = cell.dataset.top === 'week' ? 'the busiest hour of the week' : cell.dataset.top === 'day' ? `the busiest hour on ${day}s` : '';
+  tip.innerHTML = `<div class="gx-tip-label">${day} · ${hr}</div>`
+    + (v ? `<div class="gx-tip-row"><span class="gx-tip-sw" style="background:var(--accent)"></span><b>about ${v}</b>&nbsp;online</div>` : '<div class="gx-tip-row">no samples yet</div>')
+    + (note ? `<div class="pulse-heat-tip-note"><i class="fa-solid fa-bolt"></i> ${note}</div>` : '');
+  tip.hidden = false;
+  const r = cell.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = `${Math.max(6, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 6))}px`;
+  tip.style.top = `${r.top - h - 8 < 6 ? r.bottom + 8 : r.top - h - 8}px`;
+}
 
 function initPulsePage() {
   $('#pulse-rangetabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pulserange]');
     if (!b) return;
     pulseState.range = b.dataset.pulserange; pulseState.from = ''; pulseState.to = '';
-    $('#pulse-from').value = ''; $('#pulse-to').value = '';
+    pulseCalClose(); pulseCalLabel();
     loadPulsePage(true);
   });
-  $('#pulse-go').addEventListener('click', () => {
-    const f = $('#pulse-from').value, t = $('#pulse-to').value;
-    if (!f || !t || f > t) { toast('Pick a From and To date, From first', false); return; }
+  $('#pulse-datebtn').addEventListener('click', (e) => pulseCalOpen(e.currentTarget, (f, t) => {
     pulseState.from = f; pulseState.to = t;
+    pulseCalLabel();
     loadPulsePage(true);
-  });
+  }));
+  $('#pulse-heat').addEventListener('pointerover', pulseHeatTip);
+  $('#pulse-heat').addEventListener('pointerleave', pulseHeatTip);
+  document.addEventListener('scroll', () => { const t = document.querySelector('.pulse-heat-tip'); if (t) t.hidden = true; }, true);
   $('#pulse-reload').addEventListener('click', () => loadPulsePage(true));
+  // fold / unfold a card from its head (charts redraw at their real width on unfold)
   $('#page-pulse .pulse-scroll').addEventListener('click', (e) => {
+    if (e.target.closest('[data-pulseexpand]')) { pulseState.todayBig = !pulseState.todayBig; if (pulseState.data) renderPulsePage(); return; }
     const head = e.target.closest('[data-pulsetoggle]');
-    if (!head) return;
-    const col = pulseCollapsed(); const k = head.dataset.pulsetoggle;
-    if (col.has(k)) col.delete(k); else col.add(k);
-    try { localStorage.setItem('pulse_collapsed', JSON.stringify([...col])); } catch (_) {}
-    renderPulsePage();
+    if (!head || e.target.closest('button, input, a')) return;
+    const set = pulseFoldSet(), key = head.dataset.pulsetoggle;
+    if (set.has(key)) set.delete(key); else set.add(key);
+    try { localStorage.setItem('pulse_folds', JSON.stringify([...set])); } catch (_) { /* ignore */ }
+    if (pulseState.data) renderPulsePage(); else pulseApplyFolds();
   });
   window.addEventListener('resize', () => { if (document.getElementById('page-pulse')?.classList.contains('active') && pulseState.data) renderPulsePage(); });
 }

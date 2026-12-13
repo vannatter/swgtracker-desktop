@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261207m6">
+  <link rel="stylesheet" href="css/app.css?v=20261212ze">
   <link rel="stylesheet" href="css/share.css?v=20261022x">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -2130,36 +2130,72 @@
         </div>
       </section>
 
-      <!-- Pulse: the website's Server Pulse page — population over a range -->
+      <!-- Pulse: server population — right now, when people play, how it's trending -->
       <section id="page-pulse" class="page">
         <div class="page-head">
           <h1>Server Pulse</h1>
-          <i class="fa-solid fa-circle-info info-tip" title="Population snapshot for Restoration. Concurrent accounts = how many accounts are logged in at the same moment, not how many play in a day — a day&#39;s players is far higher (see Active accounts). Also the monthly average of concurrent accounts. Server-wide data from swgtracker.com."></i>
+          <i class="fa-solid fa-circle-info info-tip" title="How many people play on Restoration and when. Online = accounts logged in at the same moment, not how many play in a day — a day&#39;s players is far higher (see Active accounts). Server-wide data from swgtracker.com."></i>
           <span id="pulse-updated" class="gx-updated head-right"></span>
           <button id="pulse-reload" class="btn btn-icon" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
         </div>
-        <div class="res-filterrow pulse-toolrow">
-          <div class="gx-aggtabs" id="pulse-rangetabs">
-            <button type="button" class="gx-aggtab" data-pulserange="1m">1M</button>
-            <button type="button" class="gx-aggtab" data-pulserange="3m">3M</button>
-            <button type="button" class="gx-aggtab active" data-pulserange="6m">6M</button>
-            <button type="button" class="gx-aggtab" data-pulserange="1y">1Y</button>
-            <button type="button" class="gx-aggtab" data-pulserange="all">All</button>
-          </div>
-          <span class="pulse-custom">
-            <span class="pulse-sep"></span>
-            <input id="pulse-from" type="date" class="gx-aggtab pulse-date" title="From">
-            <span class="pulse-dash">–</span>
-            <input id="pulse-to" type="date" class="gx-aggtab pulse-date" title="To">
-            <button type="button" id="pulse-go" class="gx-aggtab" title="Show this date range">Go</button>
-          </span>
-        </div>
         <div class="table-wrap pulse-scroll">
-          <section class="hm-section pulse-section" id="pulse-cards-section">
-            <div class="hm-head" data-pulsetoggle="cards"><i class="fa-solid fa-gauge-high hm-icon"></i><span class="hm-title">At a glance</span><span class="hm-count">today · 7 days · 30 days</span><span class="hm-headright"></span><i class="fa-solid fa-chevron-down hm-caret"></i></div>
-            <div class="hm-body"><div id="pulse-cards" class="gx-statcards"></div></div>
-          </section>
-          <div id="pulse-charts" class="pulse-charts"></div>
+          <div id="pulse-body" class="pulse-body" hidden>
+            <div class="pulse-card pulse-live">
+              <div class="pulse-card-head" data-pulsetoggle="hero"><span class="pulse-live-dot"></span><span class="pulse-card-title">Online now</span><span id="pulse-live-sub" class="pulse-card-sub"></span><span id="pulse-now-mini" class="pulse-now-mini"></span><i class="fa-solid fa-chevron-down pulse-caret"></i></div>
+              <div class="pulse-live-top">
+                <div class="pulse-live-fig"><span id="pulse-now" class="pulse-hero-num"></span><div id="pulse-now-status" class="pulse-status"></div></div>
+                <div id="pulse-peaks" class="pulse-peaks"></div>
+              </div>
+              <div id="pulse-ai" class="pulse-ai" hidden></div>
+              <div class="pulse-today-wrap"><div id="pulse-today-chart" class="pulse-plot"></div><button type="button" class="pulse-expand" data-pulseexpand><i class="fa-solid fa-expand"></i>Expand chart</button></div>
+            </div>
+            <div class="pulse-sechead" data-pulsetoggle="week"><h2>This week</h2><span class="pulse-card-sub">each day against a typical one</span><i class="fa-solid fa-chevron-down pulse-caret"></i></div>
+            <div id="pulse-days" class="pulse-days"></div>
+            <div class="pulse-card">
+              <div class="pulse-card-head" data-pulsetoggle="heat"><i class="fa-solid fa-table-cells pulse-card-icon"></i><span class="pulse-card-title">By day and hour</span><span id="pulse-heat-sub" class="pulse-card-sub"></span><i class="fa-solid fa-chevron-down pulse-caret"></i></div>
+              <div id="pulse-heat" class="pulse-heat"></div>
+            </div>
+            <div class="pulse-sechead" data-pulsetoggle="trends"><h2>Trends</h2><span class="pulse-card-sub">recent averages and how they’re moving</span><i class="fa-solid fa-chevron-down pulse-caret"></i></div>
+            <div class="pulse-group">
+              <div id="pulse-tiles" class="pulse-tiles"></div>
+              <!-- only these follow the range picker; the tiles above cover fixed windows -->
+              <div class="pulse-ranged">
+                <div class="pulse-ranged-head">
+                  <div class="pulse-ranged-title"><i class="fa-solid fa-calendar-days"></i><span>Over time</span><span id="pulse-range-label" class="pulse-card-sub"></span></div>
+                  <div class="res-filterrow pulse-toolrow">
+                    <div class="gx-aggtabs" id="pulse-rangetabs">
+                      <button type="button" class="gx-aggtab" data-pulserange="1m">1M</button>
+                      <button type="button" class="gx-aggtab" data-pulserange="3m">3M</button>
+                      <button type="button" class="gx-aggtab active" data-pulserange="6m">6M</button>
+                      <button type="button" class="gx-aggtab" data-pulserange="1y">1Y</button>
+                      <button type="button" class="gx-aggtab" data-pulserange="all">All</button>
+                    </div>
+                    <span class="pulse-custom">
+                      <span class="pulse-sep"></span>
+                      <button type="button" id="pulse-datebtn" class="gx-aggtab pulse-datebtn" aria-haspopup="dialog" aria-expanded="false" title="Pick dates on a calendar"><i class="fa-solid fa-calendar-days"></i><span>Dates</span></button>
+                    </span>
+                  </div>
+                </div>
+                <div class="pulse-card">
+                  <div class="pulse-card-head" data-pulsetoggle="history"><i class="fa-solid fa-chart-line pulse-card-icon"></i><span class="pulse-card-title">Online at once</span><span id="pulse-hist-sub" class="pulse-card-sub"></span><i class="fa-solid fa-chevron-down pulse-caret"></i></div>
+                  <div id="pulse-hist-chart" class="pulse-plot"></div>
+                </div>
+                <div class="pulse-grid2">
+                  <div class="pulse-card">
+                    <div class="pulse-card-head" data-pulsetoggle="daily"><i class="fa-solid fa-users pulse-card-icon"></i><span class="pulse-card-title">Active accounts</span><span class="pulse-card-sub" id="pulse-acct-sub">different accounts that played each day</span><i class="fa-solid fa-chevron-down pulse-caret"></i></div>
+                    <div id="pulse-acct-chart" class="pulse-plot"></div>
+                    <div id="pulse-acct-note" class="pulse-note" hidden></div>
+                  </div>
+                  <div class="pulse-card">
+                    <div class="pulse-card-head" data-pulsetoggle="daily"><i class="fa-solid fa-hourglass-half pulse-card-icon"></i><span class="pulse-card-title">Hours per player</span><span class="pulse-card-sub">time an active account spends online each day</span><i class="fa-solid fa-chevron-down pulse-caret"></i></div>
+                    <div id="pulse-hpp-chart" class="pulse-plot"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pulse-sechead" data-pulsetoggle="records"><h2>Records</h2><i class="fa-solid fa-chevron-down pulse-caret"></i></div>
+            <div id="pulse-records" class="pulse-records"></div>
+          </div>
           <div id="pulse-loading" class="grid-loading" hidden><span class="spinner"></span> Loading…</div>
           <div id="pulse-empty" class="grid-empty" hidden></div>
         </div>
@@ -4750,7 +4786,7 @@
   <script src="js/macros.js?v=20261022es"></script>
   <script src="js/aliases.js?v=20261022es"></script>
   <script src="js/community_macros.js?v=20261022es"></script>
-  <script src="js/galaxy.js?v=20261026ca"></script>
+  <script src="js/galaxy.js?v=20261212zd"></script>
   <script src="js/schembuilder.js?v=20261207craft"></script>
   <script src="js/schem-watch.js?v=20261207craft"></script>
   <script src="js/schem-catfix.js?v=20261207craft"></script>
@@ -4779,7 +4815,7 @@
   <script src="js/ideas.js?v=20261120shr"></script>
   <script src="js/priceguide.js?v=20261117ux3"></script>
   <script src="js/vendor-upkeep.js?v=20261112sel"></script>
-  <script src="js/navbadges.js?v=20261207pills"></script>
+  <script src="js/navbadges.js?v=20261212pills"></script>
   <script src="js/tour.js?v=20261207tour"></script>
   <script src="js/beastshare.js?v=20261207bsh"></script>
   <script src="js/app.js?v=20261207m4"></script>

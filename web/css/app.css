@@ -3941,6 +3941,13 @@ tr.gx-rowlink:hover .gx-detail-link { color: var(--text-hover); } /* hover brigh
 .gx-linechart { display: block; }
 .gx-linechart .gx-grid { stroke: var(--border); stroke-width: .5; opacity: .6; }
 .gx-linechart .gx-ylabel { fill: var(--text-muted); font-size: 9px; text-anchor: end; }
+.gx-linechart .gx-xgrid { stroke: var(--border); stroke-width: 1; opacity: .55; }
+.gx-linechart .gx-xlabel { fill: var(--text-muted); font-size: 10px; text-anchor: middle; }
+.gx-linechart .gx-dot { stroke: var(--bg-secondary); stroke-width: 2; }
+.gx-linechart .gx-dot-halo { transform-box: fill-box; transform-origin: center; animation: gx-dot-ping 2.4s ease-out infinite; }
+@keyframes gx-dot-ping { 0% { transform: scale(1); opacity: .55; } 70%, 100% { transform: scale(3.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gx-linechart .gx-dot-halo { animation: none; opacity: 0; } }
+.gx-linechart .gx-bar-faint { opacity: 0.35; }
 .gx-legend { display: flex; gap: 14px; justify-content: center; margin-bottom: 4px; font-size: 11.5px; color: var(--text-muted); }
 .gx-legend-item { display: inline-flex; align-items: center; gap: 5px; }
 .gx-legend-sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
@@ -4421,34 +4428,127 @@ tr.gx-rowlink:hover .gx-detail-link { color: var(--text-hover); } /* hover brigh
 .top-tree-planets .planet { font-size: 9px; }
 
 /* ---- Server Pulse page ---- */
-/* one row of identical pills: the range tabs, then from – to and Go in the same style */
-.pulse-toolrow { gap: 0; justify-content: flex-end; } /* the range controls sit flush right, like the grid tools elsewhere */
+/* cards on the page, sentence-case heads, one hero number; the data carries the color */
+.pulse-scroll { display: flex; flex-direction: column; }
+.pulse-body { flex: none; display: flex; flex-direction: column; gap: 14px; padding-bottom: 6px; transition: opacity .15s; }
+.pulse-body > * { flex: none; } /* the page scrolls; cards never squeeze to fit it */
+.pulse-body.pulse-refetch { opacity: .55; pointer-events: none; }
+.pulse-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 12px; min-width: 0;
+  background: linear-gradient(180deg, rgba(120, 145, 190, .10) 0%, rgba(120, 145, 190, 0) 55%), var(--bg-secondary); } /* Home's tile surface */
+.pulse-card.pulse-live { border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--bg-secondary)) 0%, var(--bg-secondary) 45%); } /* the hero: an accent wash */
+.pulse-card-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 10px; }
+.pulse-card-icon { color: var(--text-muted); font-size: 12px; width: 14px; text-align: center; align-self: center; }
+.pulse-card-title { font-size: 14px; font-weight: 600; color: var(--text-hover); }
+.pulse-card-sub { font-size: 12px; color: var(--text-muted); }
+.pulse-plot { min-width: 0; }
+.pulse-plot .gx-legend { justify-content: flex-end; margin: 0 0 6px; }
+.pulse-plot .gx-ylabel { font-size: 10px; }
+/* fold a card from its head (caret right, like the Home sections) */
+[data-pulsetoggle] { cursor: pointer; user-select: none; }
+[data-pulsetoggle]:hover .pulse-card-title, .pulse-sechead[data-pulsetoggle]:hover h2 { color: var(--accent-hover); }
+.pulse-caret { margin-left: auto; align-self: center; color: var(--text-muted); font-size: 11px; transition: transform .15s; }
+[data-pulsetoggle].collapsed .pulse-caret { transform: rotate(-90deg); }
+.pulse-card.collapsed { padding-bottom: 14px; }
+.pulse-grid2 > .pulse-card.collapsed { align-self: start; } /* a folded card beside an open one doesn't stretch to its height */
+.pulse-card.collapsed > :not(.pulse-card-head) { display: none; }
+.pulse-card.collapsed > .pulse-card-head { margin-bottom: 0; }
+.pulse-records.collapsed { display: none; }
+.pulse-group { display: flex; flex-direction: column; gap: 14px; }
+.pulse-group > * { flex: none; }
+.pulse-group.collapsed { display: none; }
+.pulse-note { margin-top: 6px; font-size: 11.5px; color: var(--text-muted); }
+.pulse-note::before { content: '\f05a'; font-family: 'Font Awesome 6 Free'; font-weight: 900; margin-right: 6px; }
+/* hero: online now, drawn over a typical day for this weekday */
+.pulse-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; align-self: center; box-shadow: 0 0 0 0 rgba(226, 67, 80, .6); animation: pulse-live-ping 2.4s ease-out infinite; }
+@keyframes pulse-live-ping { 0% { box-shadow: 0 0 0 0 rgba(226, 67, 80, .6); } 70% { box-shadow: 0 0 0 8px rgba(226, 67, 80, 0); } 100% { box-shadow: 0 0 0 0 rgba(226, 67, 80, 0); } }
+.pulse-live > .pulse-card-head { margin-bottom: 14px; }
+.pulse-live > .pulse-card-head .pulse-card-title { font-size: 18px; }
+.pulse-live > .pulse-card-head .pulse-card-sub { font-size: 13px; }
+.pulse-live > .pulse-card-head .pulse-live-dot { width: 10px; height: 10px; }
+.pulse-live-top { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 28px; margin-bottom: 10px; }
+.pulse-live-fig { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; min-width: 0; }
+.pulse-hero-num { font-size: 52px; font-weight: 700; line-height: 1; color: var(--text-hover); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.pulse-status-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 17px; font-weight: 600; color: var(--text-hover); }
+.pulse-status-line i { font-size: 14px; width: 14px; text-align: center; }
+.pulse-status-line.rec i { color: var(--accent); }
+.pulse-status-range { color: var(--text-hover); font-variant-numeric: tabular-nums; }
+.pulse-status-for { font-weight: 400; color: var(--text-muted); }
+.pulse-status-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 4px; }
+.pulse-status-sub b { color: var(--text-primary); font-weight: 600; }
+.pulse-peaks { display: flex; flex-wrap: wrap; gap: 10px; }
+.pulse-peak { min-width: 132px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: rgba(0, 0, 0, .14); }
+.pulse-peak-val { font-size: 20px; font-weight: 700; line-height: 1.25; color: var(--text-hover); font-variant-numeric: tabular-nums; }
+.gx-tip-range { color: var(--text-muted); font-weight: 400; }
+.pulse-ai { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 12px; padding: 9px 12px; border-radius: 10px;
+  background: rgba(0, 0, 0, .16); border: 1px solid var(--border); font-size: 13px; line-height: 1.45; color: var(--text-primary); }
+.pulse-ai[hidden] { display: none; }
+.pulse-ai .fa-wand-magic-sparkles { color: var(--accent); font-size: 12px; }
+.pulse-ai-text { flex: 1 1 320px; min-width: 0; }
+.pulse-ai-meta { font-size: 11px; color: var(--text-muted); white-space: nowrap; cursor: default; }
+/* this week: one tile per day, against a typical one */
+.pulse-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.pulse-days.collapsed { display: none; }
+.pulse-day { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 10px 12px 8px; border: 1px solid var(--border); border-radius: 12px;
+  background: linear-gradient(180deg, rgba(120, 145, 190, .10) 0%, rgba(120, 145, 190, 0) 55%), var(--bg-secondary); }
+.pulse-day.today { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.pulse-day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.pulse-day-name { font-size: 12.5px; font-weight: 600; color: var(--text-hover); }
+.pulse-day-date { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.pulse-day-val { font-size: 20px; font-weight: 700; line-height: 1.25; color: var(--text-hover); font-variant-numeric: tabular-nums; }
+.pulse-day .pulse-chip { font-size: 11.5px; }
+.pulse-day-peak { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.pulse-day-peak b { color: var(--text-primary); font-weight: 600; }
+.pulse-day-spark { display: block; margin-top: 4px; }
+/* KPI tiles */
+.pulse-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.pulse-tile { position: relative; overflow: hidden; border: 1px solid var(--border); border-radius: 12px;
+  background: linear-gradient(180deg, rgba(120, 145, 190, .10) 0%, rgba(120, 145, 190, 0) 55%), var(--bg-secondary); padding: 13px 16px 40px; min-width: 0; }
+.pulse-tile-label { font-size: 12px; color: var(--text-muted); }
+.pulse-tile-val { font-size: 28px; font-weight: 700; line-height: 1.15; color: var(--text-hover); margin-top: 3px; }
+.pulse-tile-unit { font-size: 12px; font-weight: 500; color: var(--text-muted); margin-left: 5px; }
+.pulse-tile-chips { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+.pulse-tile-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+.pulse-tile-spark { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; opacity: .5; pointer-events: none; mask-image: linear-gradient(to top, #000 30%, transparent); -webkit-mask-image: linear-gradient(to top, #000 30%, transparent); }
+.pulse-tile-spark .gx-spark { display: block; }
+.pulse-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pulse-chip i { font-size: 11px; }
+.pulse-chip-vs { font-weight: 400; color: var(--text-muted); margin-left: 3px; }
+.pulse-chip-up, .pulse-chip-down { color: var(--text-primary); } /* neutral: a change is context, not good or bad news */
+.pulse-chip-flat { color: var(--text-muted); }
+/* day × hour heatmap: one hue, faint (quiet) to full accent (busy) */
+.pulse-heat-grid { display: grid; grid-template-columns: 34px repeat(24, minmax(0, 1fr)); gap: 2px; }
+.pulse-heat-h { font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: visible; height: 14px; font-variant-numeric: tabular-nums; }
+.pulse-heat-day { font-size: 11px; color: var(--text-muted); align-self: center; }
+.pulse-heat-cell { display: block; height: 22px; border-radius: 3px; background: rgba(226, 67, 80, var(--a, .07)); }
+.pulse-heat-grid .pulse-heat-cell:hover { outline: 1px solid var(--text-hover); outline-offset: -1px; }
+.pulse-heat-cell.empty { background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
+.pulse-heat-key { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 10px; font-size: 11px; color: var(--text-muted); }
+.pulse-heat-key .pulse-heat-cell { width: 18px; height: 10px; }
+.pulse-heat-key span:first-child { margin-right: 5px; }
+.pulse-heat-key span:last-child { margin-left: 5px; }
+/* section heads: History (with its range filter, right-aligned) and Records */
+.pulse-sechead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; }
+.pulse-sechead h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-hover); }
+.pulse-toolrow { justify-content: flex-end; gap: 0; } /* range controls under the page head, flush right like the grid tools elsewhere */
 .pulse-toolrow .gx-aggtabs { margin-bottom: 0; }
 .pulse-custom { display: inline-flex; align-items: center; gap: 4px; }
 .pulse-sep { width: 1px; height: 18px; background: var(--border); margin: 0 10px; }
-.pulse-dash { color: var(--text-muted); font-size: 12px; padding: 0 2px; }
-/* Mac WebKit paints a date input's separators in its own grey and won't let CSS at
-   them, so the digits wear that same grey (it matches the inactive tabs anyway)
-   and brighten only while the field is focused */
-.pulse-date { width: 128px; height: 27px; line-height: 1; color: var(--text-muted); -webkit-text-fill-color: var(--text-muted); color-scheme: dark; font-family: inherit; }
-.pulse-date:focus { color: var(--text-hover); -webkit-text-fill-color: var(--text-hover); outline: none; border-color: var(--text-muted); }
-.pulse-date::-webkit-calendar-picker-indicator { opacity: .5; }
-.pulse-section { flex: none; }
-#pulse-cards-section .gx-statcards { margin-bottom: 0; }
-.pulse-section .hm-head { margin-bottom: 10px; }
-.pulse-section.collapsed .hm-head { margin-bottom: 0; }
-.pulse-section .hm-count { text-transform: none; letter-spacing: 0; }
-.pulse-section .hm-headright { text-transform: none; letter-spacing: 0; }
-.pulse-live-dot { vertical-align: middle; }
-#pulse-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.pulse-peak { color: var(--text-muted); font-size: 12px; }
-.pulse-scroll { display: flex; flex-direction: column; gap: 12px; }
-.pulse-charts { display: flex; flex-direction: column; gap: 12px; }
-.pulse-block-title { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-hover); margin-bottom: 8px; display: flex; align-items: baseline; gap: 8px; }
-.pulse-block-title .settings-sub { text-transform: none; letter-spacing: 0; font-weight: 400; }
-.pulse-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 8px; box-shadow: 0 0 0 0 rgba(226, 67, 80, .6); animation: pulse-live-ping 2.4s ease-out infinite; }
-@keyframes pulse-live-ping { 0% { box-shadow: 0 0 0 0 rgba(226, 67, 80, .6); } 70% { box-shadow: 0 0 0 8px rgba(226, 67, 80, 0); } 100% { box-shadow: 0 0 0 0 rgba(226, 67, 80, 0); } }
-.pulse-live-now { margin-left: auto; font-size: 16px; font-weight: 700; color: var(--text-hover); text-transform: none; letter-spacing: 0; }
+.pulse-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pulse-grid2.solo { grid-template-columns: minmax(0, 1fr); }
+.pulse-tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pulse-records { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.pulse-record { display: flex; align-items: center; gap: 14px; border: 1px solid var(--border); border-radius: 12px;
+  background: linear-gradient(180deg, rgba(120, 145, 190, .10) 0%, rgba(120, 145, 190, 0) 55%), var(--bg-secondary); padding: 14px 16px; min-width: 0; }
+.pulse-record-icon { width: 38px; height: 38px; flex: none; border-radius: 10px; display: grid; place-items: center; font-size: 16px; color: var(--accent); background: rgba(226, 67, 80, .12); }
+.pulse-record-val { font-size: 22px; font-weight: 700; color: var(--text-hover); line-height: 1.2; }
+@media (max-width: 1100px) {
+  .pulse-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pulse-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .pulse-grid2, .pulse-records { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ---- Res Tree page (resource classes + stat caps) ---- */
 #restree-grid td.rt-name { white-space: nowrap; }
@@ -6133,9 +6233,10 @@ body.inv-pdragging, body.inv-pdragging * { cursor: grabbing !important; user-sel
 .isd-sw-body[hidden] { display: none; }
 .isd-sw-intro { margin: 0 0 10px; color: var(--text-muted); font-size: 13px; }
 .isd-sw-wrap { overflow-x: auto; }
-.isd-sw-grid { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+.isd-sw-grid { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; font-size: 12px; }  /* fills the page, classes share it evenly */
 .isd-sw-grid th { font-weight: 600; color: var(--text-muted); white-space: nowrap; padding: 2px 8px; }
-.isd-sw-grid thead th { text-align: center; }
+.isd-sw-grid thead th { text-align: center; white-space: normal; line-height: 1.2; vertical-align: bottom; }
+.isd-sw-grid thead th:first-child { width: 92px; }
 .isd-sw-grid tbody th { text-align: left; color: var(--text-primary); }
 .isd-sw-cell { min-width: 92px; height: 24px; text-align: center; border-radius: 4px; font-variant-numeric: tabular-nums; cursor: default; }
 .isd-sw-fresh { background: rgba(76, 175, 122, .28); color: #9fe3bb; }
@@ -6366,3 +6467,155 @@ td.ex-actions { white-space: nowrap; }
 .reg-msg:focus { outline: none; border-color: var(--accent); background: var(--bg-input); color: var(--text-hover); }
 #reg-body { max-height: 38vh; overflow: auto; margin-bottom: 10px; }
 .reg-from-sales { margin-left: auto; margin-right: 6px; }
+
+/* ---- Pulse hero layout ----
+   header across the top; the big number + what's usual on the left, the three peak tiles
+   filling the rest of that row at the same height; then the AI line and the chart. Sized by
+   the page's own width (container queries), so the app and the site stack at the same points. */
+.pulse-body { container-type: inline-size; }
+.pulse-card.pulse-live { display: grid; grid-template-columns: minmax(360px, max-content) minmax(500px, 1fr); grid-template-areas: "head head" "fig peaks" "ai ai" "chart chart";
+  column-gap: 28px; padding: 18px 20px 14px; }
+.pulse-card.pulse-live.collapsed { grid-template-areas: "head head"; }
+.pulse-live > .pulse-card-head { grid-area: head; margin-bottom: 14px; }
+.pulse-live-top { display: contents; }
+.pulse-live-fig { grid-area: fig; align-self: center; display: flex; align-items: center; flex-wrap: nowrap; gap: 0 24px; min-width: 0; }
+.pulse-live-fig .pulse-status { min-width: 0; max-width: 340px; } /* the headline wraps to two lines so the tiles get the room */
+.pulse-live .pulse-peaks { grid-area: peaks; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.pulse-live > .pulse-ai { grid-area: ai; margin: 16px 0 6px; }
+.pulse-live > .pulse-today-wrap { grid-area: chart; display: flex; flex-direction: column; min-width: 0; }
+.pulse-expand { align-self: flex-end; display: inline-flex; align-items: center; gap: 7px; margin-top: 4px; padding: 6px 12px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: rgba(226, 67, 80, .1); color: var(--text-primary);
+  font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .12s, border-color .12s; }
+.pulse-expand i { color: var(--accent); font-size: 12px; }
+.pulse-expand:hover { background: rgba(226, 67, 80, .2); border-color: var(--accent); color: var(--text-hover); }
+.pulse-live-big .pulse-live-fig, .pulse-live-big .pulse-peaks, .pulse-live-big .pulse-ai { display: none; }
+.pulse-hero-num { font-size: 80px; font-weight: 800; letter-spacing: -.03em; line-height: .95;
+  background: linear-gradient(180deg, #fff 35%, color-mix(in srgb, var(--accent) 50%, #fff) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 22px rgba(226, 67, 80, .38)); }
+.pulse-status-line { display: block; font-size: 21px; line-height: 1.3; }
+.pulse-status-line i { margin-right: 6px; }
+.pulse-status-sub { font-size: 13px; margin-top: 6px; }
+.pulse-peak { position: relative; min-width: 0; padding: 14px 16px; border-radius: 12px; display: flex; flex-direction: column; justify-content: flex-start;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(0, 0, 0, .14)); }
+.pulse-peak .pulse-tile-label { padding-right: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pulse-peak .pulse-tile-sub { line-height: 1.35; }
+.pulse-peak-ico { position: absolute; top: 12px; right: 12px; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+  font-size: 12px; color: var(--accent); background: rgba(226, 67, 80, .15); }
+.pulse-peak-val { font-size: 30px; line-height: 1.15; margin: 4px 0 2px; letter-spacing: -.01em; white-space: nowrap; }
+/* not enough room beside the number (the headline wraps first): the peaks get their own row */
+@container (max-width: 1000px) {
+  .pulse-card.pulse-live { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "fig" "peaks" "ai" "chart"; }
+  .pulse-card.pulse-live.collapsed { grid-template-areas: "head"; }
+  .pulse-live .pulse-peaks { margin-top: 16px; }
+}
+/* phones: number beside its line, and the peaks as full-width rows — label left, value right */
+@container (max-width: 560px) {
+  .pulse-card.pulse-live { padding: 14px 14px 10px; }
+  .pulse-live > .pulse-card-head { margin-bottom: 10px; }
+  .pulse-live > .pulse-card-head .pulse-card-sub { flex-basis: 100%; order: 3; font-size: 12px; }
+  .pulse-live-fig { gap: 0 14px; }
+  .pulse-hero-num { font-size: 58px; }
+  .pulse-status-line { font-size: 15.5px; line-height: 1.3; }
+  .pulse-status-sub { font-size: 12px; margin-top: 4px; }
+  .pulse-live .pulse-peaks { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
+  .pulse-peak { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: "ico label val" "ico sub val"; column-gap: 12px; row-gap: 1px;
+    align-items: center; padding: 10px 14px; }
+  .pulse-peak-ico { position: static; grid-area: ico; width: 30px; height: 30px; }
+  .pulse-peak .pulse-tile-label { grid-area: label; padding-right: 0; font-size: 12.5px; color: var(--text-primary); }
+  .pulse-peak .pulse-tile-sub { grid-area: sub; font-size: 11.5px; white-space: normal; }
+  .pulse-peak-val { grid-area: val; font-size: 24px; margin: 0; text-align: right; }
+}
+
+/* folded hero: the count stays in the header */
+.pulse-now-mini { display: none; margin-left: auto; align-self: center; font-size: 22px; font-weight: 800; line-height: 1; color: var(--text-hover); font-variant-numeric: tabular-nums; }
+.pulse-now-mini span { margin-left: 6px; font-size: 13px; font-weight: 500; line-height: 1; color: var(--text-muted); }
+.pulse-card.pulse-live.collapsed .pulse-now-mini { display: inline-flex; align-items: center; } /* "online" centred on the number, not sat on its baseline */
+.pulse-card.pulse-live.collapsed .pulse-caret { margin-left: 12px; }
+/* folded: even padding top and bottom (the open card's 18/14 left the row sitting low) */
+.pulse-card.pulse-live.collapsed { padding-top: 16px; padding-bottom: 16px; }
+
+/* the live number: a soft glint sweeps across the digits every few seconds (the number itself stays still);
+   it counts to each new reading and gives a small bump when one lands */
+.pulse-hero-num { display: inline-block; transform-origin: left center;
+  background-image: linear-gradient(105deg, transparent 0 38%, color-mix(in srgb, var(--accent) 70%, #fff) 46%, #fff 50%, color-mix(in srgb, var(--accent) 70%, #fff) 54%, transparent 62% 100%),
+    linear-gradient(180deg, #f1edf0 35%, color-mix(in srgb, var(--accent) 45%, #fff) 100%);
+  background-size: 300% 100%, 100% 100%; background-repeat: no-repeat; background-position: 120% 0, 0 0;
+  animation: pulse-num-glint 5s ease-in-out infinite; }
+@keyframes pulse-num-glint {
+  0% { background-position: 120% 0, 0 0; }
+  30%, 100% { background-position: -20% 0, 0 0; }
+}
+.pulse-hero-num.bump { animation: pulse-num-bump .6s ease-out, pulse-num-glint 5s ease-in-out infinite; }
+@keyframes pulse-num-bump { 0% { transform: scale(1); } 30% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .pulse-hero-num, .pulse-hero-num.bump { animation: none; } }
+
+/* heatmap hover: the cell lights up in its own red instead of a white box */
+.pulse-heat-grid .pulse-heat-cell:not(.empty):hover { outline: none; background: rgba(226, 67, 80, calc(var(--a, .07) + .3)); box-shadow: 0 0 0 1px rgba(226, 67, 80, .9), 0 0 12px rgba(226, 67, 80, .45); position: relative; z-index: 1; }
+
+/* custom dates: one button opens a booking-style calendar */
+.pulse-datebtn { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.pulse-datebtn i { font-size: 12px; }
+.pulse-datebtn.active { color: var(--text-hover); }
+.pulse-cal { position: fixed; z-index: 2000; padding: 16px 18px 14px; border-radius: 14px; background: var(--bg-card); border: 1px solid var(--border);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .55); user-select: none; -webkit-user-select: none; touch-action: none; }
+.pulse-cal-months { display: flex; gap: 28px; }
+.pulse-cal-month { width: 252px; }
+.pulse-cal-title { text-align: center; font-weight: 700; font-size: 14px; color: var(--text-hover); height: 28px; line-height: 28px; margin-bottom: 6px; }
+.pulse-cal-nav { position: absolute; top: 16px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-muted); cursor: pointer; font-size: 12px; }
+.pulse-cal-nav.prev { left: 14px; } .pulse-cal-nav.next { right: 14px; }
+.pulse-cal-nav:hover:not(:disabled) { background: var(--bg-input); color: var(--text-hover); }
+.pulse-cal-nav:disabled { opacity: .3; cursor: default; }
+.pulse-cal-grid { display: grid; grid-template-columns: repeat(7, 36px); row-gap: 3px; }
+.pulse-cal-dow { text-align: center; font-size: 11px; font-weight: 600; color: var(--text-muted); height: 22px; }
+.pulse-cal-day { height: 36px; padding: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px;
+  font-variant-numeric: tabular-nums; cursor: pointer; position: relative; border-radius: 0; }
+.pulse-cal-day::after { content: ''; position: absolute; inset: 2px; border-radius: 50%; z-index: -1; }
+.pulse-cal-day { isolation: isolate; }
+.pulse-cal-day:hover:not(.off)::after { background: var(--bg-input); }
+.pulse-cal-day.today { font-weight: 800; color: var(--text-hover); }
+.pulse-cal-day.today:not(.lo):not(.hi)::before { content: ''; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.pulse-cal-day.off { color: var(--text-muted); opacity: .35; cursor: default; }
+.pulse-cal-day.in { background: rgba(226, 67, 80, .16); color: var(--text-hover); }
+.pulse-cal-day.lo { border-radius: 18px 0 0 18px; }
+.pulse-cal-day.hi { border-radius: 0 18px 18px 0; }
+.pulse-cal-day.lo.hi { border-radius: 18px; }
+.pulse-cal-day.lo::after, .pulse-cal-day.hi::after, .pulse-cal-day.lo:hover::after, .pulse-cal-day.hi:hover::after { background: var(--accent); }
+.pulse-cal-day.lo, .pulse-cal-day.hi { color: #fff; font-weight: 700; }
+.pulse-cal-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.pulse-cal-sel { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text-muted); }
+.pulse-cal-sel b { color: var(--text-hover); font-weight: 700; }
+.pulse-cal-foot .btn { flex: none; }
+@media (max-width: 640px) {
+  .pulse-cal { padding: 14px 12px 12px; }
+  .pulse-cal-month { width: calc(7 * min(42px, (100vw - 48px) / 7)); }
+  .pulse-cal-grid { grid-template-columns: repeat(7, min(42px, (100vw - 48px) / 7)); }
+  .pulse-cal-day { height: 42px; font-size: 15px; }
+  .pulse-cal-day.lo { border-radius: 21px 0 0 21px; } .pulse-cal-day.hi { border-radius: 0 21px 21px 0; } .pulse-cal-day.lo.hi { border-radius: 21px; }
+  .pulse-cal-foot { flex-wrap: wrap; }
+  .pulse-cal-sel { flex: 1 1 100%; margin-bottom: 4px; }
+  .pulse-cal-foot .btn { flex: 1 1 0; height: 40px; }
+}
+
+/* heatmap: instant tooltip + the hovered row's day label lights up */
+.pulse-heat-tip { position: fixed; z-index: 1500; }
+.pulse-heat-tip b { color: var(--text-hover); }
+.pulse-heat-tip-note { margin-top: 4px; font-size: 10.5px; color: var(--text-muted); }
+.pulse-heat-tip-note i { color: var(--accent); font-size: 9.5px; margin-right: 2px; }
+.pulse-heat-day { transition: color .1s; }
+.pulse-heat-day.hl { color: var(--text-hover); font-weight: 700; }
+
+/* the range picker's panel: only what's inside follows the range (tiles + heatmap above are fixed windows) */
+.pulse-ranged { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border)); background: linear-gradient(180deg, rgba(226, 67, 80, .055), rgba(226, 67, 80, .015) 240px); }
+.pulse-ranged > * { flex: none; }
+.pulse-ranged-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding: 0 2px; }
+.pulse-ranged-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.pulse-ranged-title i { color: var(--accent); font-size: 14px; align-self: center; }
+.pulse-ranged-title > span:first-of-type { font-size: 16px; font-weight: 700; color: var(--text-hover); }
+.pulse-ranged-title .pulse-card-sub { color: var(--text-primary); font-weight: 600; }
+.pulse-ranged-head .pulse-toolrow { margin: 0; }
+@media (max-width: 640px) {
+  .pulse-ranged { padding: 10px; }
+  .pulse-ranged-head .pulse-toolrow { flex: 1 1 100%; }
+}

@@ -1437,7 +1437,8 @@ function renderPulsePage() {
       <div class="pulse-tile-sub">${sub}</div>${trend}</div>`;
   const hppTrend = (d.daily || []).slice(-30).map((x) => x.hpp);
   $('#pulse-tiles').innerHTML =
-    tile('Online today', gxNum(k.today_avg), 'avg', `peak ${gxNum(k.today_max)}`, pulseChip(k.today_avg, k.yesterday_avg, 'vs yesterday'), spark(sp.today, PULSE_C.avg))
+    (k.today_avg ? tile('Online today', gxNum(k.today_avg), 'avg', `peak ${gxNum(k.today_max)}`, pulseChip(k.today_avg, k.yesterday_avg, 'vs yesterday'), spark(sp.today, PULSE_C.avg))
+      : tile('Online today', '—', '', 'no readings yet today', '&nbsp;', ''))   // just after midnight: no 0 / −100%
     + tile('Last 7 days', gxNum(k.seven_avg), 'avg', `peak ${gxNum(k.seven_max)}`, pulseChip(k.seven_avg, k.prev_seven_avg, 'vs week before') + pulseChip(k.seven_avg, k.seven_avg_ly, 'vs last year'), spark(sp.seven, PULSE_C.avg))
     + tile('Last 30 days', gxNum(k.thirty_avg), 'avg', `peak ${gxNum(k.thirty_max)}`, pulseChip(k.thirty_avg, k.prev_thirty_avg, 'vs month before') + pulseChip(k.thirty_avg, k.thirty_avg_ly, 'vs last year'), spark(sp.thirty, PULSE_C.avg))
     + (!hasHpp ? '' : tile('Hours per player', pulseHrs(k.hpp_30), 'h a day', 'average over 30 days', pulseChip(k.hpp_30, k.prev_hpp_30, 'vs 30 days before', pulseHrs), spark(hppTrend, PULSE_C.hpp)));
@@ -1446,15 +1447,17 @@ function renderPulsePage() {
   const vals = grid.flat().filter((v) => v != null);
   if (vals.length) {
     const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || 1;
-    const alpha = (v) => (0.07 + 0.93 * ((v - lo) / span)).toFixed(3);
+    // curved so ordinary hours stay quiet and only the real peaks glow (a straight scale read as one solid red block)
+    const heatA = (t) => (0.04 + 0.86 * Math.pow(Math.max(0, Math.min(1, t)), 2.2)).toFixed(3);
+    const alpha = (v) => heatA((v - lo) / span);
     const head = '<span></span>' + Array.from({ length: 24 }, (_, h) => `<span class="pulse-heat-h">${h % 3 === 0 ? `${pulseHr(h).n}${pulseHr(h).ap === 'AM' ? 'a' : 'p'}` : ''}</span>`).join('');
     const rows = [1, 2, 3, 4, 5, 6, 0].map((w) => `<span class="pulse-heat-day">${PULSE_DAYS[w].slice(0, 3)}</span>`
       + grid[w].map((v, h) => v == null
         ? `<span class="pulse-heat-cell empty" data-day="${PULSE_DAYS[w]}" data-hr="${pulseHourLabel(h)}"></span>`
         : `<span class="pulse-heat-cell" style="--a:${alpha(v)}" data-day="${PULSE_DAYS[w]}" data-hr="${pulseHourLabel(h)}" data-v="${gxNum(v)}"${v === hi ? ' data-top="week"' : v === Math.max(...grid[w].filter((x) => x != null)) ? ' data-top="day"' : ''}></span>`).join('')).join('');
-    const steps = [0, 0.25, 0.5, 0.75, 1].map((t) => `<span class="pulse-heat-cell" style="--a:${(0.07 + 0.93 * t).toFixed(3)}"></span>`).join('');
+    const steps = [0, 0.25, 0.5, 0.75, 1].map((t) => `<span class="pulse-heat-cell" style="--a:${heatA(t)}"></span>`).join('');
     $('#pulse-heat').innerHTML = `<div class="pulse-heat-grid">${head}${rows}</div>
-      <div class="pulse-heat-key"><span>about ${gxNum(lo)} online</span>${steps}<span>about ${gxNum(hi)}</span></div>`;
+      <div class="pulse-heat-key"><em class="pulse-heat-key-top"><b class="pulse-heat-cell" data-top="week" style="--a:${heatA(1)}"></b>busiest hour<b class="pulse-heat-cell" data-top="day" style="--a:${heatA(0.6)}"></b>busiest on each day</em><span>about ${gxNum(lo)} online</span>${steps}<span>about ${gxNum(hi)}</span></div>`;
   } else {
     $('#pulse-heat').innerHTML = '<div class="settings-sub">not enough history yet</div>';
   }

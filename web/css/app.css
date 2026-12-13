@@ -6629,3 +6629,18 @@ td.ex-actions { white-space: nowrap; }
 /* the up/down colours win over the badge's muted default */
 .pulse-day-vs.gx-up { color: #45e97e; }
 .pulse-day-vs.gx-down { color: #e96b6b; }
+
+/* By day and hour: mark the busiest hour of the week with a ringed dot (the ring pulses) and each day's own busiest hour with a dot (the cell colour stays honest) */
+.pulse-heat-cell[data-top] { position: relative; display: flex; align-items: center; justify-content: center; }
+.pulse-heat-cell[data-top="week"]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+.pulse-heat-cell[data-top="week"]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .75); box-sizing: border-box; animation: pulse-heat-ring 2.4s ease-out infinite; }
+@keyframes pulse-heat-ring { 0% { transform: scale(.55); opacity: .9; } 70%, 100% { transform: scale(1.25); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pulse-heat-cell[data-top="week"]::before { animation: none; transform: none; opacity: .75; } }
+.pulse-heat-cell[data-top="day"]::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, .6); }
+.pulse-heat-key .pulse-heat-cell[data-top="week"]::after { width: 4px; height: 4px; }
+.pulse-heat-key .pulse-heat-cell[data-top="week"]::before { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-width: 1px; }
+.pulse-heat-key .pulse-heat-cell[data-top="day"]::after { width: 3px; height: 3px; }
+.pulse-heat-key { flex-wrap: wrap; row-gap: 8px; }
+.pulse-heat-key-top { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-style: normal; white-space: nowrap; }
+@media (max-width: 640px) { .pulse-heat-key-top { flex-basis: 100%; } }
+.pulse-heat-key-top .pulse-heat-cell[data-top="day"] { margin-left: 8px; }

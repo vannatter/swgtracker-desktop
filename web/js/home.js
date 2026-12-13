@@ -266,8 +266,9 @@ async function loadHome(force = false) {
   if (!force && (fresh || homeState.loading)) { renderHome(); return; }
   homeState.loading = true;
   if (force) { homeState.wdata = {}; homeState.stkRows = null; }  // custom widgets refetch too
-  // first paint AND a manual refresh: one spinner, nothing else, for at least
-  // half a second so a fast reload still visibly happened (Dustin). Background
+  // first paint AND a manual refresh: one spinner, nothing else. A manual refresh
+  // holds it for at least half a second so a fast reload still visibly happened;
+  // first open shows the page as soon as the data lands (Dustin, 2026-12-13). Background
   // re-pulls (a section switched on in Customize) keep the page on screen.
   const page = $('#page-home');
   homeState.booting = !homeState.loadedAt || force === true;
@@ -278,7 +279,7 @@ async function loadHome(force = false) {
   const jobs = [loadPrefs()];            // the greeting needs the account name
   if (typeof homeFundLoad === 'function') jobs.push(homeFundLoad());   // server fund drive block (js/home-fund.js)
   if (want('quick')) jobs.push(homeQuickLoad());
-  if (homeState.booting) jobs.push(new Promise((r) => setTimeout(r, 500)));
+  if (force === true) jobs.push(new Promise((r) => setTimeout(r, 500)));
   if (want('hot') || want('glance')) {
     jobs.push(apiFetch('GET', 'api/home.php')
       .then((r) => { homeState.dash = r.ok ? r.data : null; homeState.dashErr = r.ok ? null : (r.error || 'failed to load'); })

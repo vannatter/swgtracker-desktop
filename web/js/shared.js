@@ -414,6 +414,47 @@ async function loadPrefs(force = false) {
   return appPrefs;
 }
 
+// ---- pins follow the account ------------------------------------------------
+// The account keeps the pin lists (api/prefs.php ui.pinned_resources /
+// ui.pinned_schematics — the website's keys); the local config is this install's
+// copy, so pins still show before sign-in and offline. The first sync on an
+// install merges its local pins in; after that the account's list wins, so an
+// unpin on the website sticks here too.
+const PIN_UI = { res: 'pinned_resources', sch: 'pinned_schematics' };
+let pinsSyncAt = 0;
+function pinsPush(kind, list) {
+  apiFetch('PUT', 'api/prefs.php', { data: { ui: { [PIN_UI[kind]]: (list || []).map(String) } } }).catch(() => { /* next sync retries */ });
+}
+async function pinsSync(force = false) {
+  if (!force && Date.now() - pinsSyncAt < 60 * 1000) return;
+  pinsSyncAt = Date.now();
+  let ui;
+  try {
+    const r = await apiFetch('GET', 'api/prefs.php');
+    if (!r.ok || !r.data) return;
+    ui = r.data.ui || {};
+  } catch (_) { return; }
+  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  for (const kind of ['res', 'sch']) {
+    const key = PIN_UI[kind];
+    let local = [];
+    try { const l = await (kind === 'res' ? api().get_pinned_resources() : api().get_pinned_schematics()); if (l.ok) local = (l.data || []).map(String); } catch (_) { continue; }
+    const acct = Array.isArray(ui[key]) ? ui[key].map(String) : null;
+    let first = true;
+    try { first = localStorage.getItem('pins_synced_' + kind) !== '1'; } catch (_) { /* ignore */ }
+    const want = !acct ? local : first ? [...new Set([...acct, ...local])] : acct;
+    if (!same(want, local)) { try { await api().set_config(key, want); } catch (_) { continue; } }
+    if (!acct || !same(want, acct)) { if (acct || want.length) pinsPush(kind, want); }
+    try { localStorage.setItem('pins_synced_' + kind, '1'); } catch (_) { /* ignore */ }
+    const state = kind === 'res' ? (typeof resState !== 'undefined' && resState) : (typeof schState !== 'undefined' && schState);
+    if (!state || same(want, [...state.pinned].map(String))) continue;
+    state.pinned = new Set(want);
+    if (typeof loadedPages === 'undefined') continue;
+    if (kind === 'res' && loadedPages.has('resources') && typeof loadResources === 'function') loadResources();
+    if (kind === 'sch' && loadedPages.has('schematics') && typeof loadSchematics === 'function') loadSchematics();
+  }
+}
+
 // ---- Advanced tools (users.power_tools via api/prefs.php) -------------------
 // Power-user depth (production runs, stack history, box checks …) stays off
 // unless the user turns on Settings → Advanced tools. Off = every page as before.

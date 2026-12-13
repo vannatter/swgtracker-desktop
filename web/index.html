@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261213j">
+  <link rel="stylesheet" href="css/app.css?v=20261213r3">
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -50,7 +50,8 @@
         <li class="nav-item nav-group-item" data-page="resources" data-group="crafting"><i class="fa-solid fa-gem"></i> Resources</li>
         <li class="nav-item nav-group-item" data-page="shop" data-group="crafting"><i class="fa-solid fa-scale-balanced"></i> Shortlist
           <span id="nav-shop-pill" class="nav-pill nav-pill-quiet" title="Resources on your shortlist" hidden></span></li>
-        <li class="nav-item nav-group-item" data-page="schematics" data-group="crafting"><i class="fa-solid fa-scroll"></i> Schematics</li>
+        <li class="nav-item nav-group-item" data-page="schematics" data-group="crafting"><i class="fa-solid fa-scroll"></i> Schematics
+          <span id="nav-sch-pill" class="nav-pill" title="Community schematics waiting on your review" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="topspawns" data-group="crafting"><i class="fa-solid fa-ranking-star"></i> Top Spawns
           <span id="nav-top-pill" class="nav-pill" title="Resources new to the top spawns since you last looked" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="alerts" data-group="crafting"><i class="fa-solid fa-bell"></i> Spawn Alerts
@@ -423,9 +424,7 @@
           <h1>Schematics</h1>
           <i class="fa-solid fa-circle-info info-tip"
              title="Pin schematics to track the best available resources for crafting. Click a row for details."></i>
-          <button id="sch-review-btn" class="btn btn-sm btn-outline-secondary head-right" hidden
-                  title="Community schematics awaiting verification — confirm the ones you can check in game"><i class="fa-solid fa-user-check"></i> Community review<span id="sch-review-count" class="al-tab-count" hidden></span></button>
-          <button id="schem-builder-btn" class="btn btn-sm btn-outline-secondary"
+          <button id="schem-builder-btn" class="btn btn-sm btn-outline-secondary head-right"
                   title="A schematic missing from the list? Build and submit it — drafts save as you go"><i class="fa-solid fa-pen-ruler"></i> Add Schematic</button>
           <button id="sch-viewtoggle" class="btn btn-icon" title="Switch to card view (3D models)"><i class="fa-solid fa-table-cells-large"></i></button>
           <button class="btn btn-icon" data-refresh="schematics" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
@@ -436,12 +435,13 @@
           <select id="sch-category" class="form-select filter-select"></select>
           <span id="sch-subchip" class="fac-tag active sch-subchip" hidden title="Filtered to this category — click to clear"></span>
           <button id="sch-search-btn" class="btn btn-accent" title="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
-          <label class="pin-toggle ms-auto">
+          <label class="pin-toggle ms-auto" title="Only the community schematics waiting for confirmations">
+            <input id="sch-review-only" type="checkbox"> Needs review
+          </label>
+          <label class="pin-toggle">
             <input id="sch-pinned-only" type="checkbox"> Pinned
           </label>
         </div>
-
-        <div id="sch-review-panel" class="sch-review-panel" hidden></div>
 
         <div class="table-wrap" id="sch-tablewrap">
           <table class="data-grid" id="sch-grid">
@@ -468,11 +468,17 @@
         <div class="rd-head">
           <nav class="crumbs" id="scd-crumbs"></nav>
           <span class="rd-actions">
-            <button id="scd-cols-btn" class="btn btn-sm btn-outline-secondary" title="Choose & reorder columns"><i class="fa-solid fa-table-columns"></i></button>
-            <button id="scd-history" class="btn btn-sm btn-outline-secondary" data-schemlog title="Community edit history for this schematic"><i class="fa-solid fa-clock-rotate-left"></i></button>
-            <button id="scd-mustafar" class="btn btn-sm btn-outline-secondary" title="Toggle Mustafar resources"><i class="fa-solid fa-fire"></i> Hide Mustafar</button>
-            <button id="scd-correct" class="btn btn-sm btn-outline-secondary" hidden
-                    title="The game changed this recipe, or it's wrong? Open it in the builder prefilled, change what's different, and submit — once crafters confirm it, it replaces this one in place"><i class="fa-solid fa-wrench"></i> Suggest a correction</button>
+            <button id="scd-mustafar" class="btn btn-sm btn-outline-secondary" title="Toggle Mustafar resources in the best-resource lists"><i class="fa-solid fa-fire"></i> Hide Mustafar</button>
+            <!-- less-used actions live behind ⋯ (the row had grown to seven buttons — Dustin) -->
+            <span class="rd-more-wrap scd-more-wrap">
+              <button id="scd-more" class="btn btn-sm btn-outline-secondary rd-icon-btn" title="More actions" aria-haspopup="menu"><i class="fa-solid fa-ellipsis"></i></button>
+              <div id="scd-more-menu" class="rd-more-menu" role="menu" hidden>
+                <button id="scd-correct" class="btn btn-sm" hidden
+                        title="The game changed this recipe, or it's wrong? Open it in the builder prefilled, change what's different, and submit — once crafters confirm it, it replaces this one in place"><i class="fa-solid fa-wrench"></i> Suggest a correction</button>
+                <button id="scd-history" class="btn btn-sm" data-schemlog title="Community edit history for this schematic"><i class="fa-solid fa-clock-rotate-left"></i> Edit history</button>
+                <button id="scd-cols-btn" class="btn btn-sm" title="Choose & reorder the columns of the resource table"><i class="fa-solid fa-table-columns"></i> Columns</button>
+              </div>
+            </span>
             <button id="scd-lab" class="btn btn-sm btn-outline-secondary" hidden title="Try this schematic in the Laboratory — pick spawns and see what it would cap at, without saving anything"><i class="fa-solid fa-flask"></i> Open in Lab</button>
             <button id="scd-mys" class="btn btn-sm btn-accent" hidden></button>
           </span>
@@ -1728,6 +1734,9 @@
               <a role="button" id="sb-fix-clear" title="Unlink — back to a brand-new schematic"><i class="fa-solid fa-xmark"></i></a></span>
             <input id="sb-fix-search" class="form-control filter-input" placeholder="Search the schematic this corrects — its data prefills, you change what's wrong…" autocomplete="off" spellcheck="false" hidden>
             <div id="sb-fix-results" class="mysd-opts sb-fix-results" hidden></div>
+            <input id="sb-fix-note" class="form-control filter-input" maxlength="300" spellcheck="true" hidden
+              placeholder="What does this fix? e.g. Reactive Gas is 45 units, not 40 — reviewers check this first"
+              title="Required — a quick note on what's wrong with the current schematic. Reviewers see it in the review list and on the schematic.">
           </div>
 
           <div id="sb-editor-body">
@@ -1748,6 +1757,7 @@
               <label>Size <input id="sb-f-size" type="number" min="1" class="form-control filter-input sb-num"></label>
               <label>Crate <input id="sb-f-crate" type="number" min="0" class="form-control filter-input sb-num" title="Factory crate size — 0 if it can't be manufactured"></label>
               <label class="sb-flag"><input id="sb-f-manuf" type="checkbox"> manufacturable</label>
+              <label class="sb-flag" title="Shows as Benefits / NO Benefit from Experimenting on the page. Follows the experimentation lines until you set it."><input id="sb-f-exp" type="checkbox"> benefits from experimenting</label>
             </div>
           </div>
 
@@ -4732,16 +4742,16 @@
 
   <!-- Classic scripts sharing one top-level scope; app.js boots last. -->
   <script src="js/class_caps.js?v=20261012a"></script>
-  <script src="js/shared.js?v=20261120wsum"></script>
+  <script src="js/shared.js?v=20261213r2"></script>
   <script src="js/report.js?v=20261119"></script>
   <script src="js/shop.js?v=20261207ld"></script>
   <script src="js/help.js?v=20261012a"></script>
-  <script src="js/resources.js?v=20261207odds"></script>
+  <script src="js/resources.js?v=20261213r2"></script>
   <script src="js/share-card.js?v=20261022y"></script>
   <script src="js/share-wizard.js?v=20261213b"></script>
   <script src="js/resource.js?v=20261211a"></script>
   <script src="js/spawn-odds.js?v=20261207odds"></script>
-  <script src="js/schematics.js?v=20261207m5"></script>
+  <script src="js/schematics.js?v=20261213r4"></script>
   <script src="js/stockpile.js?v=20261120min"></script>
   <script src="js/stockpile-summary.js?v=20261118muted"></script>
   <script src="js/stockpile-min.js?v=20261120min"></script>
@@ -4787,13 +4797,13 @@
   <script src="js/aliases.js?v=20261022es"></script>
   <script src="js/community_macros.js?v=20261022es"></script>
   <script src="js/galaxy.js?v=20261213i"></script>
-  <script src="js/schembuilder.js?v=20261207craft"></script>
-  <script src="js/schem-watch.js?v=20261207craft"></script>
+  <script src="js/schembuilder.js?v=20261213r3"></script>
+  <script src="js/schem-watch.js?v=20261213r3"></script>
   <script src="js/schem-catfix.js?v=20261207craft"></script>
   <script src="js/scanner.js?v=20261207add"></script>
-  <script src="js/addres.js?v=20261207adm3"></script>
+  <script src="js/addres.js?v=20261213r3"></script>
   <script src="js/topspawns.js?v=20261107seen"></script>
-  <script src="js/restree_data.js?v=20261016a"></script>
+  <script src="js/restree_data.js?v=20261213r2"></script>
   <script src="js/restree.js?v=20261022es"></script>
   <script src="js/planetmap.js?v=20261022es"></script>
   <script src="js/gsearch.js?v=20261022es"></script>
@@ -4804,7 +4814,7 @@
   <script src="js/quests.js?v=20261106map"></script>
   <script src="js/beastcalc.js?v=20261207bsh"></script>
   <script src="js/decor.js?v=20261027h4"></script>
-  <script src="js/home.js?v=20261207sg"></script>
+  <script src="js/home.js?v=20261213r2"></script>
   <script src="js/home-fund.js?v=20261205fold"></script>
   <script src="js/sales-goals.js?v=20261207sg"></script>
   <script src="js/sales-recap.js?v=20261207sg"></script>
@@ -4815,10 +4825,10 @@
   <script src="js/ideas.js?v=20261120shr"></script>
   <script src="js/priceguide.js?v=20261117ux3"></script>
   <script src="js/vendor-upkeep.js?v=20261112sel"></script>
-  <script src="js/navbadges.js?v=20261212pills"></script>
+  <script src="js/navbadges.js?v=20261213pills"></script>
   <script src="js/tour.js?v=20261207tour"></script>
   <script src="js/beastshare.js?v=20261207bsh"></script>
-  <script src="js/app.js?v=20261207m4"></script>
+  <script src="js/app.js?v=20261213r2"></script>
   <script src="js/restock.js?v=20261207rr"></script>
   <script src="js/commissions.js?v=20261207co"></script>
   <script src="js/expired.js?v=20261207ex"></script>

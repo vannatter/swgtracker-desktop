@@ -337,3 +337,15 @@ function initRdMore() {
   $('#rd-delete')?.addEventListener('click', (e) => arAdminDelete(e.currentTarget));
 }
 initRdMore();
+
+// the schematic page's ⋯ menu (Suggest a correction, history, outdated flag, columns)
+function initScdMore() {
+  const more = $('#scd-more'), menu = $('#scd-more-menu');
+  if (!more || !menu) return;
+  more.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; });
+  document.addEventListener('click', (e) => { if (!menu.hidden && !e.target.closest('.scd-more-wrap')) menu.hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') menu.hidden = true; });
+  // a picked item does its thing and the menu steps aside
+  menu.addEventListener('click', (e) => { if (e.target.closest('button')) menu.hidden = true; });
+}
+initScdMore();

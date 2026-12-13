@@ -135,9 +135,9 @@ function scwEnsurePageBits() {
     if (hist) {
       const b = document.createElement('button');
       b.id = 'scd-outdated';
-      b.className = 'btn btn-sm btn-outline-secondary';
+      b.className = 'btn btn-sm';
       b.title = 'Recipe changed in a game update? Flag it so crafters who use it know';
-      b.innerHTML = '<i class="fa-solid fa-flag"></i>';
+      b.innerHTML = '<i class="fa-solid fa-flag"></i> Flag as outdated';
       hist.insertAdjacentElement('afterend', b);
     }
   }
@@ -176,12 +176,16 @@ async function scwLoadSchematic(sid) {
   scwState.sid = String(sid);
   scwState.status = null;
   scwEnsurePageBits();
+  if ($('#scd-outdated')) $('#scd-outdated').hidden = false;
   scwRenderBar();
   let res;
   try { res = await apiFetch('GET', 'api/schematic_watch.php', { params: { schematic_id: sid } }); }
   catch (_) { return; }
   if (String(sid) !== String(scwState.sid)) return; // navigated on
   scwState.status = (res.ok && res.data && res.data.status) || null;
+  // unconfirmed community schematic: its review bar already has Flag as incorrect
+  const ob = $('#scd-outdated');
+  if (ob) ob.hidden = !!(scwState.status && scwState.status.unconfirmed);
   scwRenderBar();
   // Suggest a correction appears once the verify bar has looked — re-render then
   setTimeout(() => { if (String(sid) === String(scwState.sid)) scwRenderBar(); }, 1500);

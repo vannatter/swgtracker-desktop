@@ -426,6 +426,7 @@ function initResViews() {
       e.stopPropagation();
       try {
         const res = await api().toggle_pin_resource(pin.dataset.pin);
+        if (res.ok) pinsPush('res', res.data);
         if (res.ok) {
           resState.pinned = new Set((res.data || []).map(String));
           const pid = String(pin.dataset.pin);
@@ -1347,7 +1348,7 @@ function initResources() {
       const id = cell.dataset.pin;
       try {
         const res = await api().toggle_pin_resource(id);
-        if (res.ok) resState.pinned = new Set((res.data || []).map(String));
+        if (res.ok) { resState.pinned = new Set((res.data || []).map(String)); pinsPush('res', res.data); }
         loadResources();
       } catch (_) { /* ignore */ }
       return;

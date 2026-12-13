@@ -3145,6 +3145,12 @@ model-viewer::part(default-progress-mask) { display: none; }
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; cursor: default; }
 .sb-vb-chip.ok { border-color: #45e97e; color: #45e97e; }
 .sb-vb-sub { color: var(--text-muted); font-size: 12px; margin-top: 3px; }
+.sb-vb-note { font-size: 12.5px; margin-top: 4px; color: var(--text-primary); }
+.sb-vb-note i { color: #6ea8fe !important; font-size: 11px; margin-right: 3px; }
+.sb-vb-noteedit { margin-left: 6px; font-size: 12px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.sb-vb-noteedit:hover { color: var(--text-hover); }
+.sb-vb-noteedit i { color: inherit !important; font-size: 10px; }
+#scd-noteform { margin-top: 6px; }
 .sb-vb-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .sb-vb-actions .btn { white-space: nowrap; }
 .sb-vb-state { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
@@ -3180,8 +3186,7 @@ model-viewer::part(default-progress-mask) { display: none; }
 
 /* community-editable numbers on the schematic detail (site's pencils, app-style):
    dotted underline says "click me"; input swaps in place */
-.scd-eqty { border-bottom: 1px dotted var(--text-muted); cursor: pointer; }
-.scd-eqty:hover { color: var(--text-hover); border-bottom-color: var(--text-hover); }
+/* .scd-eqty: plain numbers now — inline edits retired (Suggest a correction instead) */
 .scd-eqty-input { width: 64px; background: var(--bg-input, #14161c); color: var(--text-primary);
   border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: inherit; }
 .scd-noexp { background: rgba(224, 82, 96, .15) !important; color: #e05260 !important; }
@@ -3227,6 +3232,7 @@ body.dev-mode .scd-hiddenrow { display: block; opacity: .55; }
   color: var(--q-accept); border-radius: 8px; padding: 3px 10px; }
 #sb-fix-chip b { color: var(--text-hover); }
 #sb-fix-search { margin-top: 6px; }
+#sb-fix-note { flex-basis: 100%; margin-top: 6px; max-width: none; }
 .sb-fix-results { position: absolute; z-index: 30; left: 0; top: 100%; width: 100%;
   background: var(--bg-card); border: 1px solid var(--border); border-radius: 0 0 8px 8px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, .5); max-height: 300px; overflow-y: auto; }
@@ -3620,12 +3626,25 @@ body.dev-mode .scd-hiddenrow { display: block; opacity: .55; }
   border-bottom: 1px solid var(--q-accept); border-radius: 7px 7px 0 0; }
 .sch-review-head b { text-transform: uppercase; letter-spacing: .8px; font-size: 11.5px; }
 .sch-review-head i { color: var(--q-accept); }
-.sch-review-row { display: flex; align-items: center; gap: 12px; padding: 7px 4px; cursor: pointer;
+.sch-review-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 7px 4px; cursor: pointer;
   border-top: 1px solid var(--border); font-size: 13px; color: var(--text-primary); }
 .sch-review-row:hover { color: var(--text-hover); }
+.sch-review-row.is-todo { background: rgba(233, 180, 69, .07); }
+.sch-review-row.is-todo:hover { background: rgba(233, 180, 69, .13); }
+.sch-review-head[data-revfold] { cursor: pointer; user-select: none; }
+.sch-review-caret { transition: transform .15s; font-size: 11px; color: var(--text-muted) !important; }
+.sch-review-panel.is-folded .sch-review-caret { transform: rotate(-90deg); }
+.sch-review-panel.is-folded { padding-bottom: 0; }
+.sch-review-panel.is-folded .sch-review-head { margin-bottom: 0; border-bottom: 0; border-radius: 7px; }
+.sch-review-tally { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.sch-review-tally.is-todo { color: var(--q-accept); font-weight: 600; }
 .sch-review-head + .sch-review-row { border-top: none; } /* no double rule under the header band */
 .sch-review-cat { color: var(--text-muted); flex: 1; }
 .sch-review-votes { color: var(--text-muted); font-size: 12px; }
+.sch-review-note { flex-basis: 100%; font-size: 12px; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sch-review-note > i { color: #6ea8fe; font-size: 10px; margin-right: 4px; }
+.sb-chip-new { border-color: #c58af9; color: #c58af9; }
+.sb-chip-new i { font-size: 10px; }
 .sb-chip-todo { color: var(--q-accept); border-color: var(--q-accept); }
 /* review button owns the right-dock; when it's hidden the builder button
    inherits the push so the head never collapses left */
@@ -4442,7 +4461,7 @@ tr.gx-rowlink:hover .gx-detail-link { color: var(--text-hover); } /* hover brigh
 .pulse-card-title { font-size: 14px; font-weight: 600; color: var(--text-hover); }
 .pulse-card-sub { font-size: 12px; color: var(--text-muted); }
 .pulse-plot { min-width: 0; }
-.pulse-plot .gx-legend { justify-content: flex-end; margin: 0 0 6px; }
+.pulse-plot .gx-legend { justify-content: flex-end; margin: 0 0 6px; padding-right: 10px; } /* ends where the plot ends (the chart's padR) */
 .pulse-plot .gx-ylabel { font-size: 10px; }
 /* fold a card from its head (caret right, like the Home sections) */
 [data-pulsetoggle] { cursor: pointer; user-select: none; }
@@ -6644,3 +6663,47 @@ td.ex-actions { white-space: nowrap; }
 .pulse-heat-key-top { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-style: normal; white-space: nowrap; }
 @media (max-width: 640px) { .pulse-heat-key-top { flex-basis: 100%; } }
 .pulse-heat-key-top .pulse-heat-cell[data-top="day"] { margin-left: 8px; }
+
+/* community schematics awaiting review, in the Schematics table (and cards): a foldable
+   group under its own header row, a colored edge per kind, and a compact Community cell
+   (same as the website's css/resources.css) */
+#sch-body tr.sch-row-review > td { background: rgba(255, 255, 255, .025); }
+#sch-body tr.sch-row-review > td:first-child { box-shadow: inset 3px 0 0 var(--sch-kind, #6ea8fe); }
+#sch-body tr.sch-row-review[data-review="missing"] { --sch-kind: #c58af9; }
+#sch-body tr.sch-row-review:hover > td { background: rgba(255, 255, 255, .06); }
+.sch-group-row > td { text-align: left !important; background: rgba(233, 180, 69, .07); border-top: 1px solid rgba(233, 180, 69, .35);
+  border-bottom: 1px solid rgba(233, 180, 69, .35); padding: 9px 12px !important; cursor: pointer; user-select: none;
+  color: var(--text-hover); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.sch-group-row:hover > td, .sch-group-card:hover { background: rgba(233, 180, 69, .12); }
+.sch-group-row:focus-visible, .sch-group-card:focus-visible { outline: 2px solid var(--q-accept); outline-offset: -2px; }
+.sch-group-row i, .sch-group-card i { color: var(--q-accept); margin-right: 6px; }
+.sch-group-caret { color: var(--text-muted) !important; font-size: 11px; transition: transform .15s; }
+.is-folded .sch-group-caret { transform: rotate(-90deg); }
+.sch-group-n { margin-left: 8px; font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 12.5px; color: var(--text-muted); }
+.sch-group-n b { color: var(--q-accept); font-weight: 600; }
+.sch-group-hint { margin-left: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 12px; color: rgba(160, 166, 182, .7); }
+.sch-comm-col { width: 1%; white-space: nowrap; }
+.sch-comm { white-space: nowrap; }
+.sch-comm > span { display: inline-flex; align-items: center; vertical-align: middle; }
+.sch-kind { gap: 6px; min-width: 98px; font-size: 12px; font-weight: 600; color: #6ea8fe; }
+.sch-kind i { font-size: 10px; }
+.sch-kind-missing { color: #c58af9; }
+.sch-votes { gap: 3px; min-width: 40px; }
+.sch-votes i { width: 13px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .14); }
+.sch-votes i.on { background: #45e97e; }
+.sch-me { gap: 6px; min-width: 38px; padding-left: 6px; }
+.sch-todo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--q-accept); box-shadow: 0 0 0 3px rgba(233, 180, 69, .2); }
+.sch-confirmed { color: #45e97e; font-size: 13px; }
+.sch-mine { color: var(--text-muted); font-size: 11px; }
+.sch-flagged { color: #e9b445; font-size: 11px; }
+.sch-by { font-size: 12px; color: var(--text-muted); }
+.sch-card.sch-card-review { border-color: rgba(110, 168, 254, .45); }
+.sch-card.sch-card-review.is-todo { border-color: rgba(233, 180, 69, .55); }
+.sch-cards .sch-card-model { display: flex; align-items: center; justify-content: center; }
+.sch-card-badge { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; min-width: 0;
+  padding: 2px 8px; border-radius: 9px; background: rgba(110, 168, 254, .12); font-size: 11px; }
+.sch-card-badge.sch-kind-missing { background: rgba(197, 138, 249, .12); }
+.sch-group-card { grid-column: 1 / -1; padding: 9px 12px; border-radius: 8px; cursor: pointer; user-select: none;
+  background: rgba(233, 180, 69, .07); border: 1px solid rgba(233, 180, 69, .35);
+  color: var(--text-hover); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.sch-no-comm .sch-comm-col, .sch-no-comm .sch-comm { display: none; }

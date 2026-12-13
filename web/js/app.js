@@ -1323,6 +1323,8 @@ function startData() {
   setInterval(fetchPulse, 3 * 60 * 1000); // every 3 min, matching the Tk app
   navAttnSweep();
   setInterval(navAttnSweep, 60 * 1000);
+  pinsSync(true); // pins follow the account (shared.js) — again whenever the window comes back
+  window.addEventListener('focus', () => pinsSync());
   showBuildId();
   checkForUpdate();
   enforceMinShell();
@@ -1356,6 +1358,7 @@ async function navAttnSweep() {
   };
   if (typeof topSpawnsSweep === 'function') topSpawnsSweep(); // "new since you looked" pill on Top Spawns
   if (typeof mycFollowSweep === 'function') mycFollowSweep(); // customer follow-ups due (#15) — throttles itself
+  if (typeof schReviewSweep === 'function') schReviewSweep(); // community schematics waiting on your review — throttles itself
   syncNavTips(); // collapsed-sidebar tooltips carry the count — "Factories (1)"
   set('#nav-harv-pill', harvFull,
     `${harvFull} full hopper${harvFull === 1 ? '' : 's'} — extraction is stopped until emptied`);

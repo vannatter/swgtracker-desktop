@@ -486,7 +486,7 @@ function homeGlanceHtml() {
           const fixes = todo.filter((i) => i.fixes).length;
           const names = todo.slice(0, 2).map((i) => `<span class="hm-schem" data-hmschem="${safeInt(i.id)}" data-hmschemname="${escapeHtml(i.name)}">${escapeHtml(i.name)}</span>`).join(', ')
             + (todo.length > 2 ? ` +${todo.length - 2} more` : '');
-          const badge = [fixes ? `${fixes} correction${fixes === 1 ? '' : 's'}` : '', todo.length - fixes ? `${todo.length - fixes} new` : ''].filter(Boolean).join(' · ');
+          const badge = [fixes ? `${fixes} correction${fixes === 1 ? '' : 's'}` : '', todo.length - fixes ? `${todo.length - fixes} missing` : ''].filter(Boolean).join(' · ');
           return homeTile('Community Review', `${todo.length} to review`, names, badge, '',
             `data-hmreview="${safeInt(todo[0].id)}" data-hmreviewname="${escapeHtml(todo[0].name)}" title="Community schematics waiting on your confirmation — open one, check it against its proof and confirm"`);
         },
@@ -1122,6 +1122,7 @@ function initHome() {
     if (pin) {
       try {
         const res = await api().toggle_pin_resource(pin.dataset.pin);
+        if (res.ok) pinsPush('res', res.data);
         if (res.ok) { resState.pinned = new Set((res.data || []).map(String)); renderHome(); }
       } catch (_) { /* ignore */ }
       return;

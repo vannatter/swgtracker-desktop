@@ -248,6 +248,7 @@ function sbRenderEditor() {
   $('#sb-f-type').value = b.type || 'Learned';
   $('#sb-f-crate').value = b.crate_size || 0;
   $('#sb-f-manuf').checked = b.manufactured !== false && b.manufactured !== 'no';
+  sbSyncExp();
   sbRenderResources();
   sbRenderFormulas();
   sbRenderComponents();
@@ -301,7 +302,15 @@ function sbCloseClassMenus() {
   document.querySelectorAll('.sb-classsel .cselect-menu').forEach((m) => { m.hidden = true; });
 }
 
+// "benefits from experimenting": follows the experimentation lines until the
+// submitter ticks it themselves (then exp_benefit is explicit and wins on the server)
+function sbSyncExp() {
+  const b = sbState.cur && sbState.cur.body; const el = $('#sb-f-exp');
+  if (!b || !el) return;
+  el.checked = typeof b.exp_benefit === 'boolean' ? b.exp_benefit : (b.formulas || []).length > 0;
+}
 function sbRenderFormulas() {
+  sbSyncExp();
   const b = sbState.cur.body;
   $('#sb-formulas').innerHTML = (b.formulas || []).map((f, i) => {
     const w = f.weights || {};
@@ -337,7 +346,7 @@ function sbRenderComponents() {
         <span class="sb-of">×</span>
         <input class="form-control filter-input sb-desc" data-cf="desc" value="${escapeHtml(cp.desc || '')}"
                placeholder="Component name — type to search schematics" spellcheck="false" autocomplete="off">
-        <label class="sb-flag" title="Similar components accepted"><input type="checkbox" data-cf="similar" ${cp.similar ? 'checked' : ''}>sim</label>
+        <label class="sb-flag" title="Tick when the game says &quot;Requires N similar …&quot;; leave it off for &quot;Requires N identical …&quot;"><input type="checkbox" data-cf="similar" ${cp.similar ? 'checked' : ''}>similar</label>
         <label class="sb-flag" title="Optional slot"><input type="checkbox" data-cf="optional" ${cp.optional ? 'checked' : ''}>opt</label>
         <label class="sb-flag" title="Looted item, not crafted"><input type="checkbox" data-cf="looted" ${cp.looted ? 'checked' : ''}>loot</label>
         <button class="btn btn-icon" data-cdel="${i}" title="Remove component"><i class="fa-solid fa-xmark"></i></button>
@@ -362,6 +371,10 @@ function sbRenderFixChip(b) {
   $('#sb-fix-results').hidden = true;
   $('#sb-editor-body').hidden = picking;
   if (linked) $('#sb-fix-name').textContent = b.fixes_name || `#${b.fixes_id}`;
+  // a correction says what it fixes (required on submit) — reviewers read it first
+  const note = $('#sb-fix-note');
+  note.hidden = !linked;
+  if (note.value !== (b.fix_note || '')) note.value = b.fix_note || '';
 }
 
 // map an existing schematic's payload into a draft body — the submitter edits
@@ -383,6 +396,8 @@ async function sbPrefillFromFix(fid, name) {
       b.type = String(p.schematicType || 'Learned');
       b.crate_size = safeInt(p.crateSize);
       b.manufactured = String(p.manufactured) === 'yes' || !!b.crate_size;
+      // a correction starts from the page's current badge, so it carries over unless changed
+      if (p.expBenefit !== undefined && p.expBenefit !== null) b.exp_benefit = safeInt(p.expBenefit) === 1;
       // match the profession too — "Container", "Item", "Repair Tool"… now live
       // under several professions (#73), and the first by name could be the wrong one
       const cats = sbState.cats || [];
@@ -688,11 +703,38 @@ async function sbSubmit() {
 
 // a correction waiting for confirmations — on game AND verified community
 // schematics alike (game patches change recipes; they get revised over time)
+// what a correction says it fixes (required on submit; older ones have none)
+function sbFixNoteHtml(note) {
+  return note
+    ? `<div class="sb-vb-note"><i class="fa-solid fa-wrench"></i> What it fixes: “${escapeHtml(note)}”</div>`
+    : '<div class="sb-vb-note stat_off">No note on what it fixes — check the proof against the original</div>';
+}
+
+// the submitter's note on an unverified submission — theirs to add / edit right on
+// the schematic page (api action=note); everyone else just reads it
+function sbNoteBlock(st) {
+  const note = st.note || (st.fixes && st.fixes.note) || '';
+  const icon = st.fixes ? 'fa-wrench' : 'fa-comment';
+  const label = st.fixes ? 'What it fixes' : 'Note from the submitter';
+  if (!st.mine) return note ? `<div class="sb-vb-note"><i class="fa-solid ${icon}"></i> ${label}: “${escapeHtml(note)}”</div>` : (st.fixes ? sbFixNoteHtml('') : '');
+  return `<div id="scd-note-view" class="sb-vb-note">${note
+      ? `<i class="fa-solid ${icon}"></i> ${label}: “${escapeHtml(note)}”`
+      : `<span class="stat_off">${st.fixes ? 'Say what this fixes so reviewers know what to check' : 'Add a note for reviewers — what to check, anything the proof doesn’t show'}</span>`}
+      <a role="button" id="scd-note-edit" class="sb-vb-noteedit"><i class="fa-solid fa-pen"></i> ${note ? 'Edit' : 'Add note'}</a></div>
+    <div id="scd-noteform" class="sb-flagform" hidden>
+      <input id="scd-note-input" class="filter-input" maxlength="300" value="${escapeHtml(note)}"
+        placeholder="${st.fixes ? 'What does this fix? e.g. Reactive Gas is 45 units, not 40' : 'A note for reviewers — e.g. drops from the Krayt quest, proof is page 2'}">
+      <button id="scd-note-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+      <button id="scd-note-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-check"></i> Save note</button>
+    </div>`;
+}
+
 function sbPendingFixBar(bar, pf) {
   bar.innerHTML = `<div class="sb-vb-info">
       <div class="sb-vb-title"><i class="fa-solid fa-wrench"></i> Community correction under review
         <span class="sb-vb-chip">${pf.votes} of ${pf.needed}</span></div>
       <div class="sb-vb-sub">${escapeHtml(pf.by)} submitted a fix for this schematic — review it against the game and confirm if it's right</div>
+      ${sbFixNoteHtml(pf.note)}
     </div>
     <div class="sb-vb-actions">
       <button class="btn btn-sm btn-outline-secondary" data-openfix="${pf.id}"
@@ -796,11 +838,12 @@ async function sbRenderVerifyBar(schematicId, isCommunity) {
              title="Admin override — verify this schematic right now, without waiting for community confirmations"><i class="fa-solid fa-user-shield"></i> Approve now</button>` : '');
     bar.innerHTML = `${shots ? `<div class="sb-vb-shots">${shots}</div>` : ''}
       <div class="sb-vb-info">
-        <div class="sb-vb-title"><i class="fa-solid ${st.fixes ? 'fa-wrench' : 'fa-users'}"></i> ${st.fixes ? 'Community correction' : 'Community schematic'}
+        <div class="sb-vb-title"><i class="fa-solid ${st.fixes ? 'fa-wrench' : 'fa-plus'}"></i> ${st.fixes ? 'Community correction' : 'Missing schematic'}
           <span class="sb-vb-chip" title="Unconfirmed schematics return to draft after 30 days, ready to fix and resubmit">unverified</span></div>
         <div class="sb-vb-sub">${st.fixes ? `fixes <a role="button" data-openfix="${st.fixes.id}" data-fixname="${escapeHtml(st.fixes.name)}">${escapeHtml(st.fixes.name)}</a> — verifying it REPLACES that schematic's data in place · ` : ''}${st.votes} of ${st.needed} confirmations · 30 days to verify${st.mine
           ? ' · yours — others must confirm it'
           : st.submitter ? ` · ${st.inherited_from ? `originally by ${escapeHtml(st.inherited_from)} · corrected & maintained by ${escapeHtml(st.submitter)}` : `submitted by ${escapeHtml(st.submitter)}`}` : ''}</div>
+        ${sbNoteBlock(st)}
       </div>
       <div class="sb-vb-actions">${actions}</div>
       <div id="scd-flagform" class="sb-flagform" hidden>
@@ -872,6 +915,24 @@ function initSchemBuilder() {
     }
     const shot = e.target.closest('[data-shotview]');
     if (shot) { sbShowShot(shot.dataset.shotview); return; }
+    if (e.target.closest('#scd-note-edit')) {
+      $('#scd-note-view').hidden = true;
+      $('#scd-noteform').hidden = false;
+      const inp = $('#scd-note-input');
+      inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+      return;
+    }
+    if (e.target.closest('#scd-note-cancel')) { $('#scd-noteform').hidden = true; $('#scd-note-view').hidden = false; return; }
+    if (e.target.closest('#scd-note-save')) {
+      const sid = safeInt($('#scd-community').dataset.sid);
+      let res;
+      try { res = await apiFetch('POST', 'api/user_schematics.php', { data: { action: 'note', schematic_id: sid, note: $('#scd-note-input').value } }); }
+      catch (err) { res = { ok: false, error: String(err) }; }
+      if (!res.ok) { toast(res.error || 'Saving the note failed', false); return; }
+      toast(res.data.note ? 'Note saved — reviewers see it here and in the review queue' : 'Note removed');
+      sbRenderVerifyBar(sid, true);
+      return;
+    }
     const retract = e.target.closest('#scd-retract');
     if (retract) {
       if (!confirmArm(retract, 'Click again to retract this schematic')) return;
@@ -934,6 +995,8 @@ function initSchemBuilder() {
   });
   $('#scd-community').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'scd-flag-note') $('#scd-flag-send').click();
+    if (e.key === 'Enter' && e.target.id === 'scd-note-input') $('#scd-note-save').click();
+    if (e.key === 'Escape' && e.target.id === 'scd-note-input') $('#scd-note-cancel').click();
   });
   // mode toggle: brand-new submission vs a correction to an existing one.
   // Fix mode hides the whole form until the target schematic is picked.
@@ -948,6 +1011,7 @@ function initSchemBuilder() {
     if (safeInt(sbState.cur?.body?.fixes_id) > 0) {
       delete sbState.cur.body.fixes_id;
       delete sbState.cur.body.fixes_name;
+      delete sbState.cur.body.fix_note;
       sbMarkDirty();
     }
     sbRenderEditor();
@@ -956,6 +1020,7 @@ function initSchemBuilder() {
     sbState.fixPicking = false;
     delete sbState.cur.body.fixes_id;
     delete sbState.cur.body.fixes_name;
+    delete sbState.cur.body.fix_note;
     sbMarkDirty();
     sbRenderEditor();
   });
@@ -1038,6 +1103,7 @@ function initSchemBuilder() {
     sbMarkDirty();
   });
   bind('#sb-f-name', 'name');
+  bind('#sb-fix-note', 'fix_note');
   // live name-collision check — the one submit rule the bar couldn't mirror
   let sbNameTimer = null;
   $('#sb-f-name').addEventListener('input', (e) => {
@@ -1061,6 +1127,7 @@ function initSchemBuilder() {
   bind('#sb-f-size', 'size', (el) => safeInt(el.value));
   bind('#sb-f-type', 'type');
   bind('#sb-f-crate', 'crate_size', (el) => safeInt(el.value));
+  $('#sb-f-exp').addEventListener('change', (e) => { sbState.cur.body.exp_benefit = e.target.checked; sbMarkDirty(); });
   $('#sb-f-manuf').addEventListener('change', (e) => {
     const b = sbState.cur.body;
     b.manufactured = e.target.checked;

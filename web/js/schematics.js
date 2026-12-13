@@ -49,28 +49,39 @@ async function schLoadModelIds() {
 }
 const SCH_COLUMNS = [['Name', 'name', 'col-name'], ['Category', 'parent', 'col-text']];
 
+// community schematics awaiting review share the table: tinted rows + a Community column
+const SCH_REVIEW_COL = ['Community', 'review', 'col-text sch-comm-col'];
+const schHasReview = () => !!(schReview && schReview.items && schReview.items.length);
+
 function buildSchHeader() {
   $('#sch-head').innerHTML =
     `<th class="pin-cell pin-reset ${schState.sortField ? '' : 'active'}" data-pinsort
        title="Pinned first (default order) — click to reset sort"><i class="fa-solid fa-thumbtack"></i></th>` +
     '<th class="pin-cell"></th>' +
-    sortableHeaderHtml(SCH_COLUMNS, schState.sortField, schState.sortOrder);
+    sortableHeaderHtml(schHasReview() ? [...SCH_COLUMNS, SCH_REVIEW_COL] : SCH_COLUMNS, schState.sortField, schState.sortOrder);
 }
 
 function renderSchRows() {
+  // always from the loaded page (folding drops review rows from the shown order only)
+  if (schState.source) schState.rows = [...schState.source];
   if (schState.sortField) {
     const dir = schState.sortOrder === 'DESC' ? -1 : 1;
-    schState.rows.sort((a, b) => dir * String(a[schState.sortField] ?? '').toLowerCase()
-      .localeCompare(String(b[schState.sortField] ?? '').toLowerCase()));
+    const blank = schState.sortField === 'review' ? '9' : ''; // review rows sort ahead of settled ones
+    schState.rows.sort((a, b) => dir * String(a[schState.sortField] ?? blank).toLowerCase()
+      .localeCompare(String(b[schState.sortField] ?? blank).toLowerCase()));
   } else {
     schState.rows.sort((a, b) => safeInt(b.viewed) - safeInt(a.viewed)); // most-viewed default
   }
   // pinned float to the top only in the default order
+  // ...then the community schematics waiting for review, then the rest
+  schState.group = null;
   if (!schState.sortField) {
-    schState.rows = [
-      ...schState.rows.filter((s) => schState.pinned.has(String(s.id ?? s.schematic_id ?? ''))),
-      ...schState.rows.filter((s) => !schState.pinned.has(String(s.id ?? s.schematic_id ?? ''))),
-    ];
+    const pin = (s) => schState.pinned.has(String(s.id ?? s.schematic_id ?? ''));
+    const pins = schState.rows.filter((s) => pin(s));
+    const rev = schState.rows.filter((s) => !pin(s) && s.reviewItem);
+    if (rev.length && !$('#sch-review-only').checked) schState.group = { at: pins.length, n: rev.length, folded: schReviewFolded() };
+    schState.rows = [...pins, ...(schState.group && schState.group.folded ? [] : rev),
+      ...schState.rows.filter((s) => !pin(s) && !s.reviewItem)];
   }
   const cards = schState.view === 'cards';
   $('#sch-tablewrap').hidden = cards;
@@ -80,18 +91,33 @@ function renderSchRows() {
     if (!schState.modelIds) schLoadModelIds();
     // the 3D grid only shows schematics that HAVE a model (like the site's
     // "3D only" view) — everything else stays reachable in list view
+    // (community schematics waiting for review always show — badged, model or not)
     const withModels = schState.modelIds
-      ? schState.rows.map((s, i) => [s, i]).filter(([s]) =>
+      ? schState.rows.map((s, i) => [s, i]).filter(([s]) => s.reviewItem ||
           schState.modelIds.has(String(s.id ?? s.schematic_id ?? '')))
       : [];
+    const cardsHtml = withModels.map(([s, i]) => schCardHtml(s, i));
+    if (schState.group && withModels.length) {
+      let at = withModels.findIndex(([s]) => s.reviewItem);
+      if (at < 0) at = withModels.filter(([s]) => schState.pinned.has(String(s.id ?? ''))).length;
+      cardsHtml.splice(at, 0, `<div class="sch-group-card${schState.group.folded ? ' is-folded' : ''}" data-groupfold role="button" tabindex="0">${schGroupInner(schState.group.n)}</div>`);
+    }
     $('#sch-cards').innerHTML = withModels.length
-      ? withModels.map(([s, i]) => schCardHtml(s, i)).join('')
+      ? cardsHtml.join('')
       : `<div class="empty-state sch-cards-empty">${schState.modelIds
           ? 'No 3D models among these schematics — switch to list view to see them all.'
           : 'Loading models…'}</div>`;
     schObserveCardModels(); // mount viewers only while visible (WebGL context cap)
   } else {
-    $('#sch-body').innerHTML = schState.rows.map(schRowHtml).join('');
+    const html = schState.rows.map(schRowHtml);
+    if (schState.group) {
+      const cols = $('#sch-head').children.length;
+      html.splice(schState.group.at, 0, `<tr class="sch-group-row${schState.group.folded ? ' is-folded' : ''}" data-groupfold role="button" tabindex="0"
+        title="${schState.group.folded ? 'Show' : 'Fold away'} the community schematics waiting for review"><td colspan="${cols}">${schGroupInner(schState.group.n)}</td></tr>`);
+    }
+    $('#sch-body').innerHTML = html.join('');
+    // no community rows showing (folded / filtered out) — drop the empty Community column
+    $('#sch-grid').classList.toggle('sch-no-comm', !schState.rows.some((s) => s.reviewItem));
   }
 }
 
@@ -225,17 +251,19 @@ function schCardHtml(schem, idx) {
   const isPinned = schState.pinned.has(id);
   const inMys = mysState.schematicIds.has(id);
   const hasModel = schState.modelIds ? schState.modelIds.has(id) : false;
-  return `<div class="sch-card ${isPinned ? 'pinned' : ''}" data-idx="${idx}" data-id="${id}">
-    <div class="sch-card-model"${hasModel ? ` data-mvlazy="${id}"` : ''}>${hasModel
+  const rv = schem.reviewItem;
+  const badge = rv ? `<span class="sch-card-badge sch-kind sch-kind-${rv.fixes ? 'fix' : 'missing'}"><i class="fa-solid ${rv.fixes ? 'fa-wrench' : 'fa-plus'}"></i>${rv.fixes ? 'Correction' : 'Missing'}</span>` : '';
+  return `<div class="sch-card ${isPinned ? 'pinned' : ''}${rv ? ' sch-card-review' : ''}${rv && !rv.mine && !rv.voted ? ' is-todo' : ''}" data-idx="${idx}" data-id="${id}">
+    ${badge}<div class="sch-card-model"${hasModel ? ` data-mvlazy="${id}"` : ''}>${hasModel
       ? '<i class="fa-solid fa-cube sch-card-nomodel"></i>'
       : '<i class="fa-solid fa-scroll sch-card-nomodel"></i>'}</div>
     <div class="sch-card-name">${escapeHtml(schem.name || '')}</div>
     <div class="sch-card-cat">${escapeHtml(schem.parent || '')}</div>
-    <span class="sch-card-actions">
+    ${rv ? '' : `<span class="sch-card-actions">
       <span class="pin-cell ${isPinned ? 'pinned-star' : ''}" data-pin="${id}" title="Pin"><i class="fa-solid fa-thumbtack"></i></span>
       <span class="pin-cell mys-add ${inMys ? 'in-mys' : ''}" data-mys="${id}" data-name="${escapeHtml(schem.name || '')}"
         title="${inMys ? 'In My Schematics' : 'Add to My Schematics'}"><i class="fa-solid ${inMys ? 'fa-check add-ok' : 'fa-screwdriver-wrench'}"></i></span>
-    </span>
+    </span>`}
   </div>`;
 }
 
@@ -243,57 +271,79 @@ function schRowHtml(schem, idx) {
   const id = String(schem.id ?? schem.schematic_id ?? '');
   const isPinned = schState.pinned.has(id);
   const star = 'fa-solid fa-thumbtack'; // pin; color (red when pinned) via .pinned-star
-  return `<tr class="${isPinned ? 'pinned' : ''}" data-idx="${idx}" data-id="${id}">
-    <td class="pin-cell ${isPinned ? 'pinned-star' : ''}" data-pin="${id}" title="Pin"><i class="${star}"></i></td>
+  const rv = schem.reviewItem;
+  const cls = [isPinned ? 'pinned' : '', rv ? 'sch-row-review' : '', rv && !rv.mine && !rv.voted ? 'is-todo' : ''].filter(Boolean).join(' ');
+  return `<tr class="${cls}" data-idx="${idx}" data-id="${id}"${rv ? ` data-review="${rv.fixes ? 'fix' : 'missing'}"` : ''}>
+    ${rv ? /* no pinning or My Schematics until the community confirms it */
+      '<td class="pin-cell sch-locked" title="Pin and My Schematics unlock once the community confirms it"></td><td class="pin-cell sch-locked"></td>'
+      : `<td class="pin-cell ${isPinned ? 'pinned-star' : ''}" data-pin="${id}" title="Pin"><i class="${star}"></i></td>
     <td class="pin-cell mys-add ${mysState.schematicIds.has(id) ? 'in-mys' : ''}" data-mys="${id}"
         data-name="${escapeHtml(schem.name || '')}"
         title="${mysState.schematicIds.has(id) ? 'In My Schematics' : 'Add to My Schematics'}">
-        <i class="fa-solid ${mysState.schematicIds.has(id) ? 'fa-check add-ok' : 'fa-screwdriver-wrench'}"></i></td>
+        <i class="fa-solid ${mysState.schematicIds.has(id) ? 'fa-check add-ok' : 'fa-screwdriver-wrench'}"></i></td>`}
     <td class="col-name res-name">${escapeHtml(schem.name || '')}</td>
     <td class="col-text res-type">${escapeHtml(schem.parent || '')}</td>
+    ${schHasReview() ? schCommCell(schem.reviewItem) : ''}
   </tr>`;
+}
+
+// the Community cell on a review row: kind, confirmations, your state (+ flagged), submitter
+// (the note rides the tooltip)
+function schCommCell(i) {
+  if (!i) return '<td class="col-text sch-comm"></td>';
+  const tip = (i.fixes ? `A correction — verifying it replaces “${i.fixes}” in place` : 'A schematic the tracker didn’t have — verifying it adds it')
+    + (i.fix_note ? ` · Note: “${i.fix_note}”` : '');
+  const need = safeInt(i.needed) || 2;
+  const votes = Math.min(safeInt(i.votes), need);
+  return `<td class="col-text sch-comm" title="${escapeHtml(tip)}">${i.fixes
+      ? '<span class="sch-kind sch-kind-fix"><i class="fa-solid fa-wrench"></i>Correction</span>'
+      : '<span class="sch-kind sch-kind-missing"><i class="fa-solid fa-plus"></i>Missing</span>'}<span class="sch-votes" title="${safeInt(i.votes)} of ${need} confirmations">${'<i class="on"></i>'.repeat(votes)}${'<i></i>'.repeat(need - votes)}</span><span class="sch-me">${i.mine
+      ? '<i class="fa-solid fa-user sch-mine" title="Yours — others confirm it"></i>'
+      : i.voted ? '<i class="fa-solid fa-circle-check sch-confirmed" title="You confirmed it"></i>'
+      : '<i class="sch-todo-dot" title="Needs your review"></i>'}${safeInt(i.flags) ? '<i class="fa-solid fa-flag sch-flagged" title="A reviewer flagged this as incorrect"></i>' : ''}</span><span class="sch-by">${escapeHtml(i.by || '')}</span></td>`;
+}
+
+// the Community review group: one foldable header row over the review rows (default order)
+const SCH_REVIEW_FOLD = 'sch_review_folded';
+const schReviewFolded = () => { try { return localStorage.getItem(SCH_REVIEW_FOLD) === '1'; } catch (_) { return false; } };
+function schGroupInner(n) {
+  const todo = schReviewTodo(schReview && schReview.items).length;
+  return `<i class="fa-solid fa-caret-down sch-group-caret"></i><i class="fa-solid fa-user-check"></i>
+    Community review <span class="sch-group-n">${n} waiting for confirmations${todo ? ` · <b>${todo} need${todo === 1 ? 's' : ''} your review</b>` : ' · all reviewed by you — thanks'}</span>
+    <span class="sch-group-hint">open one, check it against its proof, and confirm</span>`;
 }
 
 // ---- community review queue (unverified schematics awaiting confirmations) ----
 
 let schReview = null; // {items, needed}, refreshed with each schematics page load
+let schReviewAt = 0;  // last fetch — the sidebar sweep runs every minute, the queue needs far less
+
+// still needs YOUR eyes: not yours, not confirmed by you yet
+const schReviewTodo = (items) => (items || []).filter((i) => !i.mine && !i.voted);
 
 async function schLoadReview() {
   try {
     const res = await apiFetch('GET', 'api/user_schematics.php', { params: { action: 'review' } });
     if (!res.ok || !res.data || !Array.isArray(res.data.items)) return; // server predates the queue
     schReview = res.data;
+    schReviewAt = Date.now();
   } catch (_) { return; }
-  const items = schReview.items;
-  // always visible once the server supports it — an empty queue says so in
-  // the panel; hiding the button just made the feature undiscoverable
-  $('#sch-review-btn').hidden = false;
-  // the badge counts what still needs YOUR eyes: not yours, not yet voted
-  const pending = items.filter((i) => !i.mine && !i.voted).length;
-  const badge = $('#sch-review-count');
-  badge.hidden = !pending;
-  badge.textContent = String(pending);
-  if (!$('#sch-review-panel').hidden) schRenderReviewPanel(); // refresh if open
+  schReviewPill();
 }
 
-function schRenderReviewPanel() {
-  const items = schReview?.items || [];
-  $('#sch-review-panel').innerHTML = `
-    <div class="sch-review-head"><i class="fa-solid fa-user-check"></i>
-      <b>Awaiting community review</b>
-      <span class="al-comm-sub">open one, check it against its proof screenshots, and confirm — ${schReview?.needed ?? 3} confirmations make it official</span></div>
-    ${items.length ? items.map((i) => `
-      <div class="sch-review-row" data-revopen="${i.id}" data-name="${escapeHtml(i.name)}">
-        <b>${escapeHtml(i.name)}</b>
-        ${i.fixes ? `<span class="sb-chip sb-chip-fix" title="A correction — verifying it replaces “${escapeHtml(i.fixes)}” in place"><i class="fa-solid fa-wrench"></i> fixes existing</span>` : ''}
-        <span class="sch-review-cat">${escapeHtml(i.parent || '')}${i.by ? ` · by ${escapeHtml(i.by)}` : ''}</span>
-        <span class="sch-review-votes">${i.votes} of ${i.needed}</span>
-        ${safeInt(i.flags) ? `<span class="sb-chip sb-chip-flag" title="A reviewer flagged this as incorrect — open it to read what needs fixing"><i class="fa-solid fa-flag"></i> flagged</span>` : ''}
-        ${i.mine ? '<span class="sb-chip">yours</span>'
-          : i.voted ? '<span class="sb-chip sb-chip-pub">confirmed</span>'
-          : '<span class="sb-chip sb-chip-todo">needs your review</span>'}
-      </div>`).join('')
-      : '<div class="empty-state is-compact">Nothing awaiting review right now — community submissions land here for verification.</div>'}`;
+// sidebar pill on Schematics: how many community schematics are waiting on you
+function schReviewPill() {
+  const p = $('#nav-sch-pill');
+  if (!p || !schReview) return;
+  const n = schReviewTodo(schReview.items).length;
+  p.textContent = n;
+  p.hidden = n <= 0;
+  p.title = `${n} community schematic${n === 1 ? '' : 's'} waiting on your review — check ${n === 1 ? 'it' : 'them'} against the proof and confirm`;
+}
+// app-wide (navAttnSweep, every minute): refresh the queue at most every 5 minutes
+function schReviewSweep() {
+  if (Date.now() - schReviewAt < 5 * 60 * 1000) return;
+  schLoadReview();
 }
 
 // Category dropdown from api/categories.php (12 profession parents); once per session
@@ -314,7 +364,7 @@ async function loadSchematics() {
   $('#sch-empty').hidden = true;
 
   loadSchCategories(); // fire-and-forget; fills the dropdown on first load
-  schLoadReview();     // fire-and-forget; badges the community review queue
+  const reviewLoad = schLoadReview(); // the queue's rows join the table (below)
 
   let res;
   try {
@@ -346,6 +396,13 @@ async function loadSchematics() {
   // the review queue) — pending FIXES deliberately share the original's name,
   // which read as duplicates here (Izre). Matches the website's filter.
   rows = rows.filter((s) => !(safeInt(s.user_submitted) === 1 && safeInt(s.verified) === 0));
+  // ...and join the table from the queue instead (all of them, matching the filters), tinted,
+  // with a Community column — on page 1, or alone under "Needs review"
+  await reviewLoad;
+  const reviewRows = schReviewRows();
+  if ($('#sch-review-only').checked) rows = reviewRows;
+  else if (schState.page === 1) rows = [...reviewRows, ...rows];
+  buildSchHeader();
   const total = data.total_results ?? data.total ?? rows.length;
   const totalPages = data.total_pages ?? 1;
   const page = data.page ?? schState.page;
@@ -355,9 +412,11 @@ async function loadSchematics() {
   }
 
   schState.rows = rows;
+  schState.source = rows;
 
   if (!rows.length) {
-    showSchEmpty($('#sch-pinned-only').checked ? 'No pinned schematics on this page.' : 'Nothing matches these filters.');
+    showSchEmpty($('#sch-review-only').checked ? 'Nothing waiting for review matches these filters — thanks for keeping up!'
+      : $('#sch-pinned-only').checked ? 'No pinned schematics on this page.' : 'Nothing matches these filters.');
     $('#sch-status').textContent = '';
   } else {
     renderSchRows();
@@ -368,6 +427,17 @@ async function loadSchematics() {
 
   $('#sch-prev').disabled = page <= 1;
   $('#sch-next').disabled = page >= totalPages;
+}
+
+// the review queue as table rows, through the same search / category filters
+function schReviewRows() {
+  const q = $('#sch-search').value.trim().toLowerCase();
+  const cat = $('#sch-category').value;
+  const sub = schState.subcategory || '';
+  return ((schReview && schReview.items) || [])
+    .filter((i) => (!q || i.name.toLowerCase().includes(q)) && (!cat || i.parent === cat) && (!sub || i.category === sub))
+    .map((i) => ({ id: i.id, name: i.name, parent: i.parent, viewed: 0, reviewItem: i,
+      review: `0${i.fixes ? 'fix' : 'missing'} ${safeInt(i.votes)}` }));
 }
 
 function showSchEmpty(msg) {
@@ -528,8 +598,9 @@ function renderScdTable() {
   if (!hasLists) {
     $('#scd-head').innerHTML = '';
     $('#scd-body').innerHTML = `<tr><td class="col-text scd-noranks">
-      <i class="fa-solid fa-circle-info"></i> Low quality — resource stats don't matter here; use whatever you want.
-      ${(s.resourcesNeeded || []).length ? 'The quantities on the left are all it takes.' : ''}</td></tr>`;
+      <i class="fa-solid fa-circle-info"></i> ${(s.resourcesNeeded || []).length
+        ? 'Resource stats don\'t matter for this schematic — any spawn of the resources it needs will do.'
+        : 'Resource stats don\'t matter for this schematic.'}</td></tr>`;
     return;
   }
 
@@ -588,14 +659,15 @@ function renderSchematicPage(s) {
   $('#scd-name').textContent = s.schematicName || '';
   $('#scd-desc').textContent = s.schematicDescription || '';
   $('#scd-meta').innerHTML = [
-    s.crateSize ? `Crate Size: <span class="scd-eqty" data-eqty="crateSize" title="Community-editable — click to fix the crate size">${safeInt(s.crateSize)}</span>` : '',
+    s.crateSize ? `Crate Size: <span class="scd-eqty" data-eqty="crateSize">${safeInt(s.crateSize)}</span>` : '',
     s.schematicQuality ? `Quality: ${escapeHtml(String(s.schematicQuality).toUpperCase())}` : '',
   ].filter(Boolean).join('   ');
   const expKnown = s.expBenefit !== undefined && s.expBenefit !== null;
   const expOn = expKnown ? safeInt(s.expBenefit) === 1
     : (String(s.manufactured) === 'yes' || !!s.formula?.length);
+  // the one quick edit that stays (Dustin): signed-in, audited, shows in Edit history
   $('#scd-benefit').innerHTML = `<span class="benefits${expOn ? '' : ' scd-noexp'}" ${expKnown
-    ? 'role="button" data-exptoggle title="Community-editable — click twice to flip whether this schematic benefits from experimenting"' : ''}>${expOn
+    ? 'role="button" data-exptoggle title="Click twice to flip whether this schematic benefits from experimenting — saved under your name in Edit history"' : ''}>${expOn
     ? 'Benefits from Experimenting' : 'NO Benefit from Experimenting'}</span>`;
 
   // Resources needed — "40 of Beyrllius Copper" + total units. Zeroed rows
@@ -608,7 +680,7 @@ function renderSchematicPage(s) {
   // label ("Reaction Medium") against the class ("Reactive Gas") in the proof
   $('#scd-resneeded').innerHTML = neededAll.map((r) => {
     const hid = safeInt(r.units) <= 0;
-    return `<div class="scd-line${hid ? ' scd-hiddenrow' : ''}" data-ri="${neededAll.indexOf(r)}"><span class="scd-eqty" data-eqty="${escapeHtml(String(r.id ?? ''))}" title="${hid ? 'Hidden by a community edit (qty 0) — click to set a quantity and bring it back' : 'Community-editable — click to fix the quantity'}">${safeInt(r.units)}</span> of <span class="scd-restype">${escapeHtml(r.resourceName || '')}</span>${(r.desc || '').trim()
+    return `<div class="scd-line${hid ? ' scd-hiddenrow' : ''}" data-ri="${neededAll.indexOf(r)}"><span class="scd-eqty" data-eqty="${escapeHtml(String(r.id ?? ''))}" title="${hid ? 'Hidden by an earlier community edit (qty 0)' : ''}">${safeInt(r.units)}</span> of <span class="scd-restype">${escapeHtml(r.resourceName || '')}</span>${(r.desc || '').trim()
       ? ` <span class="scd-slotlabel">(${escapeHtml(r.desc)})</span>` : ''}${hid ? ' <span class="scd-hidden-tag">hidden</span>' : ''}</div>`;
   }).join('') + (needed.length ? `<div class="scd-line scd-total"><span id="scd-restotal">${total}</span> Total Resource Units</div>` : '<div class="scd-line">None</div>');
 
@@ -619,14 +691,14 @@ function renderSchematicPage(s) {
   $('#scd-components').innerHTML = comps.length ? comps.map((c, i) => {
     const chid = safeInt(c.number) <= 0; // zeroed = community-removed; dev mode can restore
     const verb = c.optional === 'yes' ? 'Optional' : 'Requires';
-    // exact vs similar inline in the phrasing (Danvar): "Requires 2 exact …".
-    // Only meaningful for required components of quantity 2+ — a single component
-    // can't be exact/similar to itself, and optional ones are looted (Danvar).
+    // identical vs similar inline in the phrasing (Danvar), the game's own words:
+    // "Requires 2 identical …" / "Requires 6 similar …". Only meaningful for required
+    // components of quantity 2+ — optional ones are looted (Danvar).
     const kind = (c.optional === 'yes' || safeInt(c.number) < 2)
       ? ''
       : c.similar === 'yes'
         ? '<span class="scd-match">similar</span> '
-        : '<span class="scd-match">exact</span> ';
+        : '<span class="scd-match">identical</span> ';
     const items = Array.isArray(c.categoryItems) ? c.categoryItems : [];
     let name;
     if (c.type === 'schematic') {
@@ -640,7 +712,7 @@ function renderSchematicPage(s) {
     const looted = c.looted === 'yes' ? ' <span class="scd-age">(looted)</span>' : '';
     const sub = items.length ? `<div class="scd-catitems" data-catitems="${i}" hidden>${items.map((ci) =>
       `<a role="button" class="scd-complink" data-schem="${escapeHtml(String(ci.schematicId))}">${escapeHtml(ci.schematicName || '')}</a>`).join('')}</div>` : '';
-    return `<div class="scd-line${chid ? ' scd-hiddenrow' : ''}" data-ci="${i}">${verb} <span class="scd-eqty" data-eqty="${escapeHtml(String(c.id ?? ''))}" title="${chid ? 'Removed by a community edit (count 0) — click to set a count and bring it back' : 'Community-editable — click to fix the count'}">${safeInt(c.number)}</span> ${kind}${name}${looted}${chid ? ' <span class="scd-hidden-tag">hidden</span>' : ''}</div>${sub}`;
+    return `<div class="scd-line${chid ? ' scd-hiddenrow' : ''}" data-ci="${i}">${verb} <span class="scd-eqty" data-eqty="${escapeHtml(String(c.id ?? ''))}" title="${chid ? 'Removed by an earlier community edit (count 0)' : ''}">${safeInt(c.number)}</span> ${kind}${name}${looted}${chid ? ' <span class="scd-hidden-tag">hidden</span>' : ''}</div>${sub}`;
   }).join('') : '<div class="scd-line">None</div>';
 
   // Formula switches — toggling re-fetches the server-ranked best lists for the
@@ -722,14 +794,14 @@ async function scdShowFixDiff(origId, sid) {
   const oComp = (o.componentTypes || []).filter((c) => safeInt(c.number) > 0);
   const sComp = s.componentTypes || [];
   const cp = pair(oComp, sComp, (c) => norm(c.desc));
-  const kindOf = (c) => (c.optional === 'yes' ? 'optional' : safeInt(c.number) < 2 ? '' : c.similar === 'yes' ? 'similar' : 'exact');
+  const kindOf = (c) => (c.optional === 'yes' ? 'optional' : safeInt(c.number) < 2 ? '' : c.similar === 'yes' ? 'similar' : 'identical');
   sComp.forEach((c, i) => {
     const line = $(`#scd-components [data-ci="${i}"]`);
     if (!line || safeInt(c.number) <= 0) return;
     const old = cp.out.get(i);
     if (!old) { line.classList.add('scd-chg-line'); line.insertAdjacentHTML('beforeend', ' ' + newTag); n++; return; }
     if (safeInt(old.number) !== safeInt(c.number)) mark(line.querySelector('.scd-eqty'), safeInt(old.number));
-    // exact/similar only exists at 2+ (and optional is its own thing) — a count change alone isn't a kind change
+    // identical/similar only exists at 2+ (and optional is its own thing) — a count change alone isn't a kind change
     if (kindOf(old) !== kindOf(c) && (old.optional === 'yes' || c.optional === 'yes' || (safeInt(old.number) >= 2 && safeInt(c.number) >= 2))) {
       const k = line.querySelector('.scd-match');
       if (k) mark(k, kindOf(old) || 'required');
@@ -1319,8 +1391,8 @@ function initSchematicPage() {
     inp.addEventListener('blur', () => finish(true));
   };
   document.querySelector('#page-schematic').addEventListener('click', async (e) => {
-    const span = e.target.closest('.scd-eqty');
-    if (span && !e.target.closest('input')) { scdQtyEdit(span); return; }
+    // inline count / crate edits are retired — fixes go through Suggest a correction
+    // (community review) so one click can't quietly change a recipe for everyone
     const exp = e.target.closest('[data-exptoggle]');
     if (exp) {
       if (!confirmArm(exp, 'Click again to flip it')) return;
@@ -1337,9 +1409,7 @@ function initSchematicPage() {
     }
     const log = e.target.closest('[data-schemlog]');
     if (log) { scdShowEditHistory(); return; }
-    // description: click to fix in place (community text edit, audited)
-    const desc = e.target.closest('#scd-desc');
-    if (desc && !desc.querySelector('textarea')) scdEditDescription(desc);
+    // (description click-to-edit retired with the inline counts — Suggest a correction instead)
   });
 
   // Component links open that schematic's page; category names toggle their
@@ -1438,6 +1508,7 @@ function initSchematics() {
   });
   $('#sch-category').addEventListener('change', () => { schState.page = 1; loadSchematics(); });
   $('#sch-pinned-only').addEventListener('change', () => loadSchematics());
+  $('#sch-review-only').addEventListener('change', () => { schState.page = 1; loadSchematics(); });
   $('[data-refresh="schematics"]').addEventListener('click', () => loadSchematics());
   $('#sch-prev').addEventListener('click', () => { if (schState.page > 1) { schState.page--; loadSchematics(); } });
   $('#sch-next').addEventListener('click', () => { schState.page++; loadSchematics(); });
@@ -1458,7 +1529,7 @@ function initSchematics() {
     if (pin) {
       try {
         const res = await api().toggle_pin_schematic(pin.dataset.pin);
-        if (res.ok) schState.pinned = new Set((res.data || []).map(String));
+        if (res.ok) { schState.pinned = new Set((res.data || []).map(String)); pinsPush('sch', res.data); }
         loadSchematics();
       } catch (_) { /* ignore */ }
       return;
@@ -1469,18 +1540,14 @@ function initSchematics() {
     const schem = schState.rows[safeInt(row.dataset.idx)];
     if (schem && row.dataset.id) openSchematicPage(row.dataset.id, schem.name);
   };
-  $('#sch-body').addEventListener('click', schListClick);
-  $('#sch-cards').addEventListener('click', schListClick);
-
-  // community review queue: toggle the panel, open rows into the detail page
-  $('#sch-review-btn').addEventListener('click', () => {
-    const panel = $('#sch-review-panel');
-    if (panel.hidden) { schRenderReviewPanel(); panel.hidden = false; }
-    else panel.hidden = true;
-  });
-  $('#sch-review-panel').addEventListener('click', (e) => {
-    const row = e.target.closest('[data-revopen]');
-    if (row) openSchematicPage(row.dataset.revopen, row.dataset.name);
+  // the Community review header (table row / card strip) folds the review rows away
+  const schToggleGroup = () => {
+    try { localStorage.setItem(SCH_REVIEW_FOLD, schReviewFolded() ? '0' : '1'); } catch (_) {}
+    renderSchRows();
+  };
+  ['#sch-body', '#sch-cards'].forEach((sel) => {
+    $(sel).addEventListener('click', (e) => { if (e.target.closest('[data-groupfold]')) { schToggleGroup(); return; } schListClick(e); });
+    $(sel).addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-groupfold]')) { e.preventDefault(); schToggleGroup(); } });
   });
 
   // list/cards toggle — same icon pair as Lab and Factories

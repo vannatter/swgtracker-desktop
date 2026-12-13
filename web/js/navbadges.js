@@ -27,7 +27,7 @@ const PAGE_BADGES = {
   insights: { tag: 'updated', since: '2026-12-07' },
   harvesters: { tag: 'updated', since: '2026-12-07' },
   upkeep: { tag: 'updated', since: '2026-11-12' },
-  schematics: { tag: 'updated', since: '2026-12-07' },
+  schematics: { tag: 'updated', since: '2026-12-13' },
   inventory: { tag: 'updated', since: '2026-12-07' },
   monitor: { tag: 'updated', since: '2026-11-05' },
   isd: { tag: 'updated', since: '2026-12-07' },

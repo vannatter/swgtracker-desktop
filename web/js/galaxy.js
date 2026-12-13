@@ -1089,9 +1089,9 @@ let pulseFolded = null;
 function pulseFoldSet() {
   if (!pulseFolded) {
     let c = [];
-    // Trends starts folded: the page opens on what's happening now
-    try { c = JSON.parse(localStorage.getItem('pulse_folds') || '["trends"]'); } catch (_) { /* fresh */ }
-    pulseFolded = new Set(Array.isArray(c) ? c : ['trends']);
+    // nothing starts folded (v2 key: the old one saved the Trends-folded default along with any fold)
+    try { c = JSON.parse(localStorage.getItem('pulse_folds_v2') || '[]'); } catch (_) { /* fresh */ }
+    pulseFolded = new Set(Array.isArray(c) ? c : []);
   }
   return pulseFolded;
 }
@@ -1362,7 +1362,7 @@ function renderPulsePage() {
     if (tMax === rec.today_peak && rec.today_since === 0) sub += ' · an all-time high';
     else if (tMax === rec.today_peak && rec.today_since && rec.today_since < Date.now() / 1000 - 3 * 86400) sub += ` · most since ${pulseDate(rec.today_since, { month: 'short', day: 'numeric' })}`;
     peaks.push(pulsePeak("Today's peak", gxNum(tMax), sub, 'fa-bolt'));
-  }
+  } else peaks.push(pulsePeak("Today's peak", '—', 'no readings yet today', 'fa-bolt'));   // keep the card so the row never shifts
   const usualPeak = typ ? pulseTypicalPeak(typ.mid) : null;
   if (usualPeak) peaks.push(pulsePeak("Usual peak", pulseSpan(usualPeak.h, 3), `${dayName}s · about ${gxNum(usualPeak.v)}`, 'fa-clock'));
   // different accounts on the latest finished day (999 at once is the server's cap, so no all-time-high tile)
@@ -1394,17 +1394,19 @@ function renderPulsePage() {
 
   // ---- this week: each day against a typical one ----
   const days = [];
-  for (let j = 6; j >= 0; j--) {
+  for (let j = 0; j <= 6; j++) {   // newest first: Today, then back through the week
     const dd = new Date(nowD); dd.setDate(nowD.getDate() - j);
     const d0 = pulseMidnight(dd);
     const vals = j === 0 ? todayVals : pulseDaySlots(lp, d0);
     const ty = pulseTypicalDay(typUtc, d0);
     const pairs = vals.map((v, i) => [v, ty ? ty.mid[i] : null]).filter((x) => x[0] != null);
-    if (pairs.length < 12) continue;
-    const avg = pairs.reduce((a, x) => a + x[0], 0) / pairs.length;
+    // past days need 2h of readings to count; today always shows (just after midnight it has only a few)
+    if (pairs.length < 12 && j !== 0) continue;
+    const avg = pairs.length >= 12 ? pairs.reduce((a, x) => a + x[0], 0) / pairs.length : null;
     const withTyp = pairs.filter((x) => x[1] != null);
     const pct = withTyp.length ? Math.round((withTyp.reduce((a, x) => a + x[0], 0) / Math.max(1, withTyp.reduce((a, x) => a + x[1], 0)) - 1) * 100) : null;
-    days.push({ j, dd, avg, pct, vals, ty });
+    const typAvg = withTyp.length ? withTyp.reduce((a, x) => a + x[1], 0) / withTyp.length : null;
+    days.push({ j, dd, avg, pct, typAvg, vals, ty });
   }
   $('#pulse-days').innerHTML = days.length ? days.map((x) => {
     // the day's own peak and when — the shaded band in the spark is the typical day
@@ -1414,8 +1416,8 @@ function renderPulsePage() {
     const name = x.j === 0 ? 'Today' : x.dd.toLocaleDateString([], { weekday: 'short' });
     return `<div class="pulse-day${x.j === 0 ? ' today' : ''}" title="${escapeHtml(x.dd.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }))}${x.j === 0 ? ' (so far)' : ''}">
       <div class="pulse-day-head"><span class="pulse-day-name">${name}</span><span class="pulse-day-date">${x.dd.toLocaleDateString([], { month: 'short', day: 'numeric' })}</span></div>
-      <div class="pulse-day-val">${gxNum(Math.round(x.avg))}<span class="pulse-tile-unit">avg</span></div>
-      ${peak ? `<div class="pulse-day-peak">${peak}</div>` : ''}
+      <div class="pulse-day-val">${x.avg != null ? `${gxNum(Math.round(x.avg))}<span class="pulse-tile-unit">avg</span>${x.pct != null && x.j !== 0 ? `<span class="pulse-day-vs ${x.pct > 0 ? 'gx-up' : x.pct < 0 ? 'gx-down' : ''}" data-tipday="${escapeHtml(x.dd.toLocaleDateString([], { weekday: 'long' }))}" data-tipavg="${Math.round(x.avg)}" data-tiptyp="${x.typAvg != null ? Math.round(x.typAvg) : ''}" data-tippct="${x.pct}">${x.pct > 0 ? '+' : x.pct < 0 ? '−' : ''}${Math.abs(x.pct)}%</span>` : ''}` : '<span class="pulse-day-soon">just started</span>'}</div>
+      <div class="pulse-day-peak">${peak || 'no readings yet'}</div>
       ${pulseMiniDay(x.vals, x.ty)}
     </div>`;
   }).join('') : '<div class="settings-sub">not enough samples yet</div>';
@@ -1658,7 +1660,7 @@ function pulseHeatTip(e) {
   const cell = e.type === 'pointerleave' ? null : e.target.closest('.pulse-heat-grid .pulse-heat-cell');
   document.querySelectorAll('.pulse-heat-day.hl').forEach((el) => el.classList.remove('hl'));
   if (!cell) { if (tip) tip.hidden = true; return; }
-  if (!tip) { tip = document.createElement('div'); tip.className = 'gx-tip pulse-heat-tip'; document.body.appendChild(tip); }
+  tip = pulseTipEl();
   const day = cell.dataset.day, hr = cell.dataset.hr, v = cell.dataset.v;
   let lbl = cell;
   while (lbl && !lbl.classList.contains('pulse-heat-day')) lbl = lbl.previousElementSibling;
@@ -1667,10 +1669,30 @@ function pulseHeatTip(e) {
   tip.innerHTML = `<div class="gx-tip-label">${day} · ${hr}</div>`
     + (v ? `<div class="gx-tip-row"><span class="gx-tip-sw" style="background:var(--accent)"></span><b>about ${v}</b>&nbsp;online</div>` : '<div class="gx-tip-row">no samples yet</div>')
     + (note ? `<div class="pulse-heat-tip-note"><i class="fa-solid fa-bolt"></i> ${note}</div>` : '');
+  pulseTipPlace(tip, cell);
+}
+// the shared instant tooltip card (heatmap cells, the day tiles' +/-%)
+function pulseTipEl() {
+  let tip = document.querySelector('.pulse-heat-tip');
+  if (!tip) { tip = document.createElement('div'); tip.className = 'gx-tip pulse-heat-tip'; document.body.appendChild(tip); }
+  return tip;
+}
+function pulseTipPlace(tip, el) {
   tip.hidden = false;
-  const r = cell.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
   tip.style.left = `${Math.max(6, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 6))}px`;
   tip.style.top = `${r.top - h - 8 < 6 ? r.bottom + 8 : r.top - h - 8}px`;
+}
+// a day tile's +/-%: what the day averaged against an average one of that weekday
+function pulseDayTip(e) {
+  const el = e.type === 'pointerleave' ? null : e.target.closest('.pulse-day-vs');
+  if (!el) { const t = document.querySelector('.pulse-heat-tip'); if (t) t.hidden = true; return; }
+  const tip = pulseTipEl(), pct = Number(el.dataset.tippct), day = el.dataset.tipday;
+  tip.innerHTML = `<div class="gx-tip-label">${day}</div>`
+    + `<div class="gx-tip-row"><span class="gx-tip-sw" style="background:var(--accent)"></span><span>averaged <b>${gxNum(Number(el.dataset.tipavg))}</b> online</span></div>`
+    + (el.dataset.tiptyp ? `<div class="gx-tip-row"><span class="gx-tip-sw" style="background:#7d8291"></span><span>an average ${day}: <b>${gxNum(Number(el.dataset.tiptyp))}</b></span></div>` : '')
+    + `<div class="pulse-heat-tip-note">${pct === 0 ? 'right on the usual' : `${Math.abs(pct)}% ${pct > 0 ? 'above' : 'below'} the usual`} · last 4 weeks</div>`;
+  pulseTipPlace(tip, el);
 }
 
 function initPulsePage() {
@@ -1687,6 +1709,8 @@ function initPulsePage() {
     loadPulsePage(true);
   }));
   $('#pulse-heat').addEventListener('pointerover', pulseHeatTip);
+  $('#pulse-days').addEventListener('pointerover', pulseDayTip);
+  $('#pulse-days').addEventListener('pointerleave', pulseDayTip);
   $('#pulse-heat').addEventListener('pointerleave', pulseHeatTip);
   document.addEventListener('scroll', () => { const t = document.querySelector('.pulse-heat-tip'); if (t) t.hidden = true; }, true);
   $('#pulse-reload').addEventListener('click', () => loadPulsePage(true));
@@ -1697,7 +1721,7 @@ function initPulsePage() {
     if (!head || e.target.closest('button, input, a')) return;
     const set = pulseFoldSet(), key = head.dataset.pulsetoggle;
     if (set.has(key)) set.delete(key); else set.add(key);
-    try { localStorage.setItem('pulse_folds', JSON.stringify([...set])); } catch (_) { /* ignore */ }
+    try { localStorage.setItem('pulse_folds_v2', JSON.stringify([...set])); } catch (_) { /* ignore */ }
     if (pulseState.data) renderPulsePage(); else pulseApplyFolds();
   });
   window.addEventListener('resize', () => { if (document.getElementById('page-pulse')?.classList.contains('active') && pulseState.data) renderPulsePage(); });

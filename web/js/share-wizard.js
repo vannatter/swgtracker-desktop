@@ -15,11 +15,19 @@
          searchEndpoint,         // name search: 'search.php' (site) / 'api/search.php' (app)
          toast(msg, ok),
          logoUrl, siteUrl,
+         cardUrl,                // optional: where api/og_card.php lives (default siteUrl)
          copyImage(dataUrl)      // optional: native clipboard bridge -> Promise<bool>
          saveImage(dataUrl, filename) // optional: native save -> Promise<message string | true | false | null>
                                  //   (string/true = saved, '' or false = cancelled, null = not handled -> <a download>)
        }
      })
+
+   Two kinds, switched at the top when it's opened on one resource (the resource page):
+     Simple   — a link: ?r=NAME&buy=5m&cpu=2&who=Dos. Pasted into Discord it unfurls as
+                a card with the offer (server-side: swgtracker includes/og_card.php +
+                api/og_card.php; the preview <img> loads from host.cardUrl || siteUrl).
+     Extended — the image ad below (several resources, contact line, waypoint).
+   Simple opens first. A selection (stockpile / wishlist) is always Extended.
 
    An ad = { side, items: [{ resource, amount, cpu }], who, contact, waypoint }.
    Steps: Buying/Selling -> Items (amount + CPU each, + Add resource) -> Who ->
@@ -80,7 +88,11 @@
     const incoming = (opts.items || (opts.resource ? [{ resource: opts.resource }] : []))
       .filter((i) => i && i.resource && i.resource.name).slice(0, MAX_ITEMS).map(mkItem);
     const draft = loadDraft();
+    // Simple (a link) needs exactly one resource and no preset side
+    const simpleRes = incoming.length === 1 && !opts.side && !opts.items ? incoming[0].resource : null;
     const st = {
+      simple: !!simpleRes, // Simple always opens first; Extended is one click away
+      q: { side: '', amount: '', cpu: '', who: lsGet(LS_WHO), touched: false, timer: null },
       step: 0, mode: opts.side === 'wtb' || opts.side === 'wts' ? opts.side : '', items: incoming.slice(),
       who: lsGet(LS_WHO), contact: lsGet(LS_CONTACT),
       wayMode: 'none', wayPick: '', way: { planet: 'tatooine', x: '', y: '', label: '' },
@@ -108,6 +120,10 @@
         <button type="button" class="shw-over" data-shw="over" hidden title="Clear this ad and start again"><i class="fa-solid fa-rotate-left"></i> Start over</button>
         <button type="button" class="shw-x" data-shw="close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      ${simpleRes ? `<div class="shw-kind" role="tablist" aria-label="Kind of share">
+        <button type="button" class="shw-kind-btn" role="tab" data-kind="simple" title="A link — Discord shows it as a card with your offer"><i class="fa-solid fa-link"></i>Simple</button>
+        <button type="button" class="shw-kind-btn" role="tab" data-kind="extended" title="An image ad — several resources, a contact line and a waypoint"><i class="fa-regular fa-image"></i>Extended</button>
+      </div>` : ''}
       <ol class="shw-steps">${STEPS.map((s, i) => `<li data-step="${i}"><span class="shw-dot">${i + 1}</span><span class="shw-step-label">${s}</span></li>`).join('')}</ol>
       <div class="shw-body"></div>
       <div class="shw-msg" role="status" hidden></div>
@@ -193,6 +209,13 @@
       st.listsLoaded = true;
       if (!current || current.gate !== gate) return;
       if (st.step >= 0) { autoMode(); prefillAll(); saveDraft(); }
+      if (st.simple) {   // don't redraw under someone typing — just fill an empty name
+        if (!st.q.who && st.chars.length) {
+          st.q.who = st.chars[0];
+          const el = $('[data-q="who"]'); if (el && !el.value) { el.value = st.q.who; simpleOut(); }
+        }
+        return;
+      }
       render();
     }
     // stockpiled -> default to Selling; wishlisted -> Buying (first item decides)
@@ -391,7 +414,100 @@
       const t = $('[data-total]'); if (t) t.innerHTML = totalHtml();
     }
 
+    // ---- Simple: a link with the offer in its query string ------------------------------
+    const siteBase = (u) => String(u || 'https://swgtracker.com').replace(/\/+$/, '');
+    const qAmount = () => { const n = S.parseAmount(st.q.amount); return n >= 1 ? Math.round(n) : 0; };
+    const qCpu = () => { const c = Number(String(st.q.cpu).replace(/[, ]/g, '')); return Number.isFinite(c) && c > 0 ? Math.round(c * 100) / 100 : 0; };
+    const qWho = () => String(st.q.who || '').replace(/[^A-Za-z0-9 '._-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    // 5000000 -> 5m, 1500000 -> 1.5m, 250000 -> 250k (what players type)
+    function shortAmt(n) {
+      for (const [d, suf] of [[1e9, 'b'], [1e6, 'm'], [1e3, 'k']]) if (n >= d && n % (d / 100) === 0) return String(Math.round((n / d) * 100) / 100) + suf;
+      return String(n);
+    }
+    function simpleQuery() {
+      if (!st.q.side) return '';
+      const n = qAmount(); const c = qCpu(); const who = qWho();
+      return `&${st.q.side === 'wtb' ? 'buy' : 'sell'}${n ? `=${shortAmt(n)}` : ''}${c ? `&cpu=${c}` : ''}${who ? `&who=${encodeURIComponent(who)}` : ''}`;
+    }
+    const simpleLink = () => `${siteBase(host.siteUrl)}/?r=${encodeURIComponent(simpleRes.name)}${simpleQuery()}`;
+    const simpleImg = () => `${siteBase(host.cardUrl || host.siteUrl)}/api/og_card.php?r=${encodeURIComponent(simpleRes.name)}${simpleQuery()}`;
+    function stepSimple() {
+      const side = st.q.side;
+      const seg = (v, big, sub, cls) => `<button type="button" class="shw-seg-btn ${cls}${side === v ? ' on' : ''}" data-qside="${v}" aria-pressed="${side === v}"><b>${big}</b>${sub}</button>`;
+      return `<p class="shw-lead">Paste the link anywhere — Discord shows it as this card.</p>
+        <div class="shw-seg" role="group" aria-label="What the link says">
+          ${seg('', '<i class="fa-solid fa-cube"></i>', 'Just the resource', 'shw-plain')}${seg('wts', 'WTS', "I'm selling", 'shw-wts')}${seg('wtb', 'WTB', "I'm buying", 'shw-wtb')}
+        </div>
+        <div class="shw-q-row"${side ? '' : ' hidden'}>
+          <label class="shw-field"><span class="shw-label">Amount <em>optional</em></span>
+            <input class="shw-input" data-q="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="5m, 250k…" value="${esc(st.q.amount)}"></label>
+          <label class="shw-field"><span class="shw-label">CPU <em>optional</em></span>
+            <input class="shw-input" data-q="cpu" type="text" inputmode="decimal" autocomplete="off" placeholder="2" value="${esc(st.q.cpu)}"></label>
+          <label class="shw-field"><span class="shw-label">Your name <em>optional</em></span>
+            <input class="shw-input" data-q="who" type="text" maxlength="24" autocomplete="off" placeholder="In-game name" value="${esc(st.q.who)}"></label>
+        </div>
+        <input class="shw-input shw-link-in" data-q-link type="text" readonly aria-label="Link to share" value="${esc(simpleLink())}">
+        <div class="shw-preview"><div class="shw-img-wrap shw-og-wrap"><img class="shw-og" alt="The card Discord shows for this link"><div class="shw-rendering"><i class="fa-solid fa-spinner fa-spin"></i> Loading the card…</div></div></div>`;
+    }
+    function simpleOut() {
+      const a = $('[data-q="amount"]');
+      if (a) a.classList.toggle('is-bad', String(st.q.amount).trim() !== '' && !qAmount());
+      const c = $('[data-q="cpu"]');
+      if (c) c.classList.toggle('is-bad', String(st.q.cpu).trim() !== '' && !qCpu());
+      const l = $('[data-q-link]'); if (l) l.value = simpleLink();
+      const img = $('.shw-og'); if (!img) return;
+      clearTimeout(st.q.timer);
+      st.q.timer = setTimeout(() => {
+        const src = simpleImg();
+        if (img.dataset.src === src) return;
+        img.dataset.src = src;
+        const wrap = img.parentNode;
+        wrap.classList.remove('loaded', 'failed');
+        img.onload = () => { if (img.dataset.src === src) wrap.classList.add('loaded'); };
+        img.onerror = () => {
+          if (img.dataset.src !== src) return;
+          wrap.classList.add('failed');
+          wrap.querySelector('.shw-rendering').textContent = "Couldn't load the preview — the link still works.";
+        };
+        img.src = src;
+      }, img.dataset.src ? 400 : 0);
+    }
+    function renderSimple() {
+      $('.shw-res').textContent = simpleRes.name;
+      $('[data-shw="over"]').hidden = true;
+      body.innerHTML = stepSimple();
+      $('[data-shw="back"]').textContent = 'Cancel';
+      const next = $('[data-shw="next"]');
+      next.hidden = false;
+      next.innerHTML = '<i class="fa-regular fa-copy"></i> Copy link';
+      msg('');
+      simpleOut();
+    }
+    function simpleSide(v) {
+      st.q.side = v; st.q.touched = true;
+      // their stockpile / wishlist numbers, when the fields are still empty
+      if (v && !String(st.q.amount).trim() && !String(st.q.cpu).trim()) {
+        const p = fromList({ resource: simpleRes }, v === 'wtb' ? 'wtb' : 'wts');
+        if (p) { st.q.amount = p.amount > 0 ? String(p.amount) : ''; st.q.cpu = p.cpu > 0 ? String(p.cpu) : ''; }
+      }
+      renderSimple();
+      if (v) focus('[data-q="amount"]');
+    }
+    async function simpleCopy() {
+      if (String(st.q.amount).trim() && !qAmount()) { msg(`Couldn't read "${st.q.amount}" — try 5m, 250k or 5000000.`, false); $('[data-q="amount"]').focus(); return; }
+      if (String(st.q.cpu).trim() && !qCpu()) { msg(`"${st.q.cpu}" isn't a price — use a number like 2 or 4.5.`, false); $('[data-q="cpu"]').focus(); return; }
+      if (qWho()) lsSet(LS_WHO, qWho());
+      if (await copyStr(simpleLink())) done('Link copied — paste it into Discord');
+      else { msg('Copy failed — select the link and copy it by hand.', false); const l = $('[data-q-link]'); if (l) { l.focus(); l.select(); } }
+    }
+
     function render() {
+      gate.querySelectorAll('[data-kind]').forEach((b) => {
+        const on = (b.dataset.kind === 'simple') === st.simple;
+        b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+      });
+      $('.shw-card').classList.toggle('is-simple', st.simple);
+      if (st.simple) { renderSimple(); return; }
       const chooser = st.step === -1;
       $('.shw-card').dataset.step = String(st.step);
       $('.shw-res').textContent = chooser ? '' : st.items.length === 1 ? st.items[0].resource.name : st.items.length ? `${st.items.length} resources` : '';
@@ -554,15 +670,19 @@
       if (st.blob) setTimeout(() => URL.revokeObjectURL(url), 5000);
       done('PNG downloaded');
     }
-    async function copyText() {
-      let ok = false;
-      try { await navigator.clipboard.writeText(st.text); ok = true; } catch (_) {
+    async function copyStr(str) {
+      try { await navigator.clipboard.writeText(str); return true; } catch (_) {
         const ta = document.createElement('textarea');
-        ta.value = st.text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+        ta.value = str; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
         gate.appendChild(ta); ta.select();
+        let ok = false;
         try { ok = document.execCommand('copy'); } catch (__) { ok = false; }
         ta.remove();
+        return ok;
       }
+    }
+    async function copyText() {
+      const ok = await copyStr(st.text);
       if (ok) done('Text copied — paste it into Discord'); else msg('Copy failed — select the text below and copy it by hand.', false);
     }
 
@@ -575,6 +695,7 @@
         close(); return;
       }
       if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('shw-input') && e.target.tagName === 'INPUT') {
+        if (st.simple) { e.preventDefault(); simpleCopy(); return; }
         const f = e.target.dataset.f;
         if (f === 'wayPaste') return;
         e.preventDefault();
@@ -588,12 +709,21 @@
     gate.addEventListener('click', (e) => {
       if (e.target === gate) { if (armed) close(); armed = false; return; }
       armed = false;
+      const kind = e.target.closest('[data-kind]');
+      if (kind) {
+        st.simple = kind.dataset.kind === 'simple';
+        render();
+        return;
+      }
+      const qs = e.target.closest('[data-qside]');
+      if (qs) { simpleSide(qs.dataset.qside); return; }
+      if (e.target.matches && e.target.matches('[data-q-link]')) { e.target.select(); return; }
       const act = e.target.closest('[data-shw]');
       if (act) {
         const a = act.dataset.shw;
         if (a === 'close') close();
-        else if (a === 'back') go(st.step - 1);
-        else if (a === 'next') go(st.step + 1);
+        else if (a === 'back') { if (st.simple) close(); else go(st.step - 1); }
+        else if (a === 'next') { if (st.simple) simpleCopy(); else go(st.step + 1); }
         else if (a === 'over') startOver();
         else if (a === 'copyimg') copyImage();
         else if (a === 'download') download();
@@ -637,6 +767,8 @@
       }
     });
     gate.addEventListener('input', (e) => {
+      const q = e.target.dataset && e.target.dataset.q;
+      if (q) { st.q[q] = e.target.value; st.q.touched = true; msg(''); simpleOut(); return; }
       const f = e.target.dataset && e.target.dataset.f;
       if (!f) return;
       const v = e.target.value;

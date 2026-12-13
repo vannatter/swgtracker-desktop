@@ -1322,7 +1322,11 @@ function startData() {
   fetchPulse();
   setInterval(fetchPulse, 3 * 60 * 1000); // every 3 min, matching the Tk app
   navAttnSweep();
-  setInterval(navAttnSweep, 60 * 1000);
+  // perf 2026-12-13: was every 60 s (3 server calls each, minimized or not) —
+  // now every 10 min, plus a sweep when you come back to the window (≤ 1/min)
+  setInterval(() => navAttnTick(false), NAV_ATTN_MS);
+  window.addEventListener('focus', () => navAttnTick(true));
+  document.addEventListener('visibilitychange', () => navAttnTick(true));
   pinsSync(true); // pins follow the account (shared.js) — again whenever the window comes back
   window.addEventListener('focus', () => pinsSync());
   showBuildId();
@@ -1337,7 +1341,22 @@ function startData() {
 // (harvHopper / facStatus); the resource-despawn freeze needs the mirror
 // lookup the Harvesters page does, so an off-page sweep can at worst count a
 // frozen hopper as full a little early — a harmless nudge.
-async function navAttnSweep() {
+const NAV_ATTN_MS = 10 * 60 * 1000;
+let navAttnAt = 0;
+function navAttnTick(focus) {
+  // hidden/minimized: nobody sees the pills — only customer follow-ups keep
+  // running (they raise a desktop notice; self-throttled to 10 min)
+  if (document.hidden) { if (typeof mycFollowSweep === 'function') mycFollowSweep(); return; }
+  if (Date.now() - navAttnAt < (focus ? 60 * 1000 : NAV_ATTN_MS / 2)) return; // alt-tabbing can't hammer it
+  navAttnSweep(focus);
+}
+async function navAttnSweep(focus = false) {
+  navAttnAt = Date.now();
+  // the self-throttled sweeps go first so their clocks line up with the 10-min tick
+  // focus: status.php may be ≤ 1 min old; timer/boot: reuse the freshness.js poll's
+  if (typeof topSpawnsSweep === 'function') topSpawnsSweep(focus ? 60 * 1000 : NAV_ATTN_MS * 0.6); // "new since you looked" pill on Top Spawns
+  if (typeof mycFollowSweep === 'function') mycFollowSweep(); // customer follow-ups due (#15) — throttles itself
+  if (typeof schReviewSweep === 'function') schReviewSweep(); // community schematics waiting on your review — throttles itself
   let hv, fc;
   try {
     [hv, fc] = await Promise.all([
@@ -1356,9 +1375,6 @@ async function navAttnSweep() {
     p.hidden = n <= 0;
     p.title = tip;
   };
-  if (typeof topSpawnsSweep === 'function') topSpawnsSweep(); // "new since you looked" pill on Top Spawns
-  if (typeof mycFollowSweep === 'function') mycFollowSweep(); // customer follow-ups due (#15) — throttles itself
-  if (typeof schReviewSweep === 'function') schReviewSweep(); // community schematics waiting on your review — throttles itself
   syncNavTips(); // collapsed-sidebar tooltips carry the count — "Factories (1)"
   set('#nav-harv-pill', harvFull,
     `${harvFull} full hopper${harvFull === 1 ? '' : 's'} — extraction is stopped until emptied`);

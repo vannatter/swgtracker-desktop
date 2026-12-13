@@ -1523,9 +1523,11 @@ tr.grp-row .grp-count { margin-left: 10px; }
 .scd-table-wrap { border-radius: 0 8px 8px 8px; }
 
 .scd-group td {
-  background: var(--bg-tertiary); color: var(--text-hover); font-weight: 600;
+  background: var(--bg-secondary); color: var(--text-hover); font-weight: 600;
   cursor: pointer; padding: 7px 10px;
 }
+/* section rows share the Stock/Components band: navy + dark-red rail (Dustin: not the header's colour) */
+.scd-group td:first-child { box-shadow: inset 3px 0 0 var(--accent-dark); }
 .scd-group i { width: 12px; color: var(--text-muted); margin-right: 4px; }
 .scd-age { font-size: 11px; color: var(--text-muted); font-weight: 400; margin-left: 8px; }
 .scd-reslink { cursor: pointer; color: var(--text-hover); }
@@ -3034,11 +3036,15 @@ tr.row-detail > td { background: var(--bg-tertiary); padding: 0; }
 .sb-compsearch .mysd-opt { display: flex; justify-content: space-between; gap: 12px; }
 .sb-newcomp { color: var(--accent-hover); }
 .sb-addbtn { margin-top: 2px; }
-.sb-verifybar { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; padding: 7px 12px;
-  border: 1px solid var(--q-accept); border-radius: 6px; font-size: 12px; color: var(--text-primary); }
-.sb-verifybar i { color: var(--q-accept); }
-.sb-verifybar.sb-verified { border-color: #45e97e; }
-.sb-verifybar.sb-verified i { color: #45e97e; }
+/* community bars: a neutral card with a coloured left rail — a correction's is the yellow of
+   its change highlights, missing is the list's purple, verified green (Dustin: all-orange was off-brand) */
+.sb-verifybar { --sb-rail: #ffd36b; display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; padding: 14px 16px;
+  background: var(--bg-card); border: 1px solid var(--border); box-shadow: inset 3px 0 0 var(--sb-rail);
+  border-radius: 8px; font-size: 12px; color: var(--text-primary); }
+.sb-verifybar.sb-missing { --sb-rail: #c58af9; }
+.sb-verifybar i { color: var(--sb-rail); }
+.sb-verifybar .btn i { color: inherit; }
+.sb-verifybar.sb-verified { --sb-rail: #45e97e; }
 /* builder fields escape the global 220px filter-input cap — name, description
    and class pickers use the full row; fixed-width fields set width explicitly */
 #sb-edit-view .filter-input, #sb-edit-view .filter-select { max-width: none; }
@@ -3139,14 +3145,20 @@ model-viewer::part(default-progress-mask) { display: none; }
 /* verify bar's three columns: shots lead, two-line info stretches, actions never wrap */
 .sb-vb-info { flex: 1; min-width: 0; }
 .sb-vb-title { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-hover); }
-.sb-vb-title i { color: var(--q-accept); }
-.sb-verified .sb-vb-title i { color: #45e97e; }
-.sb-vb-chip { border: 1px solid var(--q-accept); color: var(--q-accept); border-radius: 9px; padding: 1px 9px;
+.sb-vb-title i { color: var(--sb-rail); }
+.sb-vb-what { min-width: 0; }
+.sb-vb-title a { color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .3); text-underline-offset: 3px; }
+.sb-vb-title a:hover { color: var(--accent-hover); text-decoration-color: currentColor; }
+.sb-vb-chip { background: rgba(255, 255, 255, .07); color: var(--text-muted); border-radius: 9px; padding: 2px 8px;
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; cursor: default; }
-.sb-vb-chip.ok { border-color: #45e97e; color: #45e97e; }
-.sb-vb-sub { color: var(--text-muted); font-size: 12px; margin-top: 3px; }
-.sb-vb-note { font-size: 12.5px; margin-top: 4px; color: var(--text-primary); }
+.sb-vb-chip.ok { background: rgba(69, 233, 126, .12); color: #45e97e; }
+.sb-vb-votes { display: inline-flex; gap: 3px; vertical-align: middle; cursor: help; padding: 4px 0; }
+.sb-vb-votes i { width: 13px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .14); }
+.sb-vb-votes i.on { background: #45e97e; }
+.sb-vb-sub { color: var(--text-muted); font-size: 12px; margin-top: 8px; }
+.sb-vb-note { font-size: 12.5px; margin-top: 8px; color: var(--text-primary); }
 .sb-vb-note i { color: #6ea8fe !important; font-size: 11px; margin-right: 3px; }
+.sb-vb-notelabel { color: var(--text-muted); }
 .sb-vb-noteedit { margin-left: 6px; font-size: 12px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
 .sb-vb-noteedit:hover { color: var(--text-hover); }
 .sb-vb-noteedit i { color: inherit !important; font-size: 10px; }
@@ -4896,7 +4908,7 @@ tr.gx-rowlink:hover .gx-detail-link { color: var(--text-hover); } /* hover brigh
 .pm-city-row .pm-copy { margin-left: auto; }
 .pm-empty .spinner { width: 12px; height: 12px; vertical-align: -2px; margin-right: 6px; }
 /* verified community schematic: a slim credit line, not a banner */
-.sb-verifybar.sb-verified-slim { border: 0; padding: 2px 0 0; margin: 0 0 12px; gap: 7px; font-size: 12.5px; background: transparent; }
+.sb-verifybar.sb-verified-slim { border: 0; box-shadow: none; padding: 2px 0 0; margin: 0 0 12px; gap: 7px; font-size: 12.5px; background: transparent; }
 .sb-verifybar.sb-verified-slim i { color: #45e97e; font-size: 13px; }
 .sb-slim-title { color: var(--text-hover); font-weight: 600; }
 .sb-slim-credit { color: var(--text-muted); }
@@ -6139,8 +6151,14 @@ body.inv-pdragging, body.inv-pdragging * { cursor: grabbing !important; user-sel
 .scd-gone-tag { color: #ff8a8a; border: 1px solid rgba(255, 138, 138, .4); }
 .scd-gone { color: var(--text-muted); text-decoration: line-through; text-decoration-color: rgba(255, 138, 138, .6); }
 .scd-gone .scd-gone-tag { text-decoration: none; }
-.sb-vb-diff { font-size: 12px; margin-top: 3px; color: var(--text-primary); }
-.sb-vb-diff .scd-chg { padding: 0 4px; }
+/* the diff summary rides the end of the note line: " · [2 changes] highlighted below" */
+.sb-vb-diffchg { white-space: nowrap; }
+.sb-vb-diff .scd-chg { padding: 1px 7px; margin-left: 2px; cursor: help; }
+/* narrow window: proof, text, then the actions right-aligned (red primary right-most) */
+@media (max-width: 576px) {
+  .scd-community-full .sb-vb-info { flex-basis: 100%; }
+  .scd-community-full .sb-vb-actions { flex-basis: 100%; justify-content: flex-end; flex-wrap: wrap; }
+}
 .hm-tile[data-hmreview] { cursor: pointer; border-color: rgba(255, 193, 7, .35); }
 .hm-tile[data-hmreview] .hm-tile-value { color: #ffd36b; }
 /* Quests filter row: one tidy row — long option lists (Category, Planet) no longer stretch their selects */
@@ -6671,16 +6689,16 @@ td.ex-actions { white-space: nowrap; }
 #sch-body tr.sch-row-review > td:first-child { box-shadow: inset 3px 0 0 var(--sch-kind, #6ea8fe); }
 #sch-body tr.sch-row-review[data-review="missing"] { --sch-kind: #c58af9; }
 #sch-body tr.sch-row-review:hover > td { background: rgba(255, 255, 255, .06); }
-.sch-group-row > td { text-align: left !important; background: rgba(233, 180, 69, .07); border-top: 1px solid rgba(233, 180, 69, .35);
-  border-bottom: 1px solid rgba(233, 180, 69, .35); padding: 9px 12px !important; cursor: pointer; user-select: none;
+.sch-group-row > td { text-align: left !important; background: var(--bg-secondary); box-shadow: inset 3px 0 0 var(--accent-dark); border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border); padding: 9px 12px !important; cursor: pointer; user-select: none;
   color: var(--text-hover); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.sch-group-row:hover > td, .sch-group-card:hover { background: rgba(233, 180, 69, .12); }
-.sch-group-row:focus-visible, .sch-group-card:focus-visible { outline: 2px solid var(--q-accept); outline-offset: -2px; }
-.sch-group-row i, .sch-group-card i { color: var(--q-accept); margin-right: 6px; }
+.sch-group-row:hover > td, .sch-group-card:hover { background: #262938; }
+.sch-group-row:focus-visible, .sch-group-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sch-group-row i, .sch-group-card i { color: var(--accent); margin-right: 6px; }
 .sch-group-caret { color: var(--text-muted) !important; font-size: 11px; transition: transform .15s; }
 .is-folded .sch-group-caret { transform: rotate(-90deg); }
 .sch-group-n { margin-left: 8px; font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 12.5px; color: var(--text-muted); }
-.sch-group-n b { color: var(--q-accept); font-weight: 600; }
+.sch-group-n b { color: var(--accent-hover); font-weight: 600; }
 .sch-group-hint { margin-left: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 12px; color: rgba(160, 166, 182, .7); }
 .sch-comm-col { width: 1%; white-space: nowrap; }
 .sch-comm { white-space: nowrap; }
@@ -6704,9 +6722,11 @@ td.ex-actions { white-space: nowrap; }
   padding: 2px 8px; border-radius: 9px; background: rgba(110, 168, 254, .12); font-size: 11px; }
 .sch-card-badge.sch-kind-missing { background: rgba(197, 138, 249, .12); }
 .sch-group-card { grid-column: 1 / -1; padding: 9px 12px; border-radius: 8px; cursor: pointer; user-select: none;
-  background: rgba(233, 180, 69, .07); border: 1px solid rgba(233, 180, 69, .35);
+  background: var(--bg-secondary); border: 1px solid var(--border); box-shadow: inset 3px 0 0 var(--accent-dark);
   color: var(--text-hover); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .sch-no-comm .sch-comm-col, .sch-no-comm .sch-comm { display: none; }
+/* the Pinned header (same foldable look as Community review, over the pinned rows) — red pin like the rows' */
+.sch-group-pin .fa-thumbtack { color: var(--accent) !important; }
 
 /* a live count (Schematics' review count, Top Spawns…) wins over the NEW/UPDATED flag:
    both squeezed the name to "Sche…" and pushed the count off the right edge (Dustin) */

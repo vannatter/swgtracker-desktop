@@ -35,7 +35,7 @@ const topState = {
 // entered the top spawns since you last opened the page; opening it clears the pill and
 // the newcomers wear a NEW chip for that visit (Dustin). Seen ids live in config (durable)
 // + localStorage (instant); the set is pruned to what's currently ranking so it can't grow.
-const topSeen = { ids: null, fresh: new Set(), loaded: false };
+const topSeen = { ids: null, fresh: new Set(), loaded: false, feedAt: 0, fetchedAt: 0 };
 async function topSeenLoad() {
   if (topSeen.loaded) return;
   topSeen.loaded = true;
@@ -66,12 +66,20 @@ function topMarkSeen(ids) {
   topSeenSave();
   topSetPill(0);
 }
-async function topSpawnsSweep() {
+async function topSpawnsSweep(statusMaxAge = 0) {
   await topSeenLoad();
+  // perf 2026-12-13: the board only moves after a feed read, so re-pull it only when
+  // status.php's spawn_feed_at moved (the freshness.js result, shared) — hourly as a
+  // backstop for hand-added spawns while the feed is stuck; every time if status is unknown
+  if (typeof freshEnsure === 'function') await freshEnsure(statusMaxAge);
+  const feed = typeof freshState === 'object' ? (freshState.spawn || 0) : 0;
+  if (feed && feed === topSeen.feedAt && Date.now() - topSeen.fetchedAt < 60 * 60 * 1000) return;
   let res;
   try { res = await apiFetch('GET', 'api/topspawns.php'); } catch (_) { return; }
   const rows = (res.ok && res.data && res.data.results) || [];
   if (!res.ok || !rows.length) return;
+  topSeen.feedAt = feed;
+  topSeen.fetchedAt = Date.now();
   const ids = [...new Set(rows.map((r) => String(r.id ?? '')).filter(Boolean))];
   const onPage = document.getElementById('page-topspawns')?.classList.contains('active');
   if (!topSeen.ids || onPage) { topMarkSeen(ids); return; } // first run / already looking: nothing to flag

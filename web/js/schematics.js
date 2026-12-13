@@ -72,15 +72,18 @@ function renderSchRows() {
   } else {
     schState.rows.sort((a, b) => safeInt(b.viewed) - safeInt(a.viewed)); // most-viewed default
   }
-  // pinned float to the top only in the default order
-  // ...then the community schematics waiting for review, then the rest
+  // pinned float to the top only in the default order, under their own foldable header
+  // ...then the community schematics waiting for review (same kind of header), then the rest
   schState.group = null;
+  schState.pinGroup = null;
   if (!schState.sortField) {
     const pin = (s) => schState.pinned.has(String(s.id ?? s.schematic_id ?? ''));
     const pins = schState.rows.filter((s) => pin(s));
     const rev = schState.rows.filter((s) => !pin(s) && s.reviewItem);
-    if (rev.length && !$('#sch-review-only').checked) schState.group = { at: pins.length, n: rev.length, folded: schReviewFolded() };
-    schState.rows = [...pins, ...(schState.group && schState.group.folded ? [] : rev),
+    if (pins.length && !$('#sch-pinned-only').checked) schState.pinGroup = { n: pins.length, rows: pins, folded: schFolded(SCH_PIN_FOLD) };
+    const pinsShown = schState.pinGroup && schState.pinGroup.folded ? [] : pins;
+    if (rev.length && !$('#sch-review-only').checked) schState.group = { at: pinsShown.length, n: rev.length, folded: schReviewFolded() };
+    schState.rows = [...pinsShown, ...(schState.group && schState.group.folded ? [] : rev),
       ...schState.rows.filter((s) => !pin(s) && !s.reviewItem)];
   }
   const cards = schState.view === 'cards';
@@ -100,9 +103,15 @@ function renderSchRows() {
     if (schState.group && withModels.length) {
       let at = withModels.findIndex(([s]) => s.reviewItem);
       if (at < 0) at = withModels.filter(([s]) => schState.pinned.has(String(s.id ?? ''))).length;
-      cardsHtml.splice(at, 0, `<div class="sch-group-card${schState.group.folded ? ' is-folded' : ''}" data-groupfold role="button" tabindex="0">${schGroupInner(schState.group.n)}</div>`);
+      cardsHtml.splice(at, 0, `<div class="sch-group-card${schState.group.folded ? ' is-folded' : ''}" data-groupfold="review" role="button" tabindex="0">${schGroupInner(schState.group.n)}</div>`);
     }
-    $('#sch-cards').innerHTML = withModels.length
+    // the Pinned header counts the pins this grid can show (it only has schematics with models)
+    const pinCards = schState.pinGroup && schState.modelIds
+      ? schState.pinGroup.rows.filter((s) => schState.modelIds.has(String(s.id ?? s.schematic_id ?? ''))).length : 0;
+    if (pinCards) {
+      cardsHtml.unshift(`<div class="sch-group-card sch-group-pin${schState.pinGroup.folded ? ' is-folded' : ''}" data-groupfold="pin" role="button" tabindex="0">${schPinGroupInner(pinCards)}</div>`);
+    }
+    $('#sch-cards').innerHTML = cardsHtml.length
       ? cardsHtml.join('')
       : `<div class="empty-state sch-cards-empty">${schState.modelIds
           ? 'No 3D models among these schematics — switch to list view to see them all.'
@@ -112,8 +121,13 @@ function renderSchRows() {
     const html = schState.rows.map(schRowHtml);
     if (schState.group) {
       const cols = $('#sch-head').children.length;
-      html.splice(schState.group.at, 0, `<tr class="sch-group-row${schState.group.folded ? ' is-folded' : ''}" data-groupfold role="button" tabindex="0"
+      html.splice(schState.group.at, 0, `<tr class="sch-group-row${schState.group.folded ? ' is-folded' : ''}" data-groupfold="review" role="button" tabindex="0"
         title="${schState.group.folded ? 'Show' : 'Fold away'} the community schematics waiting for review"><td colspan="${cols}">${schGroupInner(schState.group.n)}</td></tr>`);
+    }
+    if (schState.pinGroup) {
+      const cols = $('#sch-head').children.length;
+      html.unshift(`<tr class="sch-group-row sch-group-pin${schState.pinGroup.folded ? ' is-folded' : ''}" data-groupfold="pin" role="button" tabindex="0"
+        title="${schState.pinGroup.folded ? 'Show' : 'Fold away'} your pinned schematics"><td colspan="${cols}">${schPinGroupInner(schState.pinGroup.n)}</td></tr>`);
     }
     $('#sch-body').innerHTML = html.join('');
     // no community rows showing (folded / filtered out) — drop the empty Community column
@@ -305,7 +319,14 @@ function schCommCell(i) {
 
 // the Community review group: one foldable header row over the review rows (default order)
 const SCH_REVIEW_FOLD = 'sch_review_folded';
-const schReviewFolded = () => { try { return localStorage.getItem(SCH_REVIEW_FOLD) === '1'; } catch (_) { return false; } };
+const SCH_PIN_FOLD = 'sch_pinned_folded'; // the Pinned header above it folds the same way
+const schFolded = (key) => { try { return localStorage.getItem(key) === '1'; } catch (_) { return false; } };
+const schReviewFolded = () => schFolded(SCH_REVIEW_FOLD);
+function schPinGroupInner(n) {
+  return `<i class="fa-solid fa-caret-down sch-group-caret"></i><i class="fa-solid fa-thumbtack"></i>
+    Pinned <span class="sch-group-n">${n} pinned schematic${n === 1 ? '' : 's'}</span>
+    <span class="sch-group-hint">your pins follow your account — click a pin to unpin</span>`;
+}
 function schGroupInner(n) {
   const todo = schReviewTodo(schReview && schReview.items).length;
   return `<i class="fa-solid fa-caret-down sch-group-caret"></i><i class="fa-solid fa-user-check"></i>
@@ -1540,14 +1561,15 @@ function initSchematics() {
     const schem = schState.rows[safeInt(row.dataset.idx)];
     if (schem && row.dataset.id) openSchematicPage(row.dataset.id, schem.name);
   };
-  // the Community review header (table row / card strip) folds the review rows away
-  const schToggleGroup = () => {
-    try { localStorage.setItem(SCH_REVIEW_FOLD, schReviewFolded() ? '0' : '1'); } catch (_) {}
+  // the Pinned / Community review headers (table row / card strip) fold their rows away
+  const schToggleGroup = (g) => {
+    const key = g.dataset.groupfold === 'pin' ? SCH_PIN_FOLD : SCH_REVIEW_FOLD;
+    try { localStorage.setItem(key, schFolded(key) ? '0' : '1'); } catch (_) {}
     renderSchRows();
   };
   ['#sch-body', '#sch-cards'].forEach((sel) => {
-    $(sel).addEventListener('click', (e) => { if (e.target.closest('[data-groupfold]')) { schToggleGroup(); return; } schListClick(e); });
-    $(sel).addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-groupfold]')) { e.preventDefault(); schToggleGroup(); } });
+    $(sel).addEventListener('click', (e) => { const g = e.target.closest('[data-groupfold]'); if (g) { schToggleGroup(g); return; } schListClick(e); });
+    $(sel).addEventListener('keydown', (e) => { const g = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-groupfold]'); if (g) { e.preventDefault(); schToggleGroup(g); } });
   });
 
   // list/cards toggle — same icon pair as Lab and Factories

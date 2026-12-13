@@ -711,16 +711,19 @@ function sbFixNoteHtml(note) {
 }
 
 // the submitter's note on an unverified submission — theirs to add / edit right on
-// the schematic page (api action=note); everyone else just reads it
+// the schematic page (api action=note); everyone else just reads it. On a correction
+// the same line carries the diff summary (sbFixDiffNote fills .sb-vb-diff)
 function sbNoteBlock(st) {
   const note = st.note || (st.fixes && st.fixes.note) || '';
-  const icon = st.fixes ? 'fa-wrench' : 'fa-comment';
-  const label = st.fixes ? 'What it fixes' : 'Note from the submitter';
-  if (!st.mine) return note ? `<div class="sb-vb-note"><i class="fa-solid ${icon}"></i> ${label}: “${escapeHtml(note)}”</div>` : (st.fixes ? sbFixNoteHtml('') : '');
-  return `<div id="scd-note-view" class="sb-vb-note">${note
-      ? `<i class="fa-solid ${icon}"></i> ${label}: “${escapeHtml(note)}”`
-      : `<span class="stat_off">${st.fixes ? 'Say what this fixes so reviewers know what to check' : 'Add a note for reviewers — what to check, anything the proof doesn’t show'}</span>`}
-      <a role="button" id="scd-note-edit" class="sb-vb-noteedit"><i class="fa-solid fa-pen"></i> ${note ? 'Edit' : 'Add note'}</a></div>
+  const quote = note ? `<span class="sb-vb-notelabel">${st.fixes ? 'Fixes' : 'Note'}:</span> “${escapeHtml(note)}”` : '';
+  const diff = ''; // the change count lives on the meta line (sbFixDiffNote)
+  if (!st.mine) {
+    return note || st.fixes
+      ? `<div class="sb-vb-note">${quote || '<span class="stat_off">No note — check the proof against the original</span>'}${diff}</div>` : '';
+  }
+  return `<div id="scd-note-view" class="sb-vb-note">${quote
+      || `<span class="stat_off">${st.fixes ? 'Say what this fixes so reviewers know what to check' : 'Add a note for reviewers — what to check, anything the proof doesn’t show'}</span>`}
+      <a role="button" id="scd-note-edit" class="sb-vb-noteedit"><i class="fa-solid fa-pen"></i> ${note ? 'Edit' : 'Add note'}</a>${diff}</div>
     <div id="scd-noteform" class="sb-flagform" hidden>
       <input id="scd-note-input" class="filter-input" maxlength="300" value="${escapeHtml(note)}"
         placeholder="${st.fixes ? 'What does this fix? e.g. Reactive Gas is 45 units, not 40' : 'A note for reviewers — e.g. drops from the Krayt quest, proof is page 2'}">
@@ -806,7 +809,8 @@ async function sbRenderVerifyBar(schematicId, isCommunity) {
     if (mys) {
       mys.hidden = true;
     }
-    bar.className = 'sb-verifybar scd-community-full'; // keep the full-width/margin class
+    // keep the full-width/margin class; the rail takes the list's kind colour (blue fix / purple missing)
+    bar.className = `sb-verifybar scd-community-full${st.fixes ? '' : ' sb-missing'}`;
     // hoverable zoom affordance on each proof thumb — clearly clickable
     const shots = (st.screenshots || []).map((u) =>
       `<span class="sb-shotthumb" data-shotview="${escapeHtml(u)}"
@@ -829,20 +833,26 @@ async function sbRenderVerifyBar(schematicId, isCommunity) {
         : '')
       // a rep-gated reviewer can fix the flagged issues and take the schematic over
       // in place, so a mistaken submission the author never fixes doesn't just rot
-      + (st.can_fix ? `<button id="scd-fixtakeover" class="btn btn-sm btn-accent" data-sid="${schematicId}"
+      // (secondary when Approve now follows — only the right-most action is red)
+      + (st.can_fix ? `<button id="scd-fixtakeover" class="btn btn-sm ${st.admin ? 'btn-outline-secondary' : 'btn-accent'}" data-sid="${schematicId}"
              title="Open it in the builder prefilled, fix the flagged issues, and take it over — it re-verifies from scratch under your name (the original author stays credited)."><i class="fa-solid fa-wrench"></i> Fix &amp; take over</button>`
         : (st.fix_rep_needed && !st.mine && (st.flags || []).length ? `<span class="sb-vb-locknote stat_off" title="Fixing a flagged schematic unlocks at reputation ${st.fix_rep_needed} — you're at ${Math.floor(st.my_rep || 0)}. Rep grows as you use the tracker.">Fix unlocks at rep ${st.fix_rep_needed}</span>` : ''))
       // admin override: verify outright, no votes needed (Dustin's desktop)
       // (the red action stays right-most)
       + (st.admin ? `<button id="scd-approve" class="btn btn-sm btn-accent"
              title="Admin override — verify this schematic right now, without waiting for community confirmations"><i class="fa-solid fa-user-shield"></i> Approve now</button>` : '');
+    // header: what it is (+ the why in its tooltip) · one meta line · note + diff line
+    const why = st.fixes ? 'Verifying it replaces that schematic’s data in place'
+      : 'A schematic the tracker didn’t have — verifying it adds it for everyone';
+    const by = st.mine ? 'by you'
+      : st.submitter ? `by ${escapeHtml(st.submitter)}${st.inherited_from ? ` (originally by ${escapeHtml(st.inherited_from)})` : ''}` : '';
     bar.innerHTML = `${shots ? `<div class="sb-vb-shots">${shots}</div>` : ''}
       <div class="sb-vb-info">
-        <div class="sb-vb-title"><i class="fa-solid ${st.fixes ? 'fa-wrench' : 'fa-plus'}"></i> ${st.fixes ? 'Community correction' : 'Missing schematic'}
+        <div class="sb-vb-title" title="${why}" aria-description="${why}"><i class="fa-solid ${st.fixes ? 'fa-wrench' : 'fa-plus'}"></i>
+          <span class="sb-vb-what">${st.fixes ? `Correction to <a role="button" data-openfix="${st.fixes.id}" data-fixname="${escapeHtml(st.fixes.name)}">${escapeHtml(st.fixes.name)}</a>` : 'Missing schematic'}</span>
           <span class="sb-vb-chip" title="Unconfirmed schematics return to draft after 30 days, ready to fix and resubmit">unverified</span></div>
-        <div class="sb-vb-sub">${st.fixes ? `fixes <a role="button" data-openfix="${st.fixes.id}" data-fixname="${escapeHtml(st.fixes.name)}">${escapeHtml(st.fixes.name)}</a> — verifying it REPLACES that schematic's data in place · ` : ''}${st.votes} of ${st.needed} confirmations · 30 days to verify${st.mine
-          ? ' · yours — others must confirm it'
-          : st.submitter ? ` · ${st.inherited_from ? `originally by ${escapeHtml(st.inherited_from)} · corrected & maintained by ${escapeHtml(st.submitter)}` : `submitted by ${escapeHtml(st.submitter)}`}` : ''}</div>
+        <div class="sb-vb-sub">${[by, (() => { const t = `${st.votes} of ${st.needed} confirmations${st.mine ? ' from others' : ''}`; // the bars say it; the words are the hover
+          return `<span class="sb-vb-votes" role="img" title="${t}" aria-label="${t}">${'<i class="on"></i>'.repeat(Math.min(st.votes, st.needed))}${'<i></i>'.repeat(Math.max(0, st.needed - st.votes))}</span>`; })()].filter(Boolean).join(' · ')}${st.fixes ? '<span class="sb-vb-diff"></span>' : ''}</div>
         ${sbNoteBlock(st)}
       </div>
       <div class="sb-vb-actions">${actions}</div>
@@ -862,15 +872,20 @@ async function sbRenderVerifyBar(schematicId, isCommunity) {
   bar.hidden = false;
 }
 
-// under the correction's title: how many changes vs the original are highlighted below
+// after the correction's note: how many changes vs the original are highlighted below
+// (marks the page once per loaded schematic — bar re-renders after a vote or note reuse it)
+let sbFixDiffRun = null;
 async function sbFixDiffNote(bar, fixes, sid) {
-  const n = await scdShowFixDiff(fixes.id, sid);
+  if (!sbFixDiffRun || sbFixDiffRun.schem !== scdState.schematic) {
+    sbFixDiffRun = { schem: scdState.schematic, p: scdShowFixDiff(fixes.id, sid) };
+  }
+  const n = await sbFixDiffRun.p;
   if (String(bar.dataset.sid) !== String(sid)) return;
-  const info = bar.querySelector('.sb-vb-info');
-  if (!info || n < 0) return;
-  info.insertAdjacentHTML('beforeend', n
-    ? `<div class="sb-vb-diff"><span class="scd-chg">${n} change${n === 1 ? '' : 's'}</span> from the original ${n === 1 ? 'is' : 'are'} highlighted below — check ${n === 1 ? 'it' : 'them'} against the proof</div>`
-    : `<div class="sb-vb-diff stat_off">No recipe differences from ${escapeHtml(fixes.name)} — the proof should show what it fixes</div>`);
+  const slot = bar.querySelector('.sb-vb-diff');
+  if (!slot || n < 0) return;
+  slot.innerHTML = n
+    ? ` · <span class="sb-vb-diffchg scd-chg" title="Highlighted in yellow below — check ${n === 1 ? 'it' : 'them'} against the proof">${n} change${n === 1 ? '' : 's'}</span>`
+    : ` · <span class="stat_off">No recipe differences from ${escapeHtml(fixes.name)} — the proof should show what it fixes</span>`;
 }
 
 // ---- wiring ----

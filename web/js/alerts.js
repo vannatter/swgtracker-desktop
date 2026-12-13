@@ -487,15 +487,11 @@ async function alertsPoll() {
     localStorage.setItem('al-last-hit', alState.lastHitId);
   }
   if (!fresh.length) return;
-  for (const h of fresh.slice(0, 3)) {
-    if (h.rule_feed === 'gone') api().notify(`Despawned: ${h.resource_name}`, 'A resource you were watching has left spawn');
-    else if (h.rule_feed === 'upgrade') api().notify(`Upgrade spawned: ${h.resource_name}`, h.detail || 'A spawn beats what you have for one of your schematics');
-    else if (h.rule_feed === 'soon') api().notify(`Despawning soon: ${h.resource_name}`, 'It has been in spawn a while — most resources despawn 7–20 days after spawning');
-    else api().notify(`Spawn alert: ${h.resource_name}`, h.detail || h.rule_name || 'matching spawn');
-  }
-  if (fresh.length > 3) {
-    api().notify('Spawn alerts', `${fresh.length - 3} more matching spawns — open Spawn Alerts`);
-  }
+  // No api().notify here (perf 2026-12-13: every hit was noticed twice). The shell's
+  // src/core/alert_poller.py owns desktop notices — it fires one for every new
+  // non-backfill hit, whatever the feed. This poll only updates the app (toast, nag
+  // bar, list). The per-feed wording (Despawned / Upgrade spawned / Despawning soon)
+  // could move into alert_poller.py with a future shell release.
   toast(`${fresh.length} spawn alert${fresh.length > 1 ? 's' : ''} — see Spawn Alerts`);
   if (loadedPages.has('alerts')) loadAlerts();
 }

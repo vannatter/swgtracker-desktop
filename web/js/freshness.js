@@ -12,7 +12,7 @@ const FRESH_SPAWN_H = 3;      // the feed normally lands well inside this
 const FRESH_PRICE_H = 36;     // the guide rebuilds nightly
 const FRESH_DOWN_H = 12;      // this far behind, SWGAide is likely down — offer Add resource
 const FRESH_POLL_MS = 10 * 60 * 1000;
-const freshState = { spawn: null, price: null, now: 0 };
+const freshState = { spawn: null, price: null, now: 0, at: 0 }; // at: when status.php last answered (local ms)
 
 const freshAgeH = (ts) => (ts ? (Date.now() / 1000 - ts) / 3600 : 0);
 function freshAgeText(ts) {
@@ -28,7 +28,18 @@ async function freshCheck() {
   if (!res || !res.ok || !res.data) return;
   freshState.spawn = safeInt(res.data.spawn_feed_at) || null;
   freshState.price = safeInt(res.data.price_guide_at) || null;
+  freshState.at = Date.now();
   freshRender();
+}
+
+// perf 2026-12-13: the sidebar sweep (topSpawnsSweep) reads spawn_feed_at from here
+// instead of its own status.php call — reuse an answer younger than maxAgeMs, and
+// share one in-flight request
+let freshInflight = null;
+function freshEnsure(maxAgeMs) {
+  if (freshState.at && Date.now() - freshState.at < maxAgeMs) return Promise.resolve();
+  if (!freshInflight) freshInflight = freshCheck().finally(() => { freshInflight = null; });
+  return freshInflight;
 }
 
 function freshRender() {
@@ -61,7 +72,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try { localStorage.setItem('fresh-hidden', String(freshState.spawn || 0)); } catch (_) { /* hides for this session only */ }
     $('#fresh-bar').hidden = true;
   });
-  setTimeout(freshCheck, 8000);           // after boot's own requests
-  setInterval(freshCheck, FRESH_POLL_MS);
+  setTimeout(() => freshEnsure(60 * 1000), 8000); // after boot's own requests (the boot sweep may have asked already)
+  // 0.6 × the period: this and the 10-min sidebar sweep share one status.php call per period
+  setInterval(() => { if (!document.hidden) freshEnsure(FRESH_POLL_MS * 0.6); }, FRESH_POLL_MS);
   setInterval(freshRender, 60 * 1000);    // the age text keeps counting between checks
 });

@@ -35,8 +35,11 @@ const MM_CATS = {
 const MM_CAT_ORDER = ['sale', 'purchase', 'banktip', 'factory', 'factory-ingredients', 'structure', 'guild', 'isd', 'other', 'archived'];
 
 let mmInvIndex = null;   // { at, has(name) } — see loadMail
+// perf 2026-12-13: the 10 s poll asks the server's pending list only when the local
+// monitor's upload counters moved, or every 2 min (the cron parsing what's pending)
+const mmPend = { ids: new Set(), at: 0, key: null, sig: '' };
 
-async function loadMail() {
+async function loadMail(poll = false) {
   if (typeof isdLoadStrip === 'function') isdLoadStrip(); // one line linking the Survey Droid page (js/isd.js) — hidden unless you have reports
   let state = null;
   try {
@@ -63,18 +66,28 @@ async function loadMail() {
 
   // server-side "uploaded but the cron hasn't parsed it yet" set — those rows get
   // a processing badge until the next cron pass (best-effort; ignore on old shells)
-  let pendingIds = new Set();
-  try {
-    const pres = await apiFetch('GET', 'api/mail.php', { params: { action: 'pending' } });
-    if (pres.ok && pres.data && Array.isArray(pres.data.pending)) pendingIds = new Set(pres.data.pending);
-  } catch (_) { /* badge just doesn't show */ }
+  const upKey = state ? `${state.uploaded}:${state.total}` : null;
+  if (!poll || (upKey !== null && upKey !== mmPend.key) || Date.now() - mmPend.at >= 2 * 60 * 1000) {
+    try {
+      const pres = await apiFetch('GET', 'api/mail.php', { params: { action: 'pending' } });
+      if (pres.ok && pres.data && Array.isArray(pres.data.pending)) {
+        const sig = pres.data.pending.map(String).sort().join(',');
+        if (sig !== mmPend.sig) { mmPend.sig = sig; mmInvIndex = null; } // parsed sales: re-check names too
+        mmPend.ids = new Set(pres.data.pending);
+      }
+    } catch (_) { /* badge just doesn't show */ }
+    mmPend.at = Date.now();
+    mmPend.key = upKey;
+  }
+  const pendingIds = mmPend.ids;
 
   // known inventory types — sale items already tracked show a check, not a button
   // (null = lookup failed: keep the buttons, the server dedupes adds anyway)
   // An item's extra names and word buckets count too — merged-away names shouldn't
-  // come back as + buttons (Veizyr). Cached a minute; this page polls every 10s.
+  // come back as + buttons (Veizyr). Cached 5 min (perf 2026-12-13; was 1) or until
+  // the pending list changes; this page polls every 10s.
   let invNames = null;
-  if (mmInvIndex && Date.now() - mmInvIndex.at < 60000) invNames = mmInvIndex;
+  if (mmInvIndex && Date.now() - mmInvIndex.at < 5 * 60 * 1000) invNames = mmInvIndex;
   else {
     try {
       const res = await invFetchAll({});
@@ -177,8 +190,10 @@ async function loadMail() {
   // keep polling while the page is on screen — uploads land whether or not
   // this page (or the monitor) was running when it first rendered
   clearTimeout(mmState.pollTimer);
-  mmState.pollTimer = setTimeout(() => {
-    if ($('#page-monitor').classList.contains('active')) loadMail();
+  mmState.pollTimer = setTimeout(function mmTick() {
+    if (!$('#page-monitor').classList.contains('active')) return;
+    if (document.hidden) { mmState.pollTimer = setTimeout(mmTick, 10000); return; } // minimized: wait, don't fetch (perf 2026-12-13)
+    loadMail(true);
   }, 10000);
 }
 

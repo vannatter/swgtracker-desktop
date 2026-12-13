@@ -6707,3 +6707,7 @@ td.ex-actions { white-space: nowrap; }
   background: rgba(233, 180, 69, .07); border: 1px solid rgba(233, 180, 69, .35);
   color: var(--text-hover); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .sch-no-comm .sch-comm-col, .sch-no-comm .sch-comm { display: none; }
+
+/* a live count (Schematics' review count, Top Spawns…) wins over the NEW/UPDATED flag:
+   both squeezed the name to "Sche…" and pushed the count off the right edge (Dustin) */
+.nav-item:has(.nav-pill:not(.nav-flag):not([hidden])) .nav-pill.nav-flag { display: none; }

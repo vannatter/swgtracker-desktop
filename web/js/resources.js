@@ -539,7 +539,7 @@ function initResCols() {
 // widens to 'all' (despawned bests matter), plain browsing stays 'active'.
 function effectiveStatus() {
   if (resState.statusFilter) return resState.statusFilter;
-  const hasFilters = $('#res-search').value.trim() || resState.filters.length || $('#res-category').value;
+  const hasFilters = resNameTerm() || resState.filters.length || $('#res-category').value;
   return hasFilters ? 'all' : 'active';
 }
 
@@ -586,6 +586,14 @@ function absorbTypedTokens() {
   }
   if (changed) $('#res-search').value = text.replace(/\s+/g, ' ').trim();
   return $('#res-search').value.trim();
+}
+
+// The name term actually searched. Under 2 characters the server matches nothing
+// (includes/resource_search.php on the site), so a lone letter isn't sent: the list
+// stays as an empty box shows it instead of flashing empty.
+function resNameTerm(text) {
+  const t = String(text ?? $('#res-search').value).trim();
+  return [...t].length >= 2 ? t : '';
 }
 
 // the list header — Home's Recent Spawns reuses it (sort arrows stay the page's)
@@ -765,7 +773,8 @@ async function loadResources() {
 
   // name box (minus any typed filter syntax) + the structured filter tokens,
   // space-joined into the one `search` param the server parses.
-  const nameText = absorbTypedTokens();
+  const nameText = resNameTerm(absorbTypedTokens());
+  resState.sentName = nameText; // the typeahead skips keystrokes that don't change it
   const tokens = resState.filters.map(filterToken).filter(Boolean);
   const search = [nameText, ...tokens].join(' ').trim();
   renderResPills();
@@ -835,7 +844,7 @@ async function loadResources() {
       const st = effectiveStatus();
       if (st === 'active') rows = rows.filter((r) => String(r.status ?? '0') === '1');
       else if (st === 'inactive') rows = rows.filter((r) => String(r.status ?? '0') !== '1');
-      const q = $('#res-search').value.trim().toLowerCase();
+      const q = resNameTerm().toLowerCase();
       if (q) rows = rows.filter((r) => String(r.name || '').toLowerCase().includes(q)
         || String(r.type_name || '').toLowerCase().includes(q));
     }
@@ -860,7 +869,7 @@ async function loadResources() {
   // recycled canonical rows (Homogenized Milk & co) are permanently "active"
   // so pickers can offer them, but they're not spawns — keep them out of the
   // browse list unless the user searches by name (same rule as the website)
-  if (!$('#res-search').value.trim()) {
+  if (!resNameTerm()) {
     rows = rows.filter((r) => !RES_RECYCLED_CODES.has(String(r.type_code)));
   }
   resState.lastRows = rows; // the waypoints→note export scopes to what's on screen
@@ -896,7 +905,7 @@ function renderResPills() {
   const wrap = $('#res-filter-pills');
   if (!wrap) return;
   const pills = [];
-  const nameText = $('#res-search').value.trim();
+  const nameText = resNameTerm();
   if (nameText) pills.push(resPillHtml(`Name: ${nameText}`, 'search'));
   const planet = $('#res-planet').value;
   if (planet) pills.push(resPillHtml(planet, 'planet'));
@@ -1320,6 +1329,8 @@ function initResources() {
   let resSearchTimer = null;
   $('#res-search').addEventListener('input', () => {
     clearTimeout(resSearchTimer);
+    // a lone letter (or a trailing space) searches the same as before: nothing to fetch
+    if (resNameTerm() === (resState.sentName || '')) return;
     resSearchTimer = setTimeout(() => { resState.page = 1; loadResources(); }, 300);
   });
   $('#res-search').addEventListener('keydown', (e) => {

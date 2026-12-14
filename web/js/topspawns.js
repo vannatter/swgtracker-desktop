@@ -343,7 +343,12 @@ function initTopSpawns() {
   let searchTimer = null;
   $('#top-search').addEventListener('input', () => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => { topState.search = $('#top-search').value.trim(); loadTopSpawns(true); }, 300);
+    // under 2 characters the server matches nothing (includes/resource_search.php on the
+    // site), so a lone letter searches nothing: the board stays as an empty box shows it
+    const raw = $('#top-search').value.trim();
+    const q = [...raw].length >= 2 ? raw : '';
+    if (q === topState.search) return;
+    searchTimer = setTimeout(() => { topState.search = q; loadTopSpawns(true); }, 300);
   });
   $('#top-category').addEventListener('change', () => { topState.category = $('#top-category').value; loadTopSpawns(true); });
   $('#top-rank').addEventListener('change', () => { topState.rank = $('#top-rank').value; loadTopSpawns(true); });

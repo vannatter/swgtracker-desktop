@@ -17,9 +17,13 @@ function pgcCount(d) {
   return d ? (d.needs || []).length + (d.odd || []).length : 0;
 }
 
-async function pgcLoad() {
+// maxAge: reuse a review read that recent (the Sales visit hook — it took 0.4–0.9 s
+// every visit); any write voids it (shared.js visitFresh), pgcMark always re-reads
+async function pgcLoad(maxAge = 0) {
+  if (maxAge && visitFresh('pgcheck', maxAge)) return;
   let res;
   try { res = await apiFetch('GET', 'api/price_guide.php', { params: { review: 1 } }); } catch (_) { return; }
+  if (res.ok) visitMark('pgcheck');
   // older sites have no review — the button and card just stay hidden
   // (and a seller who left the Price Guide has nothing to answer)
   pgcState.data = res.ok && res.data && Array.isArray(res.data.needs) && !res.data.optout ? res.data : null;
@@ -135,5 +139,5 @@ function initPgCheck() {
     try { data = JSON.parse(b.dataset.pgcmark); } catch (_) { return; }
     pgcMark(data);
   });
-  document.addEventListener('page:show', (e) => { if (e.detail?.key === 'sales') pgcLoad(); });
+  document.addEventListener('page:show', (e) => { if (e.detail?.key === 'sales') pgcLoad(2 * 60 * 1000); });
 }

@@ -287,7 +287,7 @@ async function loadHome(force = false) {
   }
   if (want('glance') && !l.glanceHidden.has('review')) {
     // community schematics / corrections awaiting verification (same queue as Schematics → Review)
-    jobs.push(apiFetch('GET', 'api/user_schematics.php', { params: { action: 'review' } })
+    jobs.push(apiGetShared('api/user_schematics.php', { action: 'review' }) // one read with the sidebar sweep's (shared.js)
       .then((r) => { homeState.review = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : null; })
       .catch(() => { homeState.review = null; }));
   }
@@ -297,7 +297,7 @@ async function loadHome(force = false) {
       .catch((e) => { homeState.spawns = null; homeState.spawnsErr = String(e); }));
   }
   if (want('announce')) {
-    jobs.push(apiFetch('GET', 'api/alerts.php')
+    jobs.push(apiGetShared('api/alerts.php') // the alerts poll reuses this answer at boot (alerts.js)
       .then((r) => { homeState.ann = r.ok ? (r.data && r.data.announcements) : null; homeState.annErr = r.ok ? null : (r.error || 'failed to load'); })
       .catch((e) => { homeState.ann = null; homeState.annErr = String(e); }));
   }
@@ -707,6 +707,12 @@ async function homeWidgetFetch(w) {
 // the stockpile rows, fetched once per load for the picker and the widget
 async function homeStockpileRows() {
   if (homeState.stkRows) return homeState.stkRows;
+  // the app-wide stockpile sync (boot, every Stockpile visit) already holds every row —
+  // wait for one in flight, reuse one that's fresh, fetch only otherwise
+  if (typeof stkSyncP !== 'undefined') {
+    if (stkSyncP) { try { await stkSyncP; } catch (_) { /* fall through to a fetch */ } }
+    if (stkSyncedAt && Date.now() - stkSyncedAt < HOME_TTL) { homeState.stkRows = stkState.items; return homeState.stkRows; }
+  }
   const r = await apiFetch('GET', 'api/stockpile.php', { params: { perpage: 500, page: 1 } });
   homeState.stkRows = (r.ok && r.data && r.data.results) || [];
   return homeState.stkRows;

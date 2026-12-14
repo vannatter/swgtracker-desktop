@@ -248,7 +248,7 @@ async function resEnsureCatTree() {
   if (resState.catTree) return resState.catTree;
   let flat = null; let types = [];
   try {
-    const res = await api().get_categories();
+    const res = await getCategories(); // shared copy (shared.js)
     flat = res.ok ? (res.data && res.data.resource_tree_flat) : null;
     types = (res.ok && res.data && res.data.resource_types) || [];
   } catch (_) { /* offline */ }
@@ -634,7 +634,7 @@ const typeNameByCode = new Map(); // leaf type code -> "Gravitonic Fiberplast"
 async function fetchCategoryNodes(includeTypes = false) {
   let flat;
   try {
-    const res = await api().get_categories();
+    const res = await getCategories(); // shared copy (shared.js) — was fetched per caller, 4× at boot
     flat = res.ok ? (res.data?.resource_tree_flat || []) : null;
     (res.ok ? (res.data?.resource_types || []) : [])
       .forEach((t) => typeNameByCode.set(t.resource_code, t.resource_name || ''));

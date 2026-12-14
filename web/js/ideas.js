@@ -269,8 +269,11 @@ async function ideaShipSavePrefs() {
   ideaShipPrefs = res.data.prefs || { shipped: el.checked };
 }
 
-// first check a little after launch (past the boot rush, behind Sales Alerts), then every 30
-setTimeout(() => { ideaShipSweep(); setInterval(ideaShipSweep, IDEA_SHIP_POLL_MS); }, 150 * 1000);
+// first check a little after launch (past the boot rush, behind Sales Alerts), then every 30 —
+// shared clock (shared.js bgSweep): skipped while hidden (a shipped note lands when you're
+// back), and off entirely if the account turned shipped-idea notes off
+bgSweep('ideas-shipped', ideaShipSweep, { first: 150 * 1000, every: IDEA_SHIP_POLL_MS,
+  inUse: () => !ideaShipPrefs || !!ideaShipPrefs.shipped });
 
 function ideaOpenDialog(it = null) {
   if (!ideaState.me.signed_in) { toast('Add your user key in Settings to post ideas', false); return; }

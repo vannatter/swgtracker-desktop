@@ -51,7 +51,7 @@ async function facStkTree() {
   if (facStk.tree) return facStk.tree;
   let flat = [];
   try {
-    const res = await apiFetch('GET', 'api/categories.php');
+    const res = await getCategories(); // shared copy (shared.js)
     flat = (res.ok && res.data && res.data.resource_tree_flat) || [];
   } catch (_) { /* offline */ }
   if (!flat.length) return null;

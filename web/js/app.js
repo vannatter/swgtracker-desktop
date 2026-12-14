@@ -340,8 +340,9 @@ function showPage(key, opts = {}) {
   // live-state pages reload on every visit, not just the first — mail uploads
   // and cron inventory depletion both move underneath a cached render
   const ALWAYS_RELOAD = new Set(['monitor', 'isd', 'inventory', 'characters', 'home', 'shop']); // shop: live stats each visit // home throttles itself (5 min)
-  if (PAGE_LOADERS[key] && (!loadedPages.has(key) || ALWAYS_RELOAD.has(key))) {
+  if (PAGE_LOADERS[key] && (!loadedPages.has(key) || (ALWAYS_RELOAD.has(key) && !pageVisitFresh(key)))) {
     loadedPages.add(key);
+    if (RELOAD_REUSE_MS[key]) visitMark('page:' + key);
     PAGE_LOADERS[key]();
   }
   // Clicking the Laboratory nav always returns to the experiments list, even if you
@@ -349,6 +350,17 @@ function showPage(key, opts = {}) {
   if (key === 'lab' && !opts.internal && loadedPages.has('lab') && typeof labShowView === 'function') {
     labShowView('home');
   }
+}
+
+// perf 2026-12-14: a revisit inside this window re-shows the page as it was instead of
+// re-reading it — unless anything was written since (any POST/PUT/DELETE or bridge
+// update voids it, shared.js visitFresh) or, for Shop, the shortlist changed.
+// Refresh buttons always reload. monitor/isd stay live; home has its own 5-min TTL.
+const RELOAD_REUSE_MS = { inventory: 90 * 1000, characters: 90 * 1000, shop: 90 * 1000 };
+function pageVisitFresh(key) {
+  if (!RELOAD_REUSE_MS[key] || !visitFresh('page:' + key, RELOAD_REUSE_MS[key])) return false;
+  if (key === 'shop' && (typeof shopState === 'undefined' || shopState.dirty)) return false;
+  return true;
 }
 
 // ---- Minimum supported shell ----
@@ -1151,11 +1163,13 @@ function hideKeyGate() {
 }
 
 // True when the saved key works. Uses the cheapest authenticated call.
+// perf 2026-12-14: asks for the stockpile's first page at the sync's size, so the
+// stockpile sync that follows a good key reuses it instead of fetching it again
 async function apiKeyWorks() {
   let res;
-  try { res = await api().get_stockpile({ page: 1, perpage: 1 }); }
+  try { res = await api().get_stockpile({ page: 1, perpage: 500 }); }
   catch (e) { res = { ok: false, error: String(e) }; }
-  if (res.ok) return true;
+  if (res.ok) { if (typeof stkPage1Stash === 'function') stkPage1Stash(res); return true; }
   if (isAuthError(res.error)) return false;
   return true; // offline/other errors shouldn't lock the app
 }
@@ -1327,7 +1341,7 @@ function startData() {
   setInterval(() => navAttnTick(false), NAV_ATTN_MS);
   window.addEventListener('focus', () => navAttnTick(true));
   document.addEventListener('visibilitychange', () => navAttnTick(true));
-  pinsSync(true); // pins follow the account (shared.js) — again whenever the window comes back
+  pinsSync(true); // pins follow the account (shared.js) — again when the window comes back, ≤ every 10 min
   window.addEventListener('focus', () => pinsSync());
   showBuildId();
   checkForUpdate();

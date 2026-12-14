@@ -54,5 +54,9 @@ async function insaSavePrefs() {
   if (next.stockout || next.quiet || next.heating) setTimeout(insaSweep, 5000);
 }
 
-// first check two minutes after launch (past the boot rush), then every 30
-setTimeout(() => { insaSweep(); setInterval(insaSweep, INSA_POLL_MS); }, 2 * 60 * 1000);
+// first check two minutes after launch (past the boot rush), then every 30 — on the
+// shared clock (shared.js bgSweep, perf 2026-12-14): not while the window is hidden
+// (day-scale nudges; a due one lands when you come back), and not at all once the
+// server says every switch is off (turning one on in Settings checks right away)
+bgSweep('sales-alerts', insaSweep, { first: 2 * 60 * 1000, every: INSA_POLL_MS,
+  inUse: () => !insaPrefs || !!(insaPrefs.stockout || insaPrefs.quiet || insaPrefs.heating) });

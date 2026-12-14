@@ -53,6 +53,7 @@ async function loadRestock() {
   }
   rrState.loading = false;
   $('#rr-loading').hidden = true;
+  if (res.ok && res.data) visitMark('restock');
   if (!res.ok || !res.data) {
     $('#rr-body').innerHTML = '';
     $('#rr-empty').textContent = /404|not found/i.test(String(res.error || ''))
@@ -308,7 +309,8 @@ initRestock();
 document.addEventListener('DOMContentLoaded', () => {
   if (typeof PAGE_LOADERS !== 'undefined') PAGE_LOADERS.restock = () => loadRestock();
 });
-// a run moves under us (ticks from the phone) — refresh on every visit, not just the first
+// a run moves under us (ticks from the phone) — refresh on every visit, not just the first,
+// unless the last read is under a minute old and nothing changed since (perf 2026-12-14)
 document.addEventListener('page:show', (e) => {
-  if (e.detail?.key === 'restock' && loadedPages.has('restock') && !rrState.loading) loadRestock();
+  if (e.detail?.key === 'restock' && loadedPages.has('restock') && !rrState.loading && !visitFresh('restock', 60 * 1000)) loadRestock();
 });

@@ -290,8 +290,12 @@ function initAddRes() {
     new MutationObserver(() => { clearTimeout(t); t = setTimeout(arAnnotate, 60); })
       .observe(page, { childList: true, subtree: true });
   }
-  setTimeout(arLoadUnverified, 9000);
-  setInterval(arLoadUnverified, 10 * 60 * 1000);
+  // perf 2026-12-14: the list only tags rows on the Resources page (and the resource
+  // page, which asks for itself) — load it on the first Resources visit, then keep it
+  // fresh every 10 min while the window is showing, instead of for everyone at boot
+  document.addEventListener('page:show', (e) => { if (e.detail?.key === 'resources') arLoadUnverified(); });
+  bgSweep('unverified', () => arLoadUnverified(9 * 60 * 1000), { every: 10 * 60 * 1000,
+    inUse: () => typeof loadedPages !== 'undefined' && (loadedPages.has('resources') || loadedPages.has('resource')) });
 }
 initAddRes();
 

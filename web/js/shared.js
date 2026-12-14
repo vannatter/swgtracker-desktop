@@ -6,6 +6,8 @@
 // (Settings → Troubleshooting) sees the legacy per-method endpoints too —
 // get_sales, get_schematic, … — not just apiFetch's generic gateway.
 const NETLOG_SKIP = new Set(['log_js']); // log spam, and never worth debugging
+// bridge calls that change server data (or the mail ledger) — they void the reuse windows below
+const BRIDGE_WRITE = /^(add_|update_|remove_|delete_|create_|assign_|rename_|accept_|promote_|toggle_|save_|mark_|mail_rename|mail_archive|start_monitoring|stop_monitoring)/;
 let _netProxy = null;
 let _netProxyFor = null;
 const api = () => {
@@ -19,6 +21,7 @@ const api = () => {
       if (typeof v !== 'function') return v;
       if (NETLOG_SKIP.has(prop)) return v.bind(t);
       return (...args) => {
+        if (BRIDGE_WRITE.test(prop)) visitVoidAll(); // a server write — reused reads are stale now
         const t0 = performance.now();
         const isGw = prop === 'api_request'; // generic gateway carries its own method/endpoint
         const method = isGw ? String(args[0] || 'CALL') : 'CALL';
@@ -48,6 +51,7 @@ function apiFetch(method, endpoint, opts = {}) {
   if (!bridge || typeof bridge.api_request !== 'function') {
     return Promise.resolve({ ok: false, error: 'This needs a newer app version — please update the desktop client.' });
   }
+  if (String(method).toUpperCase() !== 'GET') visitVoidAll(); // a write — reused reads are stale now
   // recording happens in the api() proxy — no double-log here
   return bridge.api_request(method, endpoint, opts.data ?? null, opts.params ?? null)
     .then((res) => {
@@ -56,6 +60,96 @@ function apiFetch(method, endpoint, opts = {}) {
       if (res && res.ok && typeof setOffline === 'function' && document.body.classList.contains('offline')) setOffline(false);
       return res;
     });
+}
+
+// ---- shared reads + per-visit freshness (perf 2026-12-14) -------------------
+// Boot fired the same GET from several pages at once (prefs.php ×3, the review
+// queue ×2, …); apiGetShared() hands every caller the one in-flight answer, and
+// with maxAge > 0 reuses an answer that's at most that old. Pages that re-read on
+// every visit ask visitFresh() first. ANY write the app makes (a POST/PUT/DELETE
+// through apiFetch, or a bridge add_/update_/delete_… call — see api() above)
+// voids every reuse window, so whatever the user just did still shows on the next
+// read exactly as before. Refresh buttons don't ask — they always reload.
+// Callers share one response object: read it, don't mutate it.
+const _apiShare = new Map(); // key -> { p, pending, at, epoch }
+let _visitEpoch = 0;
+const _visitAt = {};
+function visitVoidAll() {
+  _visitEpoch++;
+  for (const [k, e] of _apiShare) if (!e.pending) _apiShare.delete(k);
+}
+function visitForget(key) { delete _visitAt[key]; }
+function visitMark(key) { _visitAt[key] = { at: Date.now(), epoch: _visitEpoch }; }
+function visitFresh(key, ms) {
+  const f = _visitAt[key];
+  return !!f && f.epoch === _visitEpoch && Date.now() - f.at < ms;
+}
+function _apiShareKey(endpoint, params) { return endpoint + (params ? '?' + JSON.stringify(params) : ''); }
+function apiGetShared(endpoint, params = null, maxAge = 0) {
+  const key = _apiShareKey(endpoint, params);
+  const hit = _apiShare.get(key);
+  if (hit && (hit.pending || (hit.epoch === _visitEpoch && Date.now() - hit.at < maxAge))) return hit.p;
+  const ent = { pending: true, at: 0, epoch: _visitEpoch, p: null };
+  ent.p = apiFetch('GET', endpoint, params ? { params } : {}).then((res) => {
+    ent.pending = false;
+    if (res && res.ok) ent.at = Date.now(); else if (_apiShare.get(key) === ent) _apiShare.delete(key);
+    return res;
+  }, (e) => { ent.pending = false; if (_apiShare.get(key) === ent) _apiShare.delete(key); throw e; });
+  _apiShare.set(key, ent);
+  return ent.p;
+}
+// a recent answer (or the one in flight) if there is one — never fetches
+function apiSharePeek(endpoint, params = null, maxAge = 0) {
+  const hit = _apiShare.get(_apiShareKey(endpoint, params));
+  return hit && (hit.pending || (hit.epoch === _visitEpoch && Date.now() - hit.at < maxAge)) ? hit.p : null;
+}
+
+// api/categories.php (≈440 KB: resource tree, types, schematic categories) was
+// fetched by up to eight pages, four of them at boot. It changes about never
+// within a session — one fetch, shared; getCategories(true) forces a fresh copy.
+let _catsP = null;
+function getCategories(force = false) {
+  if (_catsP && !force) return _catsP;
+  const b = api();
+  const p = (b && typeof b.get_categories === 'function' ? b.get_categories() : apiFetch('GET', 'api/categories.php'))
+    .then((res) => { if (!(res && res.ok) && _catsP === p) _catsP = null; return res; },
+      (e) => { if (_catsP === p) _catsP = null; throw e; });
+  _catsP = p;
+  return p;
+}
+
+// ---- background sweeps (perf 2026-12-14) -------------------------------------
+// One shared clock for the periodic "anything due?" checks that used to keep a
+// setInterval each. A job says how often it runs (every), when it first runs
+// (first), whether it keeps running while the window is hidden (hidden: true —
+// only the ones whose desktop notice matters mid-game, like restock alerts) and
+// whether its feature is in use at all (inUse — no inventory, switched-off alerts,
+// … = no server call). Due jobs run one per tick, so they never land in a burst;
+// one skipped while hidden runs shortly after the window comes back.
+//   bgSweep('inventory', invNotifySweep, { every: 10 * 60e3, first: 20e3, hidden: true, inUse: () => … })
+const BG_TICK_MS = 20 * 1000;
+const bgJobs = [];
+let bgTimer = null;
+function bgSweep(name, fn, o = {}) {
+  bgJobs.push({ name, fn, every: o.every, hidden: !!o.hidden, inUse: o.inUse || null,
+    due: Date.now() + (o.first ?? o.every), running: false });
+  if (bgTimer) return;
+  bgTimer = setInterval(bgTick, BG_TICK_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(bgTick, 2000); });
+}
+function bgTick() {
+  const now = Date.now();
+  const due = bgJobs.filter((j) => !j.running && j.due <= now && (j.hidden || !document.hidden))
+    .sort((a, b) => a.due - b.due);
+  for (const j of due) {
+    j.due = now + j.every;
+    let use = true;
+    try { use = !j.inUse || j.inUse(); } catch (_) { /* unknown = run */ }
+    if (!use) continue;           // costs nothing — look at the next one
+    j.running = true;
+    Promise.resolve().then(j.fn).catch(() => {}).finally(() => { j.running = false; });
+    return;                       // one server call per tick
+  }
 }
 
 // ---- network debug log (Settings → Troubleshooting → Open network log) ----
@@ -407,7 +501,8 @@ const appPrefs = { ignore_mustafar: 0, power_tools: 0, name: '', _loaded: false 
 async function loadPrefs(force = false) {
   if (appPrefs._loaded && !force) return appPrefs;
   try {
-    const r = await apiFetch('GET', 'api/prefs.php');
+    // shared: boot asks from Home, My Schematics and the pins sync at once
+    const r = await apiGetShared('api/prefs.php', null, force ? 0 : 5000);
     if (r.ok && r.data && r.data.prefs) { Object.assign(appPrefs, r.data.prefs); appPrefs._loaded = true; }
   } catch (_) { /* older site deploy — defaults apply */ }
   applyPowerTools();
@@ -422,15 +517,19 @@ async function loadPrefs(force = false) {
 // unpin on the website sticks here too.
 const PIN_UI = { res: 'pinned_resources', sch: 'pinned_schematics' };
 let pinsSyncAt = 0;
+// perf 2026-12-14: a focus re-sync was allowed every 60 s — alt-tabbing players hit
+// prefs.php constantly. Now at most every 10 min (a pin changed on the website
+// can take up to 10 min to show here instead of 1); pins set in the app are instant.
+const PINS_SYNC_MS = 10 * 60 * 1000;
 function pinsPush(kind, list) {
   apiFetch('PUT', 'api/prefs.php', { data: { ui: { [PIN_UI[kind]]: (list || []).map(String) } } }).catch(() => { /* next sync retries */ });
 }
 async function pinsSync(force = false) {
-  if (!force && Date.now() - pinsSyncAt < 60 * 1000) return;
+  if (!force && Date.now() - pinsSyncAt < PINS_SYNC_MS) return;
   pinsSyncAt = Date.now();
   let ui;
   try {
-    const r = await apiFetch('GET', 'api/prefs.php');
+    const r = await apiGetShared('api/prefs.php', null, 5000);
     if (!r.ok || !r.data) return;
     ui = r.data.ui || {};
   } catch (_) { return; }

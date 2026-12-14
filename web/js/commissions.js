@@ -259,6 +259,7 @@ async function coSweep() {
   try { res = await apiFetch('GET', 'api/commissions.php'); } catch (_) { return; }
   if (!res || !res.ok || !res.data || !Array.isArray(res.data.orders)) return;   // older site: no pill
   coState.orders = res.data.orders;
+  coState.swept = true;
   coSyncPill();
 }
 
@@ -325,4 +326,7 @@ initCommissions();
 document.addEventListener('DOMContentLoaded', () => {
   if (typeof PAGE_LOADERS !== 'undefined') PAGE_LOADERS.commissions = () => loadCommissions();
 });
-setTimeout(() => { coSweep(); setInterval(coSweep, 30 * 60 * 1000); }, 4 * 60 * 1000);
+// sidebar pill: shared clock (shared.js bgSweep) — skipped while hidden, catches up on
+// return; stands down for players with no orders (adding one on the page brings it back)
+bgSweep('commissions', coSweep, { first: 4 * 60 * 1000, every: 30 * 60 * 1000,
+  inUse: () => coState.loaded || !coState.swept || coState.orders.length > 0 });

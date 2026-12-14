@@ -37,6 +37,7 @@ async function loadVendorUpkeep(force = false) {
   }
   vuState.vendors = res.data.vendors;
   vuState.prefs = res.data.prefs || vuState.prefs;
+  if (res.data.prefs) vuState.prefsKnown = true;
   vuState.deleted = res.data.deleted_notice || null;
   vuState.pgOptout = !!res.data.pg_optout;
   vuState.loaded = true;
@@ -224,6 +225,7 @@ async function vuSweep() {
   let res;
   try { res = await apiFetch('GET', 'api/vendors.php', { params: { due: 1 } }); } catch (_) { return; }
   if (!res || !res.ok || !res.data || !Array.isArray(res.data.reminders)) return;  // offline / older site
+  if (res.data.prefs) { vuState.prefs = res.data.prefs; vuState.prefsKnown = true; }
   for (const r of res.data.reminders) if (r && r.title) appLocalAlert(r.title, r.message || '');
 }
 
@@ -297,5 +299,8 @@ function initVendorUpkeep() {
 }
 
 initVendorUpkeep();
-// first check three minutes after launch (past the boot rush), then every 30
-setTimeout(() => { vuSweep(); setInterval(vuSweep, VU_POLL_MS); }, 3 * 60 * 1000);
+// first check three minutes after launch (past the boot rush), then every 30 — shared clock
+// (shared.js bgSweep): skipped while hidden (upkeep runs out over days; a due reminder
+// lands when you're back), and not at all unless Advanced tools + reminders are on
+bgSweep('vendor-upkeep', vuSweep, { first: 3 * 60 * 1000, every: VU_POLL_MS,
+  inUse: () => powerTools() && (!vuState.prefsKnown || !!vuState.prefs.remind) });

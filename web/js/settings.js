@@ -203,7 +203,7 @@ async function digestLoadPref() {
   const box = $('#set-digest');
   if (!box) return;
   let res;
-  try { res = await apiFetch('GET', 'api/prefs.php'); } catch (_) { res = null; }
+  try { res = await apiGetShared('api/prefs.php'); } catch (_) { res = null; } // joins loadPrefs(true)'s read
   const ui = res && res.ok && res.data && res.data.ui;
   if (!ui) { digestEmailWas = null; $('#set-digest-email').disabled = true; return; }
   digestEmailWas = !!ui.sales_digest_email;

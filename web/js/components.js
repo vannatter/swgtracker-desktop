@@ -569,6 +569,7 @@ async function cmpNotifySweep(rows = null) {
     if (!res.ok) return;
     rows = cmpState.rows;
   }
+  cmpSweepN = rows.length + cmpState.items.length;
   let prev = {}, fired = {};
   try { prev = JSON.parse(localStorage.getItem('cmp_notify_state') || '{}'); } catch (_) {}
   try { fired = JSON.parse(localStorage.getItem('cmp_notify_fired') || '{}'); } catch (_) {}
@@ -592,9 +593,12 @@ async function cmpNotifySweep(rows = null) {
   } catch (_) {}
 }
 
+let cmpSweepN = null;   // stacks + warned items the last pass saw — 0 = components unused, sweep stands down
 function initComponents() {
-  setTimeout(() => cmpNotifySweep(), 25000);
-  setInterval(() => cmpNotifySweep(), 10 * 60 * 1000);
+  // perf 2026-12-14: shared clock (shared.js bgSweep); runs while hidden (low-part
+  // notices matter mid-game) but only for players who track components
+  bgSweep('components', () => cmpNotifySweep(), { first: 25000, every: 10 * 60 * 1000, hidden: true,
+    inUse: () => cmpSweepN !== 0 || cmpState.rows.length > 0 || cmpState.items.length > 0 });
 
   ['#cmp-locfilter', '#cmp-srcfilter'].forEach((s) => $(s).addEventListener('change', renderComponents));
   $('#cmp-search').addEventListener('input', renderComponents);

@@ -828,7 +828,7 @@ async function labLoadSchematic(id, name) {
 const LAB_KEYS = ['lab_experiments', 'lab_settings', 'lab_groups'];
 async function labCloudGet() {
   try {
-    const r = await apiFetch('GET', 'api/prefs.php');
+    const r = await apiGetShared('api/prefs.php'); // joins one already in flight (shared.js)
     return r.ok && r.data && r.data.ui ? r.data.ui : null;
   } catch (_) { return null; } // offline / older site — the local copy stands
 }
@@ -1363,7 +1363,7 @@ function initLab() {
     const sec = h.closest('.lab-dbg-fold'); const open = sec.classList.toggle('collapsed') ? '0' : '1';
     try { localStorage.setItem('lab_calc_open', open); } catch (_) {}
   });
-  api().get_categories().then((res) => {
+  getCategories().then((res) => { // one shared copy per session (shared.js)
     const cats = (res.ok && res.data && (res.data.schematic_categories || [])) || [];
     const parents = [...new Set(cats.map((c) => c.parent).filter(Boolean))].sort();
     $('#lab-schem-cat').innerHTML = '<option value="">All professions</option>'

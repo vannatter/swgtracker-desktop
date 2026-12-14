@@ -762,6 +762,7 @@ async function sbRenderVerifyBar(schematicId, isCommunity) {
   const bar = $('#scd-community');
   if (!bar) return;
   bar.hidden = true;
+  bar.removeAttribute('title'); // the corrected line's hover must not follow you to the next schematic
   const correct = $('#scd-correct');
   if (correct) correct.hidden = true;
   let res;
@@ -786,12 +787,10 @@ async function sbRenderVerifyBar(schematicId, isCommunity) {
     if (st.pending_fix) {
       sbPendingFixBar(bar, st.pending_fix);
     } else if (st.community_fixed) {
-      bar.innerHTML = `<div class="sb-vb-info">
-          <div class="sb-vb-title"><i class="fa-solid fa-wrench"></i> Community-corrected
-            <span class="sb-vb-chip ok">fixed</span></div>
-          <div class="sb-vb-sub">the original data was wrong — this recipe was corrected and verified by fellow crafters</div>
-        </div>`;
-      bar.className = 'sb-verifybar sb-verified scd-community-full';
+      // the same quiet green line as "Community approved" (and the website), not a boxed banner
+      bar.innerHTML = `<i class="fa-solid fa-wrench"></i><span class="sb-slim-title">Community-corrected</span><span class="sb-slim-credit">· the original data was wrong — corrected and verified by fellow crafters</span>`;
+      bar.title = 'The original data was wrong — this recipe was corrected and verified by fellow crafters';
+      bar.className = 'sb-verifybar sb-verified sb-verified-slim scd-community-full';
       bar.hidden = false;
     }
     return;

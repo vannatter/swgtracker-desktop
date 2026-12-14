@@ -45,7 +45,7 @@ const stkTags = (item) => String(item.tags || '').split(',').map((t) => t.trim()
 async function stkLoadTreeOrder() {
   if (stkState.treeOrder) return;
   try {
-    const res = await apiFetch('GET', 'api/categories.php');
+    const res = await getCategories(); // shared copy (shared.js)
     const flat = (res.ok && res.data && res.data.resource_tree_flat) || [];
     if (flat.length) {
       const m = {};
@@ -373,7 +373,19 @@ function renderStockpile(statusMsg) {
     || `${items.length}${items.length === stkState.items.length ? '' : ` of ${stkState.items.length}`} items in stockpile`;
 }
 
-async function syncStockpile() {
+// the sync in flight + when the last clean one landed: Home's stockpile tile reads
+// these rows instead of fetching page 1 again at boot (perf 2026-12-14)
+let stkSyncP = null;
+let stkSyncedAt = 0;
+// the boot key check's read of page 1 (app.js apiKeyWorks) — the next sync's page 1, once, if fresh
+let stkPage1 = null;
+function stkPage1Stash(res) { stkPage1 = { res, at: Date.now(), epoch: _visitEpoch }; } // a write since voids it
+function syncStockpile() {
+  const p = syncStockpileRun().finally(() => { if (stkSyncP === p) stkSyncP = null; });
+  stkSyncP = p;
+  return p;
+}
+async function syncStockpileRun() {
   showGridLoading('#stk-loading');
   $('#stk-empty').hidden = true;
 
@@ -382,7 +394,9 @@ async function syncStockpile() {
   let page = 1, error = null;
   while (true) {
     let res;
-    try { res = await api().get_stockpile({ page, perpage: 500 }); }
+    const stash = page === 1 && stkPage1 && stkPage1.epoch === _visitEpoch && Date.now() - stkPage1.at < 30 * 1000 ? stkPage1.res : null;
+    stkPage1 = null;
+    try { res = stash || await api().get_stockpile({ page, perpage: 500 }); }
     catch (e) { res = { ok: false, error: String(e) }; }
     if (!res.ok || !res.data) { error = res.error; break; }
     const results = (res.data.results) || [];
@@ -430,6 +444,7 @@ async function syncStockpile() {
   all.forEach((i) => { if (i.score == null) i.score = safeInt(i.value_rating); });
   stkState.items = all;
   stkState.resourceIds = new Set(all.map((i) => String(i.id)));
+  stkSyncedAt = error ? 0 : Date.now();
   renderStockpile(`Synced ${all.length} items from server`);
   refreshAddIcons();
 }

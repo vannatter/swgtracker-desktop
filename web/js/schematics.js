@@ -342,12 +342,18 @@ let schReviewAt = 0;  // last fetch — the sidebar sweep runs every minute, the
 // still needs YOUR eyes: not yours, not confirmed by you yet
 const schReviewTodo = (items) => (items || []).filter((i) => !i.mine && !i.voted);
 
-async function schLoadReview() {
+// maxAge: reuse a queue read at most that long ago (perf 2026-12-14 — every search
+// keystroke and page turn re-read it); any write voids that (shared.js visitFresh)
+const SCH_REVIEW_REUSE_MS = 90 * 1000;
+async function schLoadReview(maxAge = 0) {
+  if (maxAge && schReview && visitFresh('schreview', maxAge)) { schReviewPill(); return; }
   try {
-    const res = await apiFetch('GET', 'api/user_schematics.php', { params: { action: 'review' } });
+    // shared: Home's glance tile asks for the same queue at boot
+    const res = await apiGetShared('api/user_schematics.php', { action: 'review' });
     if (!res.ok || !res.data || !Array.isArray(res.data.items)) return; // server predates the queue
     schReview = res.data;
     schReviewAt = Date.now();
+    visitMark('schreview');
   } catch (_) { return; }
   schReviewPill();
 }
@@ -373,7 +379,7 @@ async function loadSchCategories() {
   if (schCategoriesLoaded) return;
   schCategoriesLoaded = true;
   let res;
-  try { res = await api().get_categories(); } catch (_) { return; }
+  try { res = await getCategories(); } catch (_) { return; } // shared copy (shared.js)
   if (!res.ok || !res.data) return;
   const cats = (res.data.schematic_categories || []).map((c) => c.parent).filter(Boolean);
   $('#sch-category').innerHTML = '<option value="">All Categories</option>' +
@@ -385,7 +391,7 @@ async function loadSchematics() {
   $('#sch-empty').hidden = true;
 
   loadSchCategories(); // fire-and-forget; fills the dropdown on first load
-  const reviewLoad = schLoadReview(); // the queue's rows join the table (below)
+  const reviewLoad = schLoadReview(SCH_REVIEW_REUSE_MS); // the queue's rows join the table (below)
 
   let res;
   try {
@@ -870,6 +876,11 @@ async function openSchematicPage(id, name) {
   $('#page-schematic').classList.add('scd-busy'); // hide empty card shells while loading
   $('#scd-mys').hidden = true;
   $('#scd-crumbs').innerHTML = '<a href="#" data-nav="schematics">Schematics</a>';
+  // a correction's review diff (scdShowFixDiff) marks #scd-name/#scd-desc and puts its "was …"
+  // notes beside them, outside the containers cleared below — drop them, or the next schematic
+  // (e.g. the one the correction fixed) wears the last review's yellow highlights
+  $('#page-schematic').querySelectorAll('.scd-was').forEach((el) => el.remove());
+  ['#scd-name', '#scd-desc'].forEach((sel) => $(sel)?.classList.remove('scd-chg'));
   $('#scd-name').textContent = name || 'Loading…';
   $('#scd-desc').textContent = '';
   $('#scd-meta').textContent = '';
@@ -1130,7 +1141,13 @@ function scdEditSentence(ed) {
       ? ` <span class="stat_off">(was ${escapeHtml(ed.old_label)})</span>` : ''}`;
   }
   if (ed.field === 'recipe') {
-    return `<i class="fa-solid fa-wrench"></i> ${who} corrected the whole recipe — a community fix, verified by fellow crafters`;
+    // a community correction: say what it changed, not just that it happened (api/schematic_edits.php → changes)
+    const head = ed.takeover ? `${who} took over this flagged submission and corrected it` : `${who} corrected the recipe`;
+    const note = ed.note ? `<div class="scd-editnote">“${escapeHtml(ed.note)}”</div>` : '';
+    const list = Array.isArray(ed.changes) && ed.changes.length
+      ? `<ul class="scd-editchanges">${ed.changes.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul>`
+      : Array.isArray(ed.changes) ? ' <span class="stat_off">— the recipe itself stayed the same</span>' : '';
+    return `<i class="fa-solid fa-wrench"></i> ${head}${list.startsWith(' ') ? list + note : note + list}`;
   }
   if (ed.text || ed.field === 'description') {
     return `${who} rewrote the description${ed.preview ? ` <span class="stat_off">— “${escapeHtml(ed.preview)}${ed.preview.length >= 140 ? '…' : ''}”</span>` : ''}`;
@@ -1530,7 +1547,7 @@ function initSchematics() {
   $('#sch-category').addEventListener('change', () => { schState.page = 1; loadSchematics(); });
   $('#sch-pinned-only').addEventListener('change', () => loadSchematics());
   $('#sch-review-only').addEventListener('change', () => { schState.page = 1; loadSchematics(); });
-  $('[data-refresh="schematics"]').addEventListener('click', () => loadSchematics());
+  $('[data-refresh="schematics"]').addEventListener('click', () => { visitForget('schreview'); loadSchematics(); });
   $('#sch-prev').addEventListener('click', () => { if (schState.page > 1) { schState.page--; loadSchematics(); } });
   $('#sch-next').addEventListener('click', () => { schState.page++; loadSchematics(); });
 

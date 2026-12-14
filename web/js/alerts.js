@@ -468,8 +468,20 @@ function alUpdateNagBar(unseen, hits) {
 }
 
 async function alertsPoll() {
+  // hidden/minimized: the shell's alert poller (src/core/alert_poller.py) still raises
+  // the desktop notices; this poll only paints the app — it catches up on return
+  if (document.hidden) { alState.pollMissed = true; return; }
   let res;
-  try { res = await api().get_alerts({ since_id: alState.lastHitId }); }
+  try {
+    // boot: Home just read the full alerts.php (shared.js apiGetShared). Its newest-100
+    // hits cut to id > watermark are exactly what a since_id read returns — reuse it
+    const since = alState.lastHitId;
+    const peek = apiSharePeek('api/alerts.php', null, 60 * 1000);
+    const full = peek ? await peek : null;
+    res = full && full.ok && full.data
+      ? { ok: true, data: { ...full.data, hits: (full.data.hits || []).filter((h) => !since || safeInt(h.id) > since) } }
+      : await api().get_alerts({ since_id: since });
+  }
   catch (_) { return; }
   if (!res.ok || !res.data) return;
   const hits = res.data.hits || [];
@@ -504,6 +516,9 @@ async function startAlertPolling() {
   } catch (_) { /* default */ }
   clearInterval(alPollTimer);
   alPollTimer = setInterval(alertsPoll, minutes * 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && alState.pollMissed) { alState.pollMissed = false; alertsPoll(); }
+  });
   setTimeout(alertsPoll, 8000); // watermark/first check shortly after boot
 }
 
@@ -558,7 +573,7 @@ function initAlerts() {
   });
 
   // profession filter options for the schematic chooser
-  api().get_categories().then((res) => {
+  getCategories().then((res) => { // one shared copy per session (shared.js)
     const cats = (res.ok && res.data && (res.data.schematic_categories || [])) || [];
     const parents = [...new Set(cats.map((c) => c.parent).filter(Boolean))].sort();
     $('#al-schem-cat').innerHTML = '<option value="">All professions</option>'

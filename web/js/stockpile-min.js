@@ -31,6 +31,8 @@ async function stkMinFetch() {
   try { res = await apiFetch('GET', 'api/stockpile_minimums.php'); } catch (_) { return null; }
   if (!res.ok || !res.data) return null;
   stkMin.list = res.data.minimums || [];
+  stkMin.checked = true;
+  stkMin.at = Date.now();
   return stkMin.list;
 }
 
@@ -242,6 +244,9 @@ function initStkMinimums() {
 
   // judge shortly after boot, then every 10 minutes (stock can change on the website
   // or from a factory run) — signed-out apiFetch just fails quietly
-  setTimeout(stkMinSweep, 15000);
-  stkMin.timer = setInterval(stkMinSweep, 10 * 60000);
+  // perf 2026-12-14: shared clock (shared.js bgSweep) — runs while hidden (a drop
+  // raises a desktop notice), but only once the player has set a minimum
+  // (a stockpile sync judges too — boot's covers the first pass)
+  bgSweep('stockpile-min', () => { if (Date.now() - (stkMin.at || 0) > 60 * 1000) return stkMinSweep(); }, { first: 15000, every: 10 * 60000, hidden: true,
+    inUse: () => !stkMin.checked || stkMin.list.length > 0 });
 }

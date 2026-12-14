@@ -676,11 +676,13 @@ async function invSaveNoteDialog() {
 // A previous-stock map in localStorage detects the actual crossing (above →
 // at/below threshold, or non-negative → negative); an item re-alerts only
 // after recovering, with a 24h per-item floor as a second belt.
+let invSweepN = null;   // items the last sweep saw — 0 = no inventory, the 10-min sweep stands down
 async function invNotifySweep() {
   let rows = [];
   try {
     const res = await api().get_inventory({ perpage: 500 });
     rows = invLeaves((res.ok && res.data && res.data.results) || []);   // an item with variants alerts per variant
+    if (res.ok) invSweepN = rows.length;
   } catch (_) { return; }
   if (!rows.length) return;
   let prev = {};
@@ -1317,8 +1319,11 @@ function initInventory() {
 
   // restock alerts fire even if the user never opens this page — sales deplete
   // stock server-side while they play. Delay the first pass so boot stays snappy.
-  setTimeout(invNotifySweep, 20000);
-  setInterval(invNotifySweep, 10 * 60 * 1000);
+  // perf 2026-12-14: one shared clock (shared.js bgSweep). Keeps running while the
+  // window is hidden — the player is in game, that's when the notice matters — but
+  // stands down once a pass finds no inventory (until the Inventory page shows some).
+  bgSweep('inventory', invNotifySweep, { first: 20000, every: 10 * 60 * 1000, hidden: true,
+    inUse: () => invSweepN !== 0 || invState.items.length > 0 });
 
   // Typeahead (server-side search, so debounced) + Enter for the impatient
   let invSearchTimer = null;

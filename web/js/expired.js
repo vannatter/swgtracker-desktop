@@ -33,6 +33,7 @@ async function loadExpired(force = false) {
   }
   exState.items = res.data.items;
   exState.loaded = true;
+  visitMark('expired');
   renderExpired();
   exSyncPill(exState.items.filter((i) => i.status === 'open').length);
 }
@@ -145,11 +146,13 @@ async function exSet(ids, status) {
   else toastAction(`${n} listing${n === 1 ? '' : 's'} ${word}`, 'Undo', () => exSet(ids, 'open'));
 }
 
+let exOpenN = null;   // last open count — 0 with the mail monitor off = nothing can change, skip the sweep
 async function exSweep() {
   let res;
   try { res = await apiFetch('GET', 'api/expired_listings.php', { params: { count: 1 } }); } catch (_) { return; }
   if (!res || !res.ok || !res.data || res.data.open === undefined) return;   // older site: no pill
-  exSyncPill(safeInt(res.data.open));
+  exOpenN = safeInt(res.data.open);
+  exSyncPill(exOpenN);
 }
 
 function initExpired() {
@@ -223,8 +226,12 @@ initExpired();
 document.addEventListener('DOMContentLoaded', () => {
   if (typeof PAGE_LOADERS !== 'undefined') PAGE_LOADERS.expired = () => loadExpired();
 });
-// new auction mail arrives all the time — every visit re-reads it
+// new auction mail arrives all the time — a visit re-reads it unless the last read is
+// under 90 s old and nothing was changed since (perf 2026-12-14; Refresh always reloads)
 document.addEventListener('page:show', (e) => {
-  if (e.detail?.key === 'expired' && exState.loaded) loadExpired(true);
+  if (e.detail?.key === 'expired' && exState.loaded && !visitFresh('expired', 90 * 1000)) loadExpired(true);
 });
-setTimeout(() => { exSweep(); setInterval(exSweep, 30 * 60 * 1000); }, 5 * 60 * 1000);
+// sidebar pill: shared clock (shared.js bgSweep) — skipped while hidden, catches up on return;
+// stands down while there's nothing to relist and the mail monitor (the only source) is off
+bgSweep('expired', exSweep, { first: 5 * 60 * 1000, every: 30 * 60 * 1000,
+  inUse: () => exOpenN !== 0 || exState.items.length > 0 || !!document.getElementById('btn-monitor')?.classList.contains('running') });

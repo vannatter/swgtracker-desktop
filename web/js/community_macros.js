@@ -65,7 +65,7 @@ async function loadCommunityMacros() {
   if (!cmacState.classGroups.length) {
     let live = [];
     try {
-      const r = await api().get_categories();
+      const r = await getCategories();
       live = [...new Set(((r.data && r.data.schematic_categories) || []).map((c) => c.parent).filter(Boolean))];
     } catch (e) { live = []; }
     cmacBuildClassGroups(live);

@@ -468,6 +468,7 @@ td.col-actions .btn-icon.open { color: var(--accent); }
 .data-grid tbody tr:hover { background: rgba(0, 0, 0, .22); }   /* darken on hover, like the site */
 .data-grid tbody tr.activeResource { background: var(--row-active); }   /* live spawn tint */
 .data-grid tbody tr.pinned { background: var(--row-pinned); }
+.data-grid tbody tr.pinned > td.res-type, .data-grid tbody tr.pinned .sch-by { color: #a8a8a8; } /* muted grey fails 4.5:1 on the pinned tint */
 /* pinned rows read as individual rows (not one blob) — a DARKER separator so it
    recedes into the tint rather than standing out */
 .data-grid tbody tr.pinned > td { border-bottom: 1px solid rgba(0, 0, 0, .28); }
@@ -6902,7 +6903,7 @@ td.ex-actions { white-space: nowrap; }
 .is-folded .sch-group-caret { transform: rotate(-90deg); }
 .sch-group-n { margin-left: 8px; font-weight: 500; letter-spacing: 0; text-transform: none; font-size: 12.5px; color: var(--text-muted); }
 .sch-group-n b { color: var(--accent-hover); font-weight: 600; }
-.sch-group-hint { margin-left: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 12px; color: rgba(160, 166, 182, .7); }
+.sch-group-hint { margin-left: 10px; font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 12px; color: #9a9eae; }
 .sch-comm-col { width: 1%; white-space: nowrap; }
 .sch-comm { white-space: nowrap; }
 .sch-comm > span { display: inline-flex; align-items: center; vertical-align: middle; }

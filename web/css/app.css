@@ -5135,6 +5135,195 @@ tr.top-new td.col-name { color: var(--text-hover); }
   .hd-star { animation: none; }
 }
 
+/* ---- year-round weather in the band (decor.js PARTS, 2026-12-14) ---------------------
+   quieter than the holidays: few pieces, low opacity. Everything moves by transform /
+   opacity only; paths are in cq units of the band (the layer is a size container).
+   .hd-paused (set while the page is hidden or the band is scrolled away) holds it all. */
+.hm-pagehead > .hd-layer { container-type: size; }
+.hd-layer.hd-paused, .hd-layer.hd-paused * { animation-play-state: paused !important; }
+/* washes: the band's fade (::after) still softens their lower part */
+.hd-tint { position: absolute; inset: 0; }
+.hd-tint-night { background: linear-gradient(180deg, rgba(6, 10, 30, .72) 0%, rgba(10, 14, 40, .45) 55%, rgba(10, 14, 40, .12) 100%); }
+.hd-tint-evening { background: linear-gradient(180deg, rgba(14, 22, 48, .55) 0%, rgba(20, 30, 50, .3) 60%, rgba(20, 30, 50, .08) 100%); }
+.hd-tint-dusk { background: linear-gradient(180deg, rgba(14, 16, 48, .78) 0%, rgba(58, 30, 82, .5) 55%, rgba(170, 82, 70, .25) 100%); }
+.hd-tint-space { background: linear-gradient(180deg, rgba(3, 5, 18, .82) 0%, rgba(6, 9, 28, .55) 60%, rgba(6, 9, 28, .2) 100%); }
+.hd-tint-storm { background: linear-gradient(180deg, rgba(24, 30, 42, .55) 0%, rgba(30, 36, 48, .3) 60%, rgba(30, 36, 48, .08) 100%); }
+
+/* rain: thin slanted streaks falling the band's height; a shower fades in and out whole */
+.hd-rain { position: absolute; inset: 0; transition: opacity 5s ease; }
+.hd-rain.is-off { opacity: 0; }
+.hd-rain.is-gone { display: none; }
+.hd-drop { position: absolute; top: -24px; width: 1px; height: var(--rl); border-radius: 1px; opacity: var(--ro);
+  background: linear-gradient(180deg, rgba(200, 220, 255, 0), rgba(214, 228, 255, .95));
+  animation: hd-rain var(--rd) linear var(--rdl) infinite; }
+@keyframes hd-rain { from { transform: translate(0, 0) rotate(14deg); }
+  to { transform: translate(calc((100cqh + 30px) * -.25), calc(100cqh + 30px)) rotate(14deg); } }
+/* the rainbow: the top of a soft ring, low on the right; fades in as a shower ends */
+.hd-rainbow { position: absolute; right: 6%; top: 10px; width: 340px; height: 340px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle closest-side, transparent 80%, rgba(255, 80, 80, .55) 82%, rgba(255, 170, 60, .55) 85%,
+    rgba(255, 238, 100, .5) 88%, rgba(100, 220, 120, .45) 91%, rgba(90, 160, 255, .45) 94%, rgba(160, 110, 255, .4) 97%, transparent 99%);
+  -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent 30%);
+          mask-image: linear-gradient(180deg, #000 10%, transparent 30%);
+  transition: opacity 10s ease-out; }
+.hd-rainbow.is-on { opacity: .5; transition: opacity 8s ease-in; }
+@container (max-width: 600px) { .hd-rainbow { width: 240px; height: 240px; right: 2%; } }
+/* lightning: a rare soft brightening from the top, one slow pulse and a faint echo */
+.hd-flash { position: absolute; inset: 0; opacity: 0;
+  background: radial-gradient(ellipse at 62% 0%, rgba(220, 230, 255, .9), rgba(220, 230, 255, 0) 70%);
+  animation: hd-flash var(--fl) ease-in-out var(--fld) infinite; }
+@keyframes hd-flash { 0%, 96% { opacity: 0; } 96.5% { opacity: .16; } 97.4% { opacity: .04; } 97.9% { opacity: .09; } 99.2%, 100% { opacity: 0; } }
+
+/* drifters (petals, leaves, hearts, confetti): a straight path, a sway, a spin */
+.hd-drift { position: absolute; left: 0; top: 0; width: var(--sz); height: var(--sz); opacity: 0;
+  animation: hd-drift var(--dd) linear var(--ddl) infinite; }
+@keyframes hd-drift { 0% { transform: translate(var(--x0), var(--y0)); opacity: 0; } 10%, 86% { opacity: var(--o); }
+  100% { transform: translate(var(--x1), var(--y1)); opacity: 0; } }
+.hd-swing { display: block; width: 100%; height: 100%; animation: hd-swing var(--swd) ease-in-out infinite alternate; }
+@keyframes hd-swing { from { transform: translateX(calc(var(--sw) * -1)) rotate(calc(var(--rot) * -1)); }
+  to { transform: translateX(var(--sw)) rotate(var(--rot)); } }
+.hd-spin { display: block; width: 100%; height: 100%; }
+.hd-petal .hd-spin, .hd-leaf .hd-spin, .hd-confetti .hd-spin { animation: hd-tumble var(--sd) linear infinite; }
+@keyframes hd-tumble { 0% { transform: rotate(0) scaleX(1); } 25% { transform: rotate(90deg) scaleX(.35); }
+  50% { transform: rotate(180deg) scaleX(1); } 75% { transform: rotate(270deg) scaleX(.35); } 100% { transform: rotate(360deg) scaleX(1); } }
+.hd-petal .hd-spin { border-radius: 0 85% 0 85%; background: linear-gradient(135deg, #fff, var(--c) 60%); }
+.hd-leaf .hd-spin { color: var(--c); }
+.hd-leaf svg, .hd-heart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hd-leaf svg path { fill: currentColor; }
+.hd-leaf svg .hd-vein { fill: none; stroke: rgba(0, 0, 0, .28); stroke-width: 1.2; }
+.hd-heart svg path { fill: #ff86ae; }
+.hd-confetti { height: calc(var(--sz) * 1.6); }
+.hd-confetti .hd-spin { background: var(--c); border-radius: 1px; }
+/* dandelion seeds: white fluff, rocking gently instead of tumbling */
+.hd-seed svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hd-seed .hd-spin { animation: hd-seed-rock var(--sd) ease-in-out infinite alternate; transform-origin: 50% 30%; }
+@keyframes hd-seed-rock { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.hd-seed-f { fill: none; stroke: #fff; stroke-width: .8; stroke-linecap: round; }
+.hd-seed-s { fill: none; stroke: rgba(255, 255, 255, .6); stroke-width: .6; }
+.hd-seed ellipse { fill: #c9b48a; }
+
+/* morning fog: long low wisps along the bottom edge, drifting across over the grass */
+.hd-fog { position: absolute; left: 0; width: var(--fw); height: var(--fh); border-radius: 50%; opacity: 0; filter: blur(5px);
+  background: radial-gradient(ellipse at center, rgba(140, 148, 162, .95) 0%, rgba(140, 148, 162, .5) 45%, rgba(140, 148, 162, 0) 72%);
+  animation: hd-fog var(--fgd) linear var(--fgdl) infinite; }
+@keyframes hd-fog { 0% { transform: translateX(-60cqw); opacity: 0; } 15%, 85% { opacity: var(--fgo); } 100% { transform: translateX(105cqw); opacity: 0; } }
+
+/* spring by day: a fresh green sky blushing to blossom pink; mornings softer */
+.hm-pagehead:has(> .hd-spring.hd-tod-day)::before { background: linear-gradient(100deg, #4f9c6a 0%, #7fb58c 45%, #e59ab9 100%); opacity: .3; }
+.hm-pagehead:has(> .hd-spring.hd-tod-morning)::before { background: linear-gradient(100deg, #6f9fae 0%, #a8b48e 50%, #eab0c2 100%); opacity: .28; }
+/* spring and summer nights are mild: a lighter wash than winter's */
+.hd-spring .hd-tint-night, .hd-summer .hd-tint-night { opacity: .6; }
+/* summer by day: the band itself turns to a clear sky warming toward the sun (in place of the red stripe) */
+.hm-pagehead:has(> .hd-summer.hd-tod-day:not(.hd-wx-storm))::before { background: linear-gradient(100deg, #2f7fd0 0%, #4f9ad8 45%, #f3c66a 100%); opacity: .34; }
+.hm-pagehead:has(> .hd-summer.hd-tod-morning:not(.hd-wx-storm))::before { background: linear-gradient(100deg, #6c86c4 0%, #c98f86 50%, #f2b874 100%); opacity: .3; }
+/* summer daytime: a warm glow off the top right, slow light rays fanning down-left */
+.hd-sun { position: absolute; right: 2%; top: -90px; width: 220px; height: 220px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 228, 150, .42) 0%, rgba(255, 205, 120, .16) 38%, rgba(255, 205, 120, 0) 70%);
+  animation: hd-glow 9s ease-in-out infinite alternate; }
+/* morning: a low, soft peach sun with faint rays; midday: the brightest, a bigger white-gold glow,
+   stronger rays and a faint warm wash over the whole band */
+.hd-tod-morning .hd-sun { background: radial-gradient(circle, rgba(255, 196, 140, .26) 0%, rgba(255, 170, 120, .09) 38%, rgba(255, 170, 120, 0) 70%); }
+.hd-tod-morning .hd-ray { filter: opacity(.55) sepia(.4); }
+.hd-tod-day .hd-sun { top: -120px; width: 300px; height: 300px;
+  background: radial-gradient(circle, rgba(255, 246, 205, .62) 0%, rgba(255, 226, 150, .26) 34%, rgba(255, 220, 140, 0) 70%); }
+.hd-tod-day .hd-rays { right: calc(2% + 150px); }
+.hd-tod-day .hd-ray { filter: brightness(1.7); }
+.hd-tod-day::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(200deg, rgba(255, 232, 170, .10) 0%, rgba(255, 232, 170, .03) 45%, rgba(255, 232, 170, 0) 75%); }
+@keyframes hd-glow { from { opacity: .7; } to { opacity: 1; } }
+.hd-rays { position: absolute; right: calc(2% + 110px); top: -24px; width: 0; height: 0; }
+/* each ray a soft beam: fades along its length and across its width (mask), no hard edges */
+.hd-ray { position: absolute; left: 0; top: calc(var(--rh) / -2); width: var(--rw); height: var(--rh); transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(255, 232, 170, .26), rgba(255, 232, 170, .1) 45%, rgba(255, 232, 170, 0) 90%);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 50%, transparent);
+          mask-image: linear-gradient(180deg, transparent, #000 50%, transparent);
+  animation: hd-ray var(--rd) ease-in-out var(--rdl) infinite alternate; }
+@keyframes hd-ray { from { transform: rotate(calc(var(--ra) - 2.5deg)); opacity: calc(var(--rop) * .35); }
+  to { transform: rotate(calc(var(--ra) + 2.5deg)); opacity: var(--rop); } }
+/* summer meadow: silhouetted grass along the bottom edge, each blade swaying from its root */
+.hd-grass { position: absolute; bottom: -1px; width: 3.6%; min-width: 34px; height: auto; aspect-ratio: 4 / 3; overflow: visible; }
+.hd-blade { fill: #1d2a22; transform-box: fill-box; transform-origin: 50% 100%;
+  animation: hd-blade var(--bd) ease-in-out var(--bdl) infinite alternate; }
+.hd-stem { fill: none; stroke: #1d2a22; stroke-width: 1.1; }
+.hd-tod-day .hd-blade, .hd-tod-day .hd-stem { fill: #233328; }
+.hd-tod-day .hd-stem { fill: none; stroke: #233328; }
+@keyframes hd-blade { from { transform: rotate(calc(var(--ba) * -.4)); } to { transform: rotate(var(--ba)); } }
+.hd-stem-leaf { fill: #1d2a22; }
+.hd-tod-day .hd-stem-leaf { fill: #233328; }
+/* spring: each clump rises out of the ground once, left to right, when the band appears */
+.hd-sprout { transform-origin: 50% 100%; animation: hd-sprout var(--sp) cubic-bezier(.2, .8, .3, 1) var(--spd) both; }
+@keyframes hd-sprout { from { transform: scaleY(0); } }
+/* autumn: the grass has dried to a dusky brown */
+.hd-autumn .hd-blade { fill: #1e1a16; }
+/* late autumn: short, dying grass, withered grey-brown */
+.hd-lateautumn .hd-blade { fill: #241f1a; }
+/* Halloween: near-black grass, creepy against the moonlit sky */
+.hd-halloween .hd-blade { fill: #09080c; }
+/* autumn by day (clear days only): a warm amber sky */
+.hm-pagehead:has(> .hd-autumn.hd-wx-leaves:is(.hd-tod-day, .hd-tod-morning))::before { background: linear-gradient(100deg, #b8642e 0%, #9a6a3e 50%, #d9a24c 100%); opacity: .28; }
+/* falling leaves and petals dim after dark, like the flowers */
+.hd-tod-evening .hd-leaf, .hd-tod-evening .hd-petal { filter: brightness(.65) saturate(.7); }
+.hd-tod-night .hd-leaf, .hd-tod-night .hd-petal { filter: brightness(.5) saturate(.5); }
+/* after dark the wildflowers lose their colour: just paler shapes among the grass */
+.hd-tod-night .hd-grass ellipse, .hd-tod-night .hd-grass circle { fill: #3a4842; }
+.hd-tod-evening .hd-grass ellipse, .hd-tod-evening .hd-grass circle { fill: #46524c; }
+/* northern lights (summer nights): a shifting green-to-purple haze, no shapes */
+.hd-aurora { position: absolute; left: -10%; right: -10%; top: -20%; height: 90%; opacity: .17; filter: blur(12px); mix-blend-mode: screen;
+  background: linear-gradient(100deg, rgba(70, 235, 160, 0) 0%, rgba(40, 255, 150, .6) 18%, rgba(40, 255, 150, .3) 34%, rgba(170, 70, 255, .55) 52%, rgba(70, 235, 160, .5) 70%, rgba(160, 90, 235, .45) 86%, rgba(160, 90, 235, 0) 100%);
+  background-size: 220% 100%; -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+  animation: hd-aurora 26s ease-in-out var(--adl) infinite alternate, hd-aurora-breathe 12s ease-in-out var(--adl) infinite alternate; }
+.hd-aurora-b { top: -20%; height: 70%; opacity: .1; background-size: 170% 100%; animation-duration: 38s, 17s; animation-direction: alternate-reverse, alternate; }
+@keyframes hd-aurora { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+@keyframes hd-aurora-breathe { from { filter: blur(12px) saturate(1.8) hue-rotate(-40deg); } to { filter: blur(12px) saturate(1.8) hue-rotate(70deg); } }
+/* fireflies: wander and blink, two animations on one dot */
+.hd-ffly { position: absolute; width: 4px; height: 4px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #f8ffc0 0%, #dcf56e 45%, rgba(210, 245, 110, 0) 72%);
+  box-shadow: 0 0 6px 2px rgba(210, 245, 110, .3);
+  animation: hd-wander var(--fd) ease-in-out var(--fdl) infinite alternate, hd-blink var(--fb) ease-in-out var(--fbd) infinite; }
+@keyframes hd-wander { 0% { transform: translate(0, 0); } 33% { transform: translate(var(--w1x), var(--w1y)); }
+  66% { transform: translate(var(--w2x), var(--w2y)); } 100% { transform: translate(var(--w3x), var(--w3y)); } }
+@keyframes hd-blink { 0%, 100% { opacity: 0; } 25%, 45% { opacity: var(--fo); } 65% { opacity: 0; } }
+
+/* shooting stars: a short bright streak heading down-left, then a long wait */
+.hd-meteor { position: absolute; opacity: 0; animation: hd-meteor var(--md) linear var(--mdl) infinite; }
+.hd-meteor > span { display: block; width: 72px; height: 1.5px; border-radius: 1px; transform: rotate(-24deg); transform-origin: 0 50%;
+  background: linear-gradient(90deg, #fff, rgba(190, 210, 255, .5) 30%, rgba(190, 210, 255, 0)); }
+@keyframes hd-meteor { 0% { transform: translate(0, 0); opacity: 0; } 1% { opacity: .85; }
+  6%, 100% { transform: translate(-150px, 67px); opacity: 0; } }
+/* lightspeed: streaks stretching out from a point right of centre */
+.hd-warp, .hd-warp-glow { position: absolute; left: 64%; top: 45%; }
+.hd-warp-glow { width: 160px; height: 90px; margin: -45px 0 0 -80px; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(150, 190, 255, .22), rgba(150, 190, 255, 0) 70%); }
+.hd-ls { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: rotate(var(--a)); }
+.hd-ls > span { position: absolute; left: 0; top: -.75px; width: var(--lw); height: 1.5px; opacity: 0; transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(180, 210, 255, 0), rgba(226, 238, 255, .95));
+  animation: hd-warp var(--ld) cubic-bezier(.55, 0, 1, .45) var(--ldl) infinite; }
+@container (max-width: 600px) { .hd-warp, .hd-warp-glow { left: 80%; top: 72%; } }   /* phones: clear of the greeting */
+@keyframes hd-warp { 0% { transform: translateX(8px) scaleX(.05); opacity: 0; } 15% { opacity: var(--lo); }
+  100% { transform: translateX(var(--lr)) scaleX(1); opacity: var(--lo); } }
+
+/* reduced motion: one still frame of each look */
+@media (prefers-reduced-motion: reduce) {
+  .hd-drop { animation: none; top: var(--sy); transform: rotate(14deg); }
+  .hd-rain, .hd-rainbow, .hd-rainbow.is-on { transition: none; }
+  .hd-flash { display: none; }
+  .hd-drift { animation: none; transform: translate(var(--sx), var(--sy)); opacity: var(--o); }
+  .hd-swing { animation: none; }
+  .hd-spin, .hd-petal .hd-spin, .hd-leaf .hd-spin, .hd-confetti .hd-spin { animation: none; transform: rotate(var(--r0)); }
+  .hd-heart .hd-spin, .hd-seed .hd-spin { transform: none; }
+  .hd-blade, .hd-sprout, .hd-aurora { animation: none; }
+  .hd-fog, .hd-sun { animation: none; }
+  .hd-fog { opacity: var(--fgo); transform: translateX(var(--fs)); }
+  .hd-ray { animation: none; transform: rotate(var(--ra)); opacity: calc(var(--rop) * .7); }
+  .hd-ffly { animation: none; opacity: var(--fo); }
+  .hd-meteor { animation: none; }
+  .hd-meteor.hd-keep { opacity: .7; }
+  .hd-ls > span { animation: none; opacity: var(--lo); transform: translateX(var(--ls)) scaleX(.6); }
+}
+
+/* dev mode: the decor picker beside the greeting (app.js initDecorPicker) — a small select */
+.hm-headtext .hm-decor-pick { flex: none; align-self: center; width: 190px; max-width: 190px; height: 26px; font-size: 12px; padding: 1px 26px 1px 8px; }
+
 /* ---- Ideas board (ideas.js) ---- */
 .ideas-wrap { overflow: visible; }
 .ideas-list { display: flex; flex-direction: column; gap: 8px; }

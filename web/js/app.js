@@ -31,7 +31,8 @@ function applySeasonalLogo() {
 // Date-driven holiday accent bar — mirrors the website's holiday_banner()
 // (functions.php): a thin gradient fixed across the top, on/off by itself.
 function holidayBar() {
-  const d = new Date();
+  // the dev decor picker previews a look's date; otherwise today
+  const d = (window.decorMount && window.decorMount.date) ? window.decorMount.date() : new Date();
   const m = d.getMonth() + 1, day = d.getDate();
   const md = m * 100 + day;
   if (m === 6) return { label: 'Pride Month', grad: 'linear-gradient(90deg,#e40303 0%,#ff8c00 20%,#ffed00 40%,#008026 60%,#24408e 80%,#732982 100%)' };
@@ -45,6 +46,7 @@ function holidayBar() {
     for (let i = 1; i <= 30; i++) { if (new Date(d.getFullYear(), 10, i).getDay() === 4 && ++thu === 4) { tgDay = i; break; } }
     if (tgDay && day <= tgDay + 1) return { label: 'Thanksgiving', grad: 'linear-gradient(90deg,#8c3b0c 0%,#d97b29 35%,#f2b705 70%,#7a1f1f 100%)' };
   }
+  if (md === 1201) return { label: 'Happy birthday, SWG Tracker (registered Dec 1, 2021)', grad: 'linear-gradient(90deg,#e24350 0%,#f5c542 50%,#e24350 100%)' };
   if (md >= 1201 && md <= 1226) return { label: 'Happy Holidays', grad: 'linear-gradient(90deg,#c8102e 0%,#ffffff 50%,#0f7b3f 100%)' };
   if (md === 1231 || md === 101) return { label: 'Happy New Year', grad: 'linear-gradient(90deg,#bfa14a 0%,#fff3b0 25%,#bfa14a 50%,#fff3b0 75%,#bfa14a 100%)' };
   return null;
@@ -1011,6 +1013,32 @@ function initBroadcasts() {
   renderBroadcastUI(); // undismissed banner survives a restart
 }
 
+// ---- Dev mode: header decor picker ----
+// Beside Home's greeting, shown only in dev mode (.dev-only): every season, weather and
+// time of day decor.js knows, applied live (no reload). Auto clears the preview so the
+// band follows today's date again. The choice sits in localStorage 'decor-preview'.
+function initDecorPicker() {
+  const sel = $('#home-decor-pick'), dm = window.decorMount;
+  if (!sel || !dm || !dm.previews) return;
+  const host = $('#page-home .hm-pagehead');
+  const opt = (key, label) => { const o = document.createElement('option'); o.value = key; o.textContent = label; return o; };
+  sel.appendChild(opt('', 'Auto (today\'s date)'));
+  const groups = {};
+  dm.previews().forEach((p) => {
+    if (!groups[p.group]) { groups[p.group] = document.createElement('optgroup'); groups[p.group].label = p.group; sel.appendChild(groups[p.group]); }
+    groups[p.group].appendChild(opt(p.key, p.label));
+  });
+  const cur = dm.preview();
+  if (cur && ![...sel.options].some((o) => o.value === cur)) sel.appendChild(opt(cur, cur));   // a hand-typed key
+  sel.value = cur;
+  sel.addEventListener('change', () => (sel.value ? dm.setPreview(sel.value, host) : dm.clearPreview(host)));
+  // the picked look's date drives the greeting and the accent bar too
+  window.addEventListener('decor-preview', () => {
+    applyHolidayBar();
+    const g = $('#home-greet'); if (g && typeof homeGreeting === 'function') g.textContent = homeGreeting();
+  });
+}
+
 // ---- Dev mode ----
 // 10 quick clicks on the logo toggles the dev wall (Test Connection,
 // Simulate offline); 10 more hides it again. Persists in the app CONFIG so it
@@ -1447,6 +1475,7 @@ async function boot() {
   applySeasonalLogo();
   applyHolidayBar();
   if (window.decorMount) decorMount(document.querySelector('#page-home .hm-pagehead')); // October bats etc. (decor.js)
+  initDecorPicker();
   initSchemBuilder();
   initMyCustomers();
   initDevMode();

@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261214dc1">
+  <link rel="stylesheet" href="css/app.css?v=20261214sf5">
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -182,6 +182,8 @@
           <div class="hm-headtext">
             <h1><span id="home-greet"></span> <i class="fa-solid fa-circle-info info-tip hm-greet-tip"
                title="Your start page. Customize picks which sections show, what's inside them and in what order; click a section header to collapse it. The greeting follows the Settings timezone."></i></h1>
+            <!-- dev mode only: try any season / weather / time of day in the band (decor.js previews) -->
+            <select id="home-decor-pick" aria-label="Decor preview" class="form-select filter-select dev-only hm-decor-pick" title="Dev: preview the header decor — Auto follows today's date"></select>
           </div>
           <div class="hm-headbtns">
             <button id="home-customize" class="btn btn-icon" title="Customize — show, hide and reorder the sections, hide what's inside them, add widgets"><i class="fa-solid fa-sliders"></i></button>
@@ -4813,8 +4815,8 @@
   <script src="js/stables.js?v=20261124wide"></script>
   <script src="js/quests.js?v=20261106map"></script>
   <script src="js/beastcalc.js?v=20261207bsh"></script>
-  <script src="js/decor.js?v=20261214dc1"></script>
-  <script src="js/home.js?v=20261214rq1"></script>
+  <script src="js/decor.js?v=20261214sf6"></script>
+  <script src="js/home.js?v=20261214sd3"></script>
   <script src="js/home-fund.js?v=20261205fold"></script>
   <script src="js/sales-goals.js?v=20261207sg"></script>
   <script src="js/sales-recap.js?v=20261207sg"></script>
@@ -4828,7 +4830,7 @@
   <script src="js/navbadges.js?v=20261213pills"></script>
   <script src="js/tour.js?v=20261207tour"></script>
   <script src="js/beastshare.js?v=20261207bsh"></script>
-  <script src="js/app.js?v=20261214rq1"></script>
+  <script src="js/app.js?v=20261214sd2"></script>
   <script src="js/restock.js?v=20261214rq1"></script>
   <script src="js/commissions.js?v=20261214rq1"></script>
   <script src="js/expired.js?v=20261214rq1"></script>

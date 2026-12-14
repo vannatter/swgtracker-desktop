@@ -141,6 +141,9 @@ function homeCollapsed() {
 // today's calendar parts in the app's timezone
 function homeToday() {
   const now = new Date();
+  // dev decor picker: greet as on the previewed look's day (already local time)
+  const pv = (window.decorMount && window.decorMount.preview && window.decorMount.preview()) ? window.decorMount.date() : null;
+  if (pv) return { y: pv.getFullYear(), m: pv.getMonth() + 1, d: pv.getDate(), dow: pv.getDay(), hour: pv.getHours(), date: pv };
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   try {
     const f = new Intl.DateTimeFormat('en-US', { timeZone: appTimeZone || undefined, year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', hour12: false });
@@ -175,77 +178,78 @@ const on = (m, d) => (t) => t.m === m && t.d === d;
 const HOME_HOLIDAYS = [
   // ---- Star Wars days ----
   [on(5, 4), 'May the Fourth be with you{n}!'],
-  [on(5, 5), 'Revenge of the Fifth{n} — and Happy Cinco de Mayo. Stay on the light side of the Bazaar.'],
-  [on(5, 25), 'A New Hope premiered this day in 1977{n}. Happy Star Wars Day — and don’t forget your towel.'],
-  [on(5, 21), 'The Empire Strikes Back premiered this day in 1980{n}. No, I am your crafter.'],
-  [on(5, 19), 'Happy Empire Day{n}! (or Remembrance Day — we don’t judge factions here)'],
-  [on(11, 17), 'Happy Life Day{n}! Hug a Wookiee.'],
+  [on(5, 5), 'Revenge of the Fifth{n}!'],
+  [on(5, 25), 'Happy Star Wars Day{n}!'],
+  [on(5, 21), 'No, I am your crafter{n}.'],
+  [on(5, 19), 'Happy Empire Day{n}!'],
+  [on(11, 17), 'Happy Life Day{n}!'],
   // ---- SWG anniversaries ----
-  [on(6, 26), 'Happy birthday, Star Wars Galaxies — launched this day in 2003{n}!'],
-  [on(10, 27), 'Jump to Lightspeed launched this day in 2004{n}. Go fly something.'],
-  [on(11, 15), 'The NGE dropped this day in 2005{n}. We don’t talk about it.'],
-  [on(12, 15), 'The live servers closed this day in 2011{n}. The galaxy lives on.'],
+  [on(6, 26), 'Happy birthday, SWG{n}!'],
+  [on(10, 27), 'Go fly something{n}.'],
+  [on(11, 15), 'NGE day{n}. We don’t talk about it.'],
+  [on(12, 15), 'The galaxy lives on{n}.'],
+  [on(12, 1), 'Happy {age} birthday, SWG Tracker!'],
   // ---- fixed-date holidays ----
-  [on(10, 31), 'Happy Halloween{n}! The Galactic Moon Festival awaits.'],
-  [on(11, 1), 'Happy Día de los Muertos{n}. Pour one out for the despawned.'],
-  [on(1, 1), 'Happy New Year{n}! Fresh spawns, fresh start.'],
+  [on(10, 31), 'Happy Halloween{n}!'],
+  [on(11, 1), 'Happy Día de los Muertos{n}.'],
+  [on(1, 1), 'Happy New Year{n}!'],
   [on(1, 26), 'Happy Australia Day{n}!'],
   [on(3, 8), 'Happy International Women’s Day{n}!'],
-  [on(4, 25), 'Lest we forget{n} — ANZAC Day.'],
+  [on(4, 25), 'Lest we forget{n}.'],
   [on(6, 19), 'Happy Juneteenth{n}.'],
-  [on(6, 21), 'Happy summer solstice{n} — the longest harvest day of the year.'],
-  [on(9, 8), 'Happy Star Trek Day{n}. Wrong franchise, still welcome.'],
-  [on(9, 22), 'Happy Hobbit Day{n}. Second breakfast, then resources.'],
-  [on(10, 21), 'Happy Back to the Future Day{n}. Great Scott, look at those spawns.'],
-  [on(11, 5), 'Remember, remember the fifth of November{n}.'],
-  [on(12, 21), 'Happy winter solstice{n} — the galaxy’s longest night.'],
+  [on(6, 21), 'Happy summer solstice{n}!'],
+  [on(9, 8), 'Happy Star Trek Day{n}!'],
+  [on(9, 22), 'Happy Hobbit Day{n}!'],
+  [on(10, 21), 'Great Scott{n}!'],
+  [on(11, 5), 'Remember, remember{n}.'],
+  [on(12, 21), 'Happy winter solstice{n}!'],
   [(t) => t.m === 12 && t.d >= 27 && t.d <= 30, 'Happy Kwanzaa{n}!'],
-  [(t) => t.y && t.m === 9 && t.d === (new Date(Date.UTC(t.y, 1, 29)).getUTCMonth() === 1 ? 12 : 13), 'Happy Programmers’ Day{n} — day 256 of the year.'],
-  [on(2, 2), 'Happy Groundhog Day{n}. Same resources as yesterday? Same resources as yesterday.'],
-  [on(2, 14), 'Happy Valentine’s Day{n}! Nothing says love like a 1000 OQ hide.'],
-  [on(2, 29), 'Happy Leap Day{n} — a day that despawns for four years.'],
-  [on(3, 14), 'Happy Pi Day{n}! 3.14159… the stat caps won’t be that precise.'],
+  [(t) => t.y && t.m === 9 && t.d === (new Date(Date.UTC(t.y, 1, 29)).getUTCMonth() === 1 ? 12 : 13), 'Happy Programmers’ Day{n}!'],
+  [on(2, 2), 'Happy Groundhog Day{n}!'],
+  [on(2, 14), 'Happy Valentine’s Day{n}!'],
+  [on(2, 29), 'Happy Leap Day{n}!'],
+  [on(3, 14), 'Happy Pi Day{n}!'],
   [on(3, 15), 'Beware the Ides of March{n}.'],
-  [on(3, 17), 'Happy St. Patrick’s Day{n}! May your spawns be lucky.'],
-  [on(4, 1), 'Every resource is 1000 today{n}! …April Fools.'],
-  [on(4, 22), 'Happy Earth Day{n}. Go harvest something organic.'],
+  [on(3, 17), 'Happy St. Patrick’s Day{n}!'],
+  [on(4, 1), 'Happy April Fools’ Day{n}!'],
+  [on(4, 22), 'Happy Earth Day{n}!'],
   [on(5, 1), 'Happy May Day{n}!'],
-  [on(7, 1), 'Happy Canada Day{n}, eh!'],
-  [on(7, 4), 'Happy Fourth of July{n}! Fireworks courtesy of the Rebellion.'],
+  [on(7, 1), 'Happy Canada Day{n}!'],
+  [on(7, 4), 'Happy Fourth of July{n}!'],
   [on(7, 14), 'Happy Bastille Day{n}!'],
-  [on(8, 8), 'Happy International Cat Day{n}. Pets to Creature Handlers: this is my day.'],
-  [on(9, 19), 'Arr{n}, it be Talk Like a Pirate Day! Smugglers rejoice.'],
-  [on(10, 3), 'It’s October 3rd{n}. (Mean Girls would want you to know.)'],
-  [on(11, 11), 'Happy Veterans Day{n}. Thank you for your service.'],
-  [on(12, 24), 'Happy Christmas Eve{n}! Stockings hung by the harvester with care.'],
-  [on(12, 25), 'Merry Christmas{n}! May your crates be full.'],
-  [on(12, 26), 'Happy Boxing Day{n}. Time to sort the loot.'],
-  [on(12, 31), 'Happy New Year’s Eve{n}! One last restock before midnight.'],
+  [on(8, 8), 'Happy Cat Day{n}!'],
+  [on(9, 19), 'Arr{n}!'],
+  [on(10, 3), 'It’s October 3rd{n}.'],
+  [on(11, 11), 'Happy Veterans Day{n}.'],
+  [on(12, 24), 'Happy Christmas Eve{n}!'],
+  [on(12, 25), 'Merry Christmas{n}!'],
+  [on(12, 26), 'Happy Boxing Day{n}!'],
+  [on(12, 31), 'Happy New Year’s Eve{n}!'],
   // ---- moveable feasts ----
-  [(t) => { const e = homeEaster(t.y); return t.m === e.m && t.d === e.d; }, 'Happy Easter{n}! Eggs are Dathomirian this year.'],
+  [(t) => { const e = homeEaster(t.y); return t.m === e.m && t.d === e.d; }, 'Happy Easter{n}!'],
   [(t) => homeEasterOffset(t, -2), 'Good Friday{n}.'],
   [(t) => { const c = homeCal(t, 'chinese'); return c.m === 1 && c.d === 1 && !c.leap; }, 'Happy Lunar New Year{n}!'],
-  [(t) => homeEasterOffset(t, -47), 'Happy Mardi Gras{n}! Laissez les bons spawns rouler.'],
+  [(t) => homeEasterOffset(t, -47), 'Happy Mardi Gras{n}!'],
   [(t) => { const c = homeCal(t, 'persian'); return c.m === 1 && c.d === 1; }, 'Happy Nowruz{n}!'],
   [(t) => { const c = homeCal(t, 'hebrew'); return (c.month === 'Kislev' && c.d >= 25) || (c.month === 'Tevet' && c.d <= 2); }, 'Happy Hanukkah{n}!'],
   [(t) => { const c = homeCal(t, 'hebrew'); return c.month === 'Nisan' && c.d >= 15 && c.d <= 22; }, 'Happy Passover{n}!'],
-  [(t) => { const c = homeCal(t, 'hebrew'); return c.month === 'Tishri' && c.d >= 1 && c.d <= 2; }, 'Shana Tova{n}! Happy Rosh Hashanah.'],
+  [(t) => { const c = homeCal(t, 'hebrew'); return c.month === 'Tishri' && c.d >= 1 && c.d <= 2; }, 'Shana Tova{n}!'],
   [(t) => { const c = homeCal(t, 'islamic-umalqura'); return c.m === 9 && c.d === 1; }, 'Ramadan Mubarak{n}.'],
-  [(t) => { const c = homeCal(t, 'islamic-umalqura'); return c.m === 10 && c.d === 1; }, 'Eid Mubarak{n}! Eid al-Fitr.'],
-  [(t) => { const c = homeCal(t, 'islamic-umalqura'); return c.m === 12 && c.d === 10; }, 'Eid Mubarak{n}! Eid al-Adha.'],
+  [(t) => { const c = homeCal(t, 'islamic-umalqura'); return c.m === 10 && c.d === 1; }, 'Eid Mubarak{n}!'],
+  [(t) => { const c = homeCal(t, 'islamic-umalqura'); return c.m === 12 && c.d === 10; }, 'Eid Mubarak{n}!'],
   [(t) => t.m === 1 && t.dow === 1 && t.d === homeNthDow(t.y, 1, 1, 3), 'Happy Martin Luther King Jr. Day{n}.'],
   [(t) => t.m === 2 && t.dow === 1 && t.d === homeNthDow(t.y, 2, 1, 3), 'Happy Presidents’ Day{n}.'],
-  [(t) => t.m === 10 && t.dow === 1 && t.d === homeNthDow(t.y, 10, 1, 2), 'Happy Canadian Thanksgiving{n}! (and Indigenous Peoples’ Day in the US)'],
-  [(t) => t.m === 11 && t.dow === 4 && t.d === homeNthDow(t.y, 11, 4, 4), 'Happy Thanksgiving{n}! Pass the Dantooine Domesticated Meat.'],
-  [(t) => t.m === 11 && t.dow === 5 && t.d === homeNthDow(t.y, 11, 4, 4) + 1, 'Happy Black Friday{n}. Vendor prices, sadly, are not on sale.'],
-  [(t) => t.m === 5 && t.dow === 0 && t.d === homeNthDow(t.y, 5, 0, 2), 'Happy Mother’s Day{n}! Call her — after this spawn.'],
+  [(t) => t.m === 10 && t.dow === 1 && t.d === homeNthDow(t.y, 10, 1, 2), 'Happy Thanksgiving{n}!'],
+  [(t) => t.m === 11 && t.dow === 4 && t.d === homeNthDow(t.y, 11, 4, 4), 'Happy Thanksgiving{n}!'],
+  [(t) => t.m === 11 && t.dow === 5 && t.d === homeNthDow(t.y, 11, 4, 4) + 1, 'Happy Black Friday{n}!'],
+  [(t) => t.m === 5 && t.dow === 0 && t.d === homeNthDow(t.y, 5, 0, 2), 'Happy Mother’s Day{n}!'],
   [(t) => t.m === 6 && t.dow === 0 && t.d === homeNthDow(t.y, 6, 0, 3), 'Happy Father’s Day{n}!'],
   [(t) => t.m === 5 && t.dow === 1 && t.d === homeLastDow(t.y, 5, 1), 'Happy Memorial Day{n}.'],
-  [(t) => t.m === 9 && t.dow === 1 && t.d === homeNthDow(t.y, 9, 1, 1), 'Happy Labor Day{n}! Harvesters keep working anyway.'],
-  [(t) => t.dow === 5 && t.d === 13, 'Friday the 13th{n}. Maybe don’t experiment today.'],
+  [(t) => t.m === 9 && t.dow === 1 && t.d === homeNthDow(t.y, 9, 1, 1), 'Happy Labor Day{n}!'],
+  [(t) => t.dow === 5 && t.d === 13, 'Friday the 13th{n}.'],
   // ---- weekday color (lowest priority) ----
-  [(t) => t.dow === 1 && t.hour >= 5 && t.hour < 12, 'Ugh, Monday{n}. Coffee first, resources second.'],
-  [(t) => t.dow === 5 && t.hour >= 12, 'Happy Friday{n}! Weekend crafting awaits.'],
+  [(t) => t.dow === 1 && t.hour >= 5 && t.hour < 12, 'Ugh, Monday{n}.'],
+  [(t) => t.dow === 5 && t.hour >= 12, 'Happy Friday{n}!'],
 ];
 
 function homeGreeting() {
@@ -254,7 +258,7 @@ function homeGreeting() {
   const name = raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '';
   const n = name ? `, ${name}` : '';
   const hit = HOME_HOLIDAYS.find(([test]) => { try { return test(t); } catch (_) { return false; } });
-  if (hit) return hit[1].replace('{n}', n);
+  if (hit) return hit[1].replace('{n}', n).replace('{age}', ((a) => a + (['th', 'st', 'nd', 'rd'][(a % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][a % 100] || 'th'))(t.y - 2021));
   if (t.hour < 5) return `Up late${n}?`;
   const part = t.hour < 12 ? 'Good morning' : t.hour < 17 ? 'Good afternoon' : 'Good evening';
   return `${part}${n}!`;

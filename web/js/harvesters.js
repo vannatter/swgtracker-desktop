@@ -723,6 +723,7 @@ function renderHarvesters() {
   renderHarvSummary(items);
 
   $('#harv-empty').hidden = items.length > 0;
+  $('#harv-empty').classList.toggle('is-below', (harvState.groups || []).length > 0);
   wrap.classList.toggle('harv-list-grid', harvState.view === 'grid');
   wrap.classList.toggle('harv-list-grouped', harvState.view !== 'grid');
   harvCacheForNotify(); // sweep math stays current with every repaint

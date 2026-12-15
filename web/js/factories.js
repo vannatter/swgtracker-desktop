@@ -323,6 +323,7 @@ function renderFactories() {
   // pointerup/dragend listeners in initFactories flush the queued render.
   if (facState._press) { facState._renderQueued = true; return; }
   $('#fac-empty').hidden = !!facState.items.length;
+  $('#fac-empty').classList.toggle('is-below', (facState.groups || []).length > 0);
 
   // tag cloud builds from EVERY factory (not the filtered set — else you
   // couldn't click a filter back off) and doubles as the filter UI

@@ -1175,6 +1175,9 @@ td.lab-dim { opacity: .45; }
 .grid-empty { display: block; color: var(--text-muted); font-weight: 400; font-size: 13.5px; line-height: 1.55; text-align: center;
   padding: 48px max(16px, calc((100% - 680px) / 2)) 0; }
 .grid-empty b, .grid-empty strong { color: var(--text-primary); font-weight: 600; }
+/* rows already showing above it (e.g. empty folders): flow below them instead of
+   veiling the table from the top, where it sat on top of the first folder's row */
+.table-wrap > .grid-empty.is-below { position: static; background: none; padding-top: 28px; padding-bottom: 28px; }
 
 /* THE empty state, app-wide: bare centered muted text — never a boxed grey card
    (Dustin). Copy: "No <things> yet — <b>Button</b> to <do it>." / "Nothing matches

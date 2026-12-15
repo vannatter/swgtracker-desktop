@@ -1315,7 +1315,7 @@ async function loadLab() {
       labState.grpCollapsed = new Set((lg.collapsed || []).map(String));
       const ls = cfg.lab_settings || {};
       const t = safeInt(ls.threshold);
-      if (t && (ls.capV >= 2 || t !== 960)) labState.threshold = t; // a 960 saved before capV is the old default
+      if (t && (ls.capV >= 2 || t !== 960)) labState.threshold = Math.min(LAB_CAP, t); // a 960 saved before capV is the old default
       $('#lab-threshold').value = labState.threshold;
       for (const saved of ls.boosts || []) {
         const b = labState.boosts.find((x) => x.key === saved.key);
@@ -1492,7 +1492,9 @@ function initLab() {
     labRenderBench();
   });
   $('#lab-threshold').addEventListener('change', () => {
-    labState.threshold = safeInt($('#lab-threshold').value) || LAB_CAP;
+    // 1–1000 like the website: quality tops out at 1000, so a higher cap can never be met
+    labState.threshold = Math.max(1, Math.min(LAB_CAP, safeInt($('#lab-threshold').value) || LAB_CAP));
+    $('#lab-threshold').value = labState.threshold;
     labPersistSettings();
     labRenderBench();
   });

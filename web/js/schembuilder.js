@@ -318,7 +318,7 @@ function sbRenderFormulas() {
     return `<div class="sb-frow" data-sbform="${i}">
       <div class="sb-row">
         <input class="form-control filter-input sb-fname" data-ff="name" value="${escapeHtml(f.name || '')}"
-               placeholder="Line name (e.g. Experimental Flavor)" spellcheck="false">
+               placeholder="What it affects (e.g. Min/Max Damage)" spellcheck="false">
         <span class="sb-ftotal ${total === 100 || total === 99 ? 'ok' : 'bad'}" title="Weights must total 100% — or 99% for the game's thirds formulas (33/33/33, 66/33)">${total}%</span>
         <button class="btn btn-icon" data-fdel="${i}" title="Remove line"><i class="fa-solid fa-xmark"></i></button>
       </div>
@@ -326,8 +326,40 @@ function sbRenderFormulas() {
         <label class="sb-stat"><span>${s}</span>
           <input type="number" min="0" max="100" data-fw="${s}" value="${safeInt(w[s]) || ''}"></label>`).join('')}
       </div>
+      <div class="sb-fdup" hidden></div>
     </div>`;
   }).join('');
+  sbRenderFormulaDups();
+}
+
+// the stat mix a line ranks resources by ('' until it adds up), e.g. "CD33 OQ66"
+function sbFormulaMix(f) {
+  const w = (f && f.weights) || {};
+  const total = SB_STATS.reduce((a, s) => a + safeInt(w[s]), 0);
+  if (total !== 100 && total !== 99) return '';
+  return SB_STATS.filter((s) => safeInt(w[s]) > 0).map((s) => `${s}${safeInt(w[s])}`).join(' ');
+}
+// two lines with the same mix rank exactly the same spawns: flag the later one and offer
+// to merge it into the first (e.g. Min/Max Damage and Force Power Cost, both OQ 66 / CD 33
+// — snickerfritz / Eponine on Bastila's Justice). Updated in place while typing.
+function sbRenderFormulaDups() {
+  const forms = sbState.cur?.body?.formulas || [];
+  const seen = new Map();
+  $('#sb-formulas').querySelectorAll('[data-sbform]').forEach((row) => {
+    const i = safeInt(row.dataset.sbform);
+    const mix = sbFormulaMix(forms[i]);
+    const slot = row.querySelector('.sb-fdup');
+    const first = mix ? seen.get(mix) : undefined;
+    if (mix && first === undefined) seen.set(mix, i);
+    if (!slot) return;
+    if (first === undefined) { slot.hidden = true; slot.innerHTML = ''; return; }
+    const other = (forms[first].name || '').trim() || `line ${first + 1}`;
+    slot.hidden = false;
+    slot.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i>
+      <span>Same stat mix as <b>${escapeHtml(other)}</b>, so it ranks the same spawns.</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-fmerge="${i}" data-finto="${first}"
+              title="Make them one line, named for both">Merge into it</button>`;
+  });
 }
 
 function sbRenderComponents() {
@@ -1307,11 +1339,23 @@ function initSchemBuilder() {
       badge.textContent = `${total}%`;
       badge.className = `sb-ftotal ${total === 100 || total === 99 ? 'ok' : 'bad'}`;
     }
+    sbRenderFormulaDups();
     sbMarkDirty();
   });
   $('#sb-formulas').addEventListener('click', (e) => {
     const del = e.target.closest('[data-fdel]');
     if (del) { sbState.cur.body.formulas.splice(safeInt(del.dataset.fdel), 1); sbRenderFormulas(); sbMarkDirty(); }
+    const mg = e.target.closest('[data-fmerge]');
+    if (mg) {
+      const forms = sbState.cur.body.formulas;
+      const from = forms[safeInt(mg.dataset.fmerge)], into = forms[safeInt(mg.dataset.finto)];
+      if (!from || !into) return;
+      const a = (into.name || '').trim(), b = (from.name || '').trim();
+      into.name = !a ? b : (!b || a.toLowerCase().includes(b.toLowerCase()) ? a : `${a} & ${b}`).slice(0, 120);
+      forms.splice(safeInt(mg.dataset.fmerge), 1);
+      sbRenderFormulas(); sbMarkDirty();
+      toast(`Merged into "${into.name || 'line'}"`);
+    }
   });
 
   $('#sb-components').addEventListener('input', (e) => {

@@ -7293,3 +7293,8 @@ td.ex-actions { white-space: nowrap; }
 #page-wardrobe .wr-list::-webkit-scrollbar-track, #page-wardrobe .wr-tiles::-webkit-scrollbar-track, #page-wardrobe .sw-wrap::-webkit-scrollbar-track { background: transparent; }
 #page-wardrobe .wr-list::-webkit-scrollbar-thumb, #page-wardrobe .wr-tiles::-webkit-scrollbar-thumb, #page-wardrobe .sw-wrap::-webkit-scrollbar-thumb { background: transparent; }
 #page-wardrobe .wr-list:hover::-webkit-scrollbar-thumb, #page-wardrobe .wr-tiles:hover::-webkit-scrollbar-thumb, #page-wardrobe .sw-wrap:hover::-webkit-scrollbar-thumb { background: var(--border); }
+
+/* Schematic builder: a line with the same stat mix as an earlier one (sbRenderFormulaDups) */
+.sb-fdup { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #e9b445; }
+.sb-fdup > span { flex: 1; min-width: 0; color: var(--text-secondary, #c9ccd4); }
+.sb-fdup .btn { flex: none; }

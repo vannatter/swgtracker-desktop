@@ -9,6 +9,7 @@
 // like any other pill. Seen state is per device (localStorage) — losing it only means
 // seeing a flag twice.
 const PAGE_BADGES = {
+  wardrobe: { tag: 'new', since: '2026-12-15' },
   cgroups: { tag: 'new', since: '2026-12-14' },
   networth: { tag: 'new', since: '2026-12-14' },
   shops: { tag: 'new', since: '2026-12-14' },

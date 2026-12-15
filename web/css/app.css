@@ -7121,3 +7121,175 @@ td.ex-actions { white-space: nowrap; }
 .tb-min { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--text-muted); }
 .tb-min .filter-input { width: 100%; max-width: none; text-align: center; padding: 3px 4px; }
 .tb-ed-public { margin: 12px 0 0; font-size: 13px; color: var(--text-primary); }
+
+
+/* ===================== Wardrobe (wardrobe.js) — the website's css/wardrobe.css,
+   desktop rules only ===================== */
+/* Wardrobe (wardrobe.php) — a paper-doll layout on the app shell, themed with the app
+   tokens from css/app-theme.css: clothing slots down the left of the model, armor down
+   the right, one control bar above, and a slot's item list floating over its side of the
+   viewer. Sized to the window so the page itself never scrolls. */
+.wr-hint { font-size: 12px; color: var(--text-muted); }
+
+/* shared control language (same as the Image Designer panel) */
+.wr-ui { --line:var(--border); --ctl:var(--bg-input); --ink:var(--text-primary); --dim:var(--text-muted); font-size:13px; }
+.wr-ui .drop { width:100%; background:var(--ctl); color:var(--ink); border:1px solid var(--line);
+	border-radius:5px; padding:4px 8px; font-size:12.5px; height:32px; }
+.wr-ui .seg { display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.wr-ui .seg button { flex:1; padding:0 12px; font-size:12px; cursor:pointer; color:var(--dim);
+	background:transparent; border:0; white-space:nowrap; }
+.wr-ui .seg button + button { border-left:1px solid var(--line); }
+.wr-ui .seg button.on { background:var(--accent-dark); color:#fff; font-weight:600; }
+.wr-ui .seg button i { margin-right:5px; }
+.wr-findbtn { display:none; background:var(--bg-input); border:1px solid var(--border); border-radius:6px; color:var(--text-primary); cursor:pointer; }
+.wr-ui .note { color:var(--dim); font-size:12px; padding:14px 4px; }
+.wr-ui .hint { color:var(--dim); font-size:12px; line-height:1.5; }
+.wr-ui .cap { font-size:11px; color:var(--dim); margin:6px 0 3px; text-transform:capitalize; }
+
+.wr-stage { display:flex; flex-direction:column; gap:10px; height:calc(100vh - 140px);   /* js fitStage() sets the exact height */ }
+
+/* ---- the bar: who | search | actions (Share, the red primary, right-most) ---- */
+.wr-bar { flex:0 0 auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.wr-bar > .grid-empty { position:static; background:none; padding:0; }
+.wr-who { display:flex; gap:6px; align-items:stretch; }
+.wr-who .drop { width:auto; min-width:130px; }
+.wr-search { position:relative; flex:1 1 220px; max-width:360px; }
+.wr-search > i { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:12px; pointer-events:none; }
+.wr-search input.drop { padding-left:30px; }
+.wr-acts { display:flex; gap:6px; margin-left:auto; }
+.wr-acts .btn { height:32px; white-space:nowrap; font-size:12.5px; display:inline-flex; align-items:center; gap:6px; }
+.wr-acts .btn.active { border-color:var(--accent); color:#fff; }
+
+/* ---- body: [clothing] [viewer] [armor] ---- */
+.wr-body { flex:1 1 auto; min-height:0; display:flex; gap:10px; }
+.wr-col { flex:0 0 196px; min-height:0; display:flex; flex-direction:column; gap:6px; }
+.wr-col[hidden] { display:none; }
+.wr-colhead { margin:0; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--accent);
+	display:flex; align-items:center; gap:6px; padding:0 2px; }
+.wr-colhead .wr-fold { display:none; }
+.wr-ui .wr-poptabs { display:none; }
+.wr-count { color:var(--text-muted); font-weight:400; letter-spacing:0; text-transform:none; margin-left:auto; font-size:11px; }
+/* tiles share the column's height, so twelve fit without a scrollbar on a laptop */
+.wr-tiles { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:5px; overflow-y:auto; }
+.wr-tile { position:relative; display:flex; flex:1 1 0; min-height:34px; max-height:52px; background:var(--bg-card);
+	border:1px solid var(--border); border-radius:6px; }
+.wr-tile:hover { border-color:var(--text-muted); }
+.wr-tile.on { border-color:rgba(226, 67, 80, .55); background:rgba(226, 67, 80, .08); }
+.wr-tile.open { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+.wr-tile .wt-open { flex:1; min-width:0; display:flex; align-items:center; gap:9px; padding:0 4px 0 10px; background:none; border:0;
+	color:var(--text-primary); text-align:left; cursor:pointer; }
+.wr-tile .wt-ico { width:16px; text-align:center; color:var(--text-muted); flex:0 0 auto; }
+.wr-tile.on .wt-ico { color:var(--accent); }
+.wr-tile .wt-txt { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
+.wr-tile .wt-slot { font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; }
+.wr-tile:not(.on) .wt-slot { display:none; }
+.wr-tile .wt-val { font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wr-tile:not(.on) .wt-val { color:var(--text-muted); }
+.wr-tile .wt-x { display:none; flex:0 0 auto; background:none; border:0; color:var(--text-muted); padding:0 9px; cursor:pointer; }
+.wr-tile.on .wt-x { display:block; }
+.wr-tile .wt-x:hover { color:var(--accent); }
+.wr-tile .wt-spin, .wr-item .wi-spin { display:none; width:12px; height:12px; border-width:2px; margin-left:auto; flex:0 0 auto; }
+.wr-tile.busy .wt-spin, .wr-item.busy .wi-spin { display:inline-block; }
+.wr-setbtn { flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:7px 10px; background:var(--bg-card);
+	border:1px solid var(--border); border-radius:6px; color:var(--text-primary); text-align:left; cursor:pointer; }
+.wr-setbtn:hover { border-color:var(--text-muted); }
+.wr-setbtn.open { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+.wr-setbtn > i { color:var(--accent); }
+.wr-setbtn span { display:flex; flex-direction:column; line-height:1.25; }
+.wr-setbtn small { color:var(--text-muted); font-size:11px; }
+
+/* ---- the viewer + the floating list over its left or right edge ---- */
+.wr-center { position:relative; flex:1 1 auto; min-width:0; display:flex; }
+.wr-viewport { flex:1; display:flex; min-width:0; }
+/* height:100% is load-bearing — the component's own shadow-DOM `:host` rule pins it
+   to 420px, and align-items:stretch can't override an explicit cross-size. An outside
+   rule out-specifies :host, and the component's ResizeObserver picks the new size up. */
+.wr-viewport swg-creature, .wr-viewport swg-wardrobe { flex:1; height:100%; }   /* the app imports the viewer as <swg-wardrobe> */
+.wr-pop { position:absolute; top:0; bottom:0; width:290px; z-index:5; display:flex; flex-direction:column;
+	background:rgba(28, 31, 40, .97); border:1px solid var(--border); border-radius:8px; padding:10px 10px 8px;
+	box-shadow:0 8px 28px rgba(0,0,0,.45); }
+.wr-pop[hidden] { display:none; }
+.wr-pop[data-side="l"] { left:0; }
+.wr-pop[data-side="r"] { right:0; }
+.wr-vhead { flex:0 0 auto; display:flex; align-items:center; gap:6px; margin:0 0 8px; }
+.wr-vhead h3 { margin:0; font-size:14px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wr-vhead h3 i { color:var(--accent); margin-right:3px; }
+.wr-vhead .wr-step { margin-left:auto; display:flex; gap:3px; }
+.wr-vhead .wr-step button, .wr-vhead .wr-close { background:var(--bg-input); border:1px solid var(--border); color:var(--text-primary);
+	border-radius:5px; width:30px; height:28px; cursor:pointer; }
+.wr-vhead .wr-step button:hover, .wr-vhead .wr-close:hover { border-color:var(--accent); }
+.wr-vhead .wr-close { margin-left:auto; background:none; border-color:transparent; color:var(--text-muted); }
+.wr-vhead .wr-step + .wr-close { margin-left:4px; }
+.wr-pop .wr-search { flex:0 0 auto; max-width:none; margin:0 0 6px; }
+.wr-list { flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:1px; }
+.wr-item { display:flex; align-items:center; gap:8px; width:100%; padding:6px 8px; background:none; border:0; border-radius:5px;
+	color:var(--text-primary); text-align:left; cursor:pointer; font-size:12.5px; flex:0 0 auto; }
+.wr-item[hidden] { display:none; }
+.wr-item:hover { background:var(--bg-input); }
+.wr-item .wi-check { width:12px; visibility:hidden; color:var(--accent); flex:0 0 auto; }
+.wr-item.on { background:rgba(226, 67, 80, .14); font-weight:600; }
+.wr-item.on .wi-check { visibility:visible; }
+.wr-item .wi-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wr-item .wi-slot { margin-left:auto; flex:0 0 auto; font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em; }
+.wr-item.busy .wi-slot { margin-left:8px; }
+.wr-tip { flex:0 0 auto; color:var(--text-muted); font-size:11px; padding-top:6px; border-top:1px solid var(--border); margin-top:4px; }
+/* colour swatches of the open slot's item */
+.wr-colors { flex:0 0 auto; }
+.wr-colors:empty { display:none; }
+.wr-colors { padding:0 0 6px; border-bottom:1px solid var(--border); margin-bottom:6px; }
+.wr-ui .sw-wrap { display:flex; flex-wrap:wrap; gap:3px; max-height:84px; overflow-y:auto; padding-right:2px; }
+.wr-ui .sw { width:18px; height:18px; border-radius:4px; cursor:pointer; border:1px solid rgba(0,0,0,.5); }
+.wr-ui .sw:hover { outline:2px solid #fff; outline-offset:-1px; }
+.wr-ui .sw.sel { outline:2px solid var(--accent); outline-offset:-1px; }
+
+/* saved sets: a name that wears it + a trash icon, then the save row */
+.wr-sets { flex:1 1 auto; min-height:0; overflow-y:auto; }
+.wr-ui .set-row { display:flex; align-items:center; gap:4px; margin:3px 0; }
+.wr-ui .set-load { flex:1; min-width:0; text-align:left; background:var(--ctl); color:var(--ink);
+	border:1px solid var(--line); border-radius:5px; padding:5px 8px; font-size:12.5px;
+	cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wr-ui .set-load:hover { border-color:var(--accent); color:#fff; }
+.wr-ui .set-del { flex:0 0 auto; background:transparent; border:0; color:var(--dim); cursor:pointer; padding:4px 6px; font-size:12px; }
+.wr-ui .set-del:hover { color:var(--accent); }
+.wr-ui .set-save { flex:0 0 auto; display:grid; grid-template-columns:1fr auto; gap:5px; margin-top:8px;
+	padding-top:8px; border-top:1px solid var(--line); }
+.wr-ui .set-save .drop { width:100%; }
+.wr-ui .set-savebtn { grid-column:1 / -1; }
+
+/* narrower windows: slimmer columns, icon-only action buttons */
+@media (max-width: 1280px) {
+	.wr-col { flex-basis:168px; }
+	.wr-acts .btn span { display:none; }
+	.wr-acts .btn[data-act="share"] span { display:inline; }
+}
+/* short windows: tighter tiles */
+@media (max-height: 760px) and (min-width: 768px) {
+	.wr-tile { min-height:30px; }
+	.wr-tile .wt-slot { font-size:9px; }
+	.wr-tile .wt-val { font-size:12px; }
+}
+
+/* phones: the model pinned under the top bar, the slots as a grid beneath it, and a
+   slot's list as a sheet over the bottom half — the model stays in view while you pick */
+/* whole-suit armor colours */
+.wr-colbtn > i { color:var(--text-primary); }
+/* the material groups share the panel's full height: each shows all its colours when they
+   fit, and the bigger grids give up room (scrolling inside) only when they don't */
+.wr-acolor { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
+.wr-agrp { flex:0 1 auto; min-height:56px; display:flex; flex-direction:column; margin-bottom:6px; }
+.wr-acolor .sw-wrap { flex:1 1 auto; min-height:0; max-height:none; overflow-y:auto; }
+.wr-acolor .sw { width:20px; height:20px; }
+.wr-acolor .cap { text-transform:none; }
+/* armor column: Sets + Colours share one short row */
+.wr-armorbtns { flex:0 0 auto; display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.wr-armorbtns .wr-setbtn { justify-content:center; gap:7px; padding:0 6px; height:34px; font-size:12.5px; }
+.wr-ui .set-save { grid-template-columns:1fr; }
+#page-wardrobe .page-head .wr-hint { margin-left:auto; }
+
+/* Wardrobe lists: no scrollbar track beside the items (Dustin) — the trackpad/wheel still
+   scrolls; a slim thumb shows only while the pointer is over the list */
+#page-wardrobe .wr-list, #page-wardrobe .wr-tiles, #page-wardrobe .sw-wrap { scrollbar-gutter: auto; }
+#page-wardrobe .wr-list::-webkit-scrollbar, #page-wardrobe .wr-tiles::-webkit-scrollbar, #page-wardrobe .sw-wrap::-webkit-scrollbar { width: 5px; }
+#page-wardrobe .wr-list::-webkit-scrollbar-track, #page-wardrobe .wr-tiles::-webkit-scrollbar-track, #page-wardrobe .sw-wrap::-webkit-scrollbar-track { background: transparent; }
+#page-wardrobe .wr-list::-webkit-scrollbar-thumb, #page-wardrobe .wr-tiles::-webkit-scrollbar-thumb, #page-wardrobe .sw-wrap::-webkit-scrollbar-thumb { background: transparent; }
+#page-wardrobe .wr-list:hover::-webkit-scrollbar-thumb, #page-wardrobe .wr-tiles:hover::-webkit-scrollbar-thumb, #page-wardrobe .sw-wrap:hover::-webkit-scrollbar-thumb { background: var(--border); }

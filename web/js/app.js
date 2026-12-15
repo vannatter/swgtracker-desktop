@@ -94,6 +94,7 @@ const PAGE_LOADERS = {
   customers: () => loadMyCustomers(),
   purchases: () => loadPurchases(),
   characters: () => loadCharactersPage(),
+  wardrobe: () => loadWardrobe(),
   harvesters: () => loadHarvesters(),
   factories: () => loadFactories(),
   inventory: () => loadInventory(),

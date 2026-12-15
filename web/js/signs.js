@@ -1,8 +1,9 @@
 /* Signs page (Ideas #68, Murt_88) — colour structure names, paint-style.
 
    The game colours sign text with inline hex codes: \#RRGGBB, each running
-   until the next code, and \n starts a new line (radial menu → Set Name,
-   paste). The editor keeps the sign as plain text plus one colour per
+   until the next code; a new line has to be a real line break pasted in — a
+   typed \n shows as the letter n — so Copy for game swaps them (radial menu →
+   Set Name, paste). The editor keeps the sign as plain text plus one colour per
    character: type in one box (Enter = new line), pick letters by dragging
    across the sign preview or selecting them in the text box, then click a
    colour — or Fade them between two colours. Nothing picked = whole sign.
@@ -102,6 +103,10 @@ function signBuild(text, cols) {
 }
 
 const signCurCode = () => signBuild(signsState.text, signsState.cols);
+// what Copy for game puts on the clipboard: the game prints a typed \n as the letter n
+// (Izre), but a real line break pasted in works (Danvar, from Notepad) — so line breaks go
+// out as Notepad's CR+LF. Saved signs keep the \n form.
+const signGameText = (code) => code.replace(/\\n/g, '\r\n');
 
 // coloured runs as HTML; oneLine shows line breaks as a muted ↵ (list / version rows)
 function signPreviewHtml(code, oneLine) {
@@ -528,7 +533,7 @@ function initSignsPage() {
   });
   $('#sign-copy').addEventListener('click', () => {
     const code = signCurCode();
-    if (code) copyTextToClipboard(code, 'Sign copied — in game: radial menu → Set Name, then paste');
+    if (code) copyTextToClipboard(signGameText(code), 'Sign copied — in game: radial menu → Set Name, then paste');
   });
   $('#sign-save').addEventListener('click', signsCommit);
   $('#page-signs').addEventListener('keydown', (e) => {

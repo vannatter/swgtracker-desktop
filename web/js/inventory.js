@@ -261,18 +261,10 @@ function invSyncSelAll() {
 }
 
 // New Group (top level) or a header's New subgroup: the folder appears, named inline
-async function invNewGroup(parentKey) {
-  const parent = parentKey ? safeInt(parentKey) : 0;
-  const res = await grpApi({ action: 'create', kind: 'inventory', ...(parent ? { parent_id: parent, name: 'New subgroup' } : {}) });
-  if (!res.ok || !res.data) { toast(res.error || 'Could not create group — site update pending?', false); return; }
-  if (parent && !res.data.parent_id) {   // a site from before nesting made it at the top level
-    toast('Subgroups need a site update — it was added as a top-level group', false);
-  }
-  const g = { id: res.data.id, name: res.data.name, sort_order: res.data.sort_order, parent_id: res.data.parent_id || null };
-  invState.groups.push(g);
-  if (parent) invState.grpCollapsed.delete(String(parent));   // open the parent so the new one shows
-  renderInvRows();
-  grpBeginRename('#inv-body', String(g.id), g, renderInvRows);
+// (the shared nesting kit in shared.js — every folder page uses the same one)
+function invNewGroup(parentKey) {
+  return grpNewFolder({ kind: 'inventory', groups: invState.groups, collapsed: invState.grpCollapsed,
+    parentKey, listSel: '#inv-body', render: renderInvRows });
 }
 
 // a folder's items, its subfolders' included ('un' = Unfiled alone)
@@ -1578,20 +1570,7 @@ function initInventory() {
     },
     onSubgroup: (key) => invNewGroup(key),
     // drop a folder into another (or beside one at another level)
-    onNest: async (key, parentKey) => {
-      const g = invState.groups.find((x) => String(x.id) === String(key));
-      if (!g || String(key) === String(parentKey)) return false;
-      if (parentKey && grpSubtree(invState.groups, key).has(String(parentKey))) { toast('A folder can’t go inside its own subfolder', false); return false; }
-      if ((parentKey ? grpLevel(invState.groups, parentKey) : 0) + grpHeight(invState.groups, key) > GRP_MAX_DEPTH) {
-        toast(`Folders go ${GRP_MAX_DEPTH} levels deep at most`, false);
-        return false;
-      }
-      const res = await grpApi({ action: 'move', id: safeInt(key), parent_id: parentKey ? safeInt(parentKey) : null });
-      if (!res.ok) { toast(res.error || 'Could not move the folder — site update pending?', false); return false; }
-      g.parent_id = parentKey ? safeInt(parentKey) : null;
-      if (parentKey) invState.grpCollapsed.delete(String(parentKey));
-      return true;
-    },
+    onNest: (key, parentKey) => grpNestMove(invState.groups, invState.grpCollapsed, key, parentKey),
   });
   // drag a row onto a folder (its header or any row in it) to file it — if the dragged
   // row is CHECKED, the whole checked selection files together (Veizyr, Danvar).

@@ -67,8 +67,8 @@ const UNFILED = 'unfiled';
 
 // total column count so group headers can colspan across the grid
 function stkColCount() {
-  // [select?] + data columns + [notes] + [remove]
-  return (stkHasBuckets() ? 1 : 0) + STK_COLUMNS.length + 2;
+  // [select?] + data columns + [for sale] + [notes] + [remove]
+  return (stkHasBuckets() ? 1 : 0) + STK_COLUMNS.length + 3;
 }
 
 function buildStkHeader() {
@@ -77,7 +77,7 @@ function buildStkHeader() {
     : '';
   $('#stk-head').innerHTML = sel + sortableHeaderHtml(
     STK_COLUMNS, stkState.sortField, stkState.sortOrder)
-    + '<th class="pin-cell"></th><th class="pin-cell"></th>'; // notes + remove
+    + '<th class="pin-cell"></th><th class="pin-cell"></th><th class="pin-cell"></th>'; // for sale + notes + remove
   // Type column carries its sort-mode toggle (like the planet filter icon):
   // taxonomy groups vs plain A-Z
   const typeTh = $('#stk-head th[data-sort="type_name"]');
@@ -130,6 +130,7 @@ function stkRowHtml(item, idx) {
   const noteCell = `<td class="pin-cell note-cell" data-notes="${idx}" title="${hasNotes ? escapeHtml(notePreview) : 'Add notes / tags'}"><i class="fa-${hasNotes ? 'solid' : 'regular'} fa-note-sticky${hasNotes ? ' has-notes' : ''}"></i></td>`;
   return `<tr data-idx="${idx}" data-sid="${sid}"${buckets ? ` data-group="${group}" draggable="true"` : ''} class="stk-row${selected ? ' stk-selected' : ''}">
     ${selCell}${cells}
+    ${typeof tbStkCellHtml === 'function' ? tbStkCellHtml(item, idx) : '<td class="pin-cell"></td>'}
     ${noteCell}
     <td class="pin-cell" data-remove="${idx}" title="Remove from stockpile"><i class="fa-solid fa-trash-can"></i></td>
   </tr>`;
@@ -254,19 +255,23 @@ function stkGroupMetaHtml(list) {
     + `${fmtShort(units)} units${value ? ` · ~${fmtShort(value)} cr` : ''}</span>`;
 }
 
-function stkGroupHeaderHtml(key, name, count, deletable, list) {
+function stkGroupHeaderHtml(key, name, count, deletable, list, nest = null) {
   // the shared gold-standard header row (see grpTableHeaderHtml/grpWireGroups);
   // bucket keys are unchanged, persistence adapts to the bucket API in initStockpile
   return grpTableHeaderHtml(key, name, count, stkState.collapsed.has(key),
-    deletable, stkColCount(), 'pin-cell', deletable, true, null, stkGroupMetaHtml(list));
+    deletable, stkColCount(), 'pin-cell', deletable, true, nest, stkGroupMetaHtml(list));
 }
 
 // group-header checkboxes reflect their members' selection (dash = partial)
 function stkBucketKeyOf(item) { return item.bucket_id != null ? String(item.bucket_id) : UNFILED; }
+// a folder's resources, its subfolders' included (Unfiled = Unfiled alone)
+function stkFolderMembers(key) {
+  const inFolder = grpMemberTest(stkState.buckets, key, UNFILED);
+  return stkState.items.filter((i) => inFolder(i.bucket_id));
+}
 function stkSyncGroupSelects() {
   document.querySelectorAll('#stk-body [data-grpselect]').forEach((cb) => {
-    const key = cb.dataset.grpselect;
-    const members = stkState.items.filter((i) => stkBucketKeyOf(i) === key);
+    const members = stkFolderMembers(cb.dataset.grpselect);
     const on = members.filter((i) => stkState.selection.has(String(i.stockpile_id))).length;
     cb.checked = members.length > 0 && on === members.length;
     cb.indeterminate = on > 0 && on < members.length;
@@ -310,25 +315,24 @@ function renderStockpile(statusMsg) {
   if (!stkHasBuckets()) {
     rowsHtml = items.map((item) => stkRowsHtml(item, idxOf(item))).join('');
   } else {
-    // one section per bucket (in sort order), then Unfiled
-    const byGroup = new Map();
-    stkState.buckets.forEach((b) => byGroup.set(String(b.id), []));
-    byGroup.set(UNFILED, []);
-    items.forEach((item) => {
-      const key = item.bucket_id != null ? String(item.bucket_id) : UNFILED;
-      (byGroup.get(key) || byGroup.get(UNFILED)).push(item);
-    });
+    // one section per bucket, depth-first — folders nest (#65), and a folded folder
+    // hides everything inside it — then Unfiled, always (it's a drop target)
+    const all = grpSections(stkState.buckets, items, (item) => item.bucket_id, true)
+      .filter((sec) => sec.key !== 'un');
+    const filed = new Set(all.flatMap((sec) => sec.items));
+    const unfiled = items.filter((item) => !filed.has(item));
     const parts = [];
     const spacer = `<tr class="stk-group-gap"><td colspan="${stkColCount()}"></td></tr>`;
-    const ordered = [...stkState.buckets].sort((a, b) => (a.sort_order - b.sort_order) || a.name.localeCompare(b.name));
-    ordered.forEach((b) => {
-      const key = String(b.id);
-      const list = byGroup.get(key) || [];
-      if (parts.length) parts.push(spacer); // slight gap between folders
-      parts.push(stkGroupHeaderHtml(key, b.name, list.length, true, list));
-      if (!stkState.collapsed.has(key)) parts.push(...list.map((item) => stkRowsHtml(item, idxOf(item))));
+    grpUnfolded(all, stkState.collapsed).forEach((sec) => {
+      if (parts.length && !sec.depth) parts.push(spacer); // slight gap between folders; a subfolder sits right under its parent
+      // the folder's meta (units · value) counts its subfolders' too, like its item total
+      const inFolder = sec.total > sec.items.length ? grpMemberTest(stkState.buckets, sec.key, UNFILED) : null;
+      const deep = inFolder ? items.filter((item) => inFolder(item.bucket_id)) : sec.items;
+      parts.push(stkGroupHeaderHtml(sec.key, sec.name, sec.items.length, true, deep, grpNestInfo(sec)));
+      const rowHtml = (item) => (sec.depth
+        ? stkRowsHtml(item, idxOf(item)).replace(/<tr /g, `<tr data-gdepth="${Math.min(sec.depth, 2)}" `) : stkRowsHtml(item, idxOf(item)));
+      if (!stkState.collapsed.has(sec.key)) parts.push(...sec.items.map(rowHtml));
     });
-    const unfiled = byGroup.get(UNFILED) || [];
     if (parts.length) parts.push(spacer);
     parts.push(stkGroupHeaderHtml(UNFILED, 'Unfiled', unfiled.length, false, unfiled));
     if (!stkState.collapsed.has(UNFILED)) parts.push(...unfiled.map((item) => stkRowsHtml(item, idxOf(item))));
@@ -607,15 +611,15 @@ async function stkAssignSelectionTo(groupKey) {
   } catch (e) { toast(String(e), false); await syncStockpile(); }
 }
 
-async function stkNewBucket() {
-  let res;
-  try { res = await api().create_stockpile_bucket('New folder'); }
-  catch (e) { toast(String(e), false); return; }
-  if (!res.ok) { toast(res.error || 'Could not create group', false); return; }
-  stkState.buckets.push({ id: res.data.id, name: res.data.name, sort_order: res.data.sort_order });
-  renderStockpile();
-  grpBeginRename('#stk-body', String(res.data.id),
-    stkState.buckets[stkState.buckets.length - 1], () => renderStockpile(), stkPersistRename);
+// New folder (top level) or a header's New subgroup (#65) — the shared nesting kit,
+// saved through the bucket API (a subgroup rides the gateway: the shell's bridge call
+// predates parent_id)
+function stkNewBucket(parentKey) {
+  return grpNewFolder({ groups: stkState.buckets, collapsed: stkState.collapsed, parentKey,
+    listSel: '#stk-body', render: () => renderStockpile(), persistRename: stkPersistRename,
+    create: (parent) => (parent
+      ? apiFetch('POST', 'api/stockpile_buckets.php', { data: { name: 'New subgroup', parent_id: parent } })
+      : api().create_stockpile_bucket('New folder')).catch((e) => ({ ok: false, error: String(e) })) });
 }
 
 // rename persistence for the shared inline rename (buckets, not the groups API)
@@ -630,8 +634,8 @@ async function stkDeleteBucket(key) {
   const id = Number(key);
   const bucket = stkState.buckets.find((b) => b.id === id);
   if (!bucket) return;
-  stkState.buckets = stkState.buckets.filter((b) => b.id !== id);
-  stkState.items.forEach((it) => { if (Number(it.bucket_id) === id) it.bucket_id = null; }); // fall to Unfiled
+  // its resources and subfolders move up to the folder above (top level: Unfiled)
+  stkState.buckets = grpDropFolder(stkState.buckets, id, stkState.items, 'bucket_id');
   stkState.collapsed.delete(key);
   renderStockpile(`Deleted folder "${bucket.name}"`);
   try {
@@ -720,8 +724,7 @@ function initStockpile() {
   $('#stk-body').addEventListener('change', (e) => {
     const cb = e.target.closest('[data-grpselect]');
     if (!cb) return;
-    const key = cb.dataset.grpselect;
-    stkState.items.filter((i) => stkBucketKeyOf(i) === key)
+    stkFolderMembers(cb.dataset.grpselect)   // subfolders' too
       .forEach((i) => stkSetSelected(i.stockpile_id, cb.checked));
     stkSyncGroupSelects();
   });
@@ -915,6 +918,11 @@ function initStockpile() {
     unfiledKey: UNFILED,
     persistRename: stkPersistRename,
     onDelete: (key) => stkDeleteBucket(key),
+    onSubgroup: (key) => stkNewBucket(key),
+    // drop a folder into another — the bucket API's PUT takes parent_id (null = top level)
+    onNest: (key, parentKey) => grpNestMove(stkState.buckets, stkState.collapsed, key, parentKey,
+      (id, pid) => apiFetch('PUT', 'api/stockpile_buckets.php', { data: { id, parent_id: pid } })
+        .catch((e) => ({ ok: false, error: String(e) }))),
     onReorder: async () => {
       try {
         await Promise.all(stkState.buckets.map((b) => api().update_stockpile_bucket(b.id, null, b.sort_order)));

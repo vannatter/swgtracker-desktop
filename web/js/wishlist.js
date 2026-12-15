@@ -74,15 +74,16 @@ function wishRowHtml(item, idx) {
     return statCell(item[field], item[`${field}_max`]);
   }).join('');
 
-  const isPrivate = String(item.isPrivate ?? '0') === '1';
+  // the eye is the Trade Board's Want to buy switch (user_stockpiles.wtb_public)
+  const isPublic = String(item.wtb_public ?? '0') === '1';
   const tags = wishTags(item);
   return `<tr data-idx="${idx}" data-wid="${escapeHtml(String(item.wishlist_id))}"${wishState.groups.length ? ' draggable="true"' : ''}>
     <td class="pin-cell wish-sel-cell"><input type="checkbox" class="wish-sel" data-selid="${escapeHtml(String(item.wishlist_id))}"${wishState.checked.has(String(item.wishlist_id)) ? ' checked' : ''}></td>
     <td class="pin-cell promote-cell" data-promote="${idx}" title="Got it — move to stockpile"><i class="fa-solid fa-cubes"></i></td>
     ${cells}
-    <td class="pin-cell ${isPrivate ? '' : 'wish-public'}" data-wvis="${idx}"
-        title="${isPrivate ? 'Private — click to show on the public wishlist page' : 'Public — visible on the community wishlist page (click to make private)'}">
-        <i class="fa-solid ${isPrivate ? 'fa-eye-slash' : 'fa-eye'}"></i></td>
+    <td class="pin-cell ${isPublic ? 'wish-public' : ''}" data-wvis="${idx}"
+        title="${isPublic ? 'On the Trade Board as Want to buy — click to take it down' : 'Private — click to list it on the Trade Board as Want to buy'}">
+        <i class="fa-solid ${isPublic ? 'fa-eye' : 'fa-eye-slash'}"></i></td>
     <td class="pin-cell" data-wremove="${idx}" title="Remove from wishlist"><i class="fa-solid fa-trash-can"></i></td>
   </tr>`;
 }
@@ -259,19 +260,31 @@ function openWishEditor(cell) {
   input.addEventListener('blur', () => finish(true));
 }
 
+// The eye = the Trade Board's Want to buy switch (wtb_public, the same one the website's
+// wishlist uses). Switching it on opens the listing dialog (amount, price, which class,
+// minimum stats, character); off takes it down straight away. Via the gateway — the
+// shell bridge's update_wishlist_item whitelists fields and has no wtb_public.
 async function toggleWishVisibility(idx) {
-  if (!WISH_UPDATES_ENABLED) { toast(WISH_UPDATE_MSG, false); return; }
   const item = wishState.items[idx];
   if (!item) return;
-  const newPrivate = String(item.isPrivate ?? '0') === '1' ? 0 : 1;
+  const sync = (saved) => {
+    if (!saved) return;
+    item.wtb_public = saved.public ? '1' : '0';
+    item.wtb_amount = saved.amount; item.wtb_cpu = saved.price;
+    renderWishlist();
+  };
+  if (String(item.wtb_public ?? '0') !== '1') {
+    if (typeof tbOpenEditor === 'function') { tbOpenEditor('wtb', { ...item, wtb_public: '1' }, sync); return; }
+  }
+  const next = String(item.wtb_public ?? '0') === '1' ? 0 : 1;
   let res;
-  try { res = await api().update_wishlist_item({ wishlist_id: item.wishlist_id, isPrivate: newPrivate }); }
+  try { res = await apiFetch('PUT', 'api/wishlist.php', { data: { wishlist_id: safeInt(item.wishlist_id), wtb_public: next } }); }
   catch (e) { res = { ok: false, error: String(e) }; }
   if (res.ok) {
-    item.isPrivate = String(newPrivate);
-    toast(`${item.name} is now ${newPrivate ? 'private' : 'public'}`);
+    item.wtb_public = String(next);
+    toast(next ? `${item.name} is on the Trade Board` : `${item.name} is off the Trade Board`);
   } else {
-    toast(`Couldn't change visibility: ${res.error || 'server error'}`, false);
+    toast(`Couldn't change that: ${res.error || 'server error'}`, false);
     checkAuthError(res.error);
   }
   renderWishlist();

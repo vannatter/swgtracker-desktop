@@ -164,6 +164,7 @@ async function loadSettings() {
   if (typeof ideaShipLoadPrefs === 'function') ideaShipLoadPrefs();   // Ideas I backed ship (server-side)
   pushLoadPrefs();   // Phone notifications (server-side)
   digestLoadPref();   // Weekly sales digest email (server-side ui pref)
+  betaLoadPref(cfg);   // Get updates early (ui pref + config)
 
   refreshDatasetStatus();
 }
@@ -216,6 +217,46 @@ async function digestSavePref() {
   const res = await apiFetch('PUT', 'api/prefs.php', { data: { ui: { sales_digest_email: el.checked } } });
   if (!res.ok) throw new Error(res.error || 'Could not save the weekly digest email — site update pending?');
   digestEmailWas = el.checked;
+}
+
+// ---- Get updates early (beta), Ideas #51: ui pref beta_updates, mirrored to config;
+// betaApply (js/app.js) points the shell's update check at the beta manifest.
+let betaWas = null;
+async function betaLoadPref(cfg) {
+  const el = $('#set-beta-updates');
+  if (!el) return;
+  let on = !!cfg.beta_updates;
+  try {
+    const r = await apiGetShared('api/prefs.php'); // joins loadPrefs(true)'s read
+    const ui = r && r.ok && r.data && r.data.ui;
+    if (ui && typeof ui.beta_updates === 'boolean') on = ui.beta_updates;
+  } catch (_) { /* offline — the cached choice */ }
+  betaWas = on;
+  el.checked = on;
+  let st = null;
+  try { const r = await api().bundle_state(); st = r && r.ok && r.data; } catch (_) { st = null; }
+  const url = String(cfg.bundle_manifest_url || '');
+  const note = $('#set-beta-note');
+  const msg = (url && !url.startsWith('https://swgtracker.com/app/bundle-manifest'))
+    ? 'A custom update address is set in config.json, so it wins over this switch.'
+    : (st && st.enabled === false)
+      ? 'Live updates are off in this copy of the app (it runs from source), so the switch only changes your account setting.'
+      : '';
+  note.textContent = msg;
+  note.hidden = !msg;
+}
+async function betaSavePref() {
+  const el = $('#set-beta-updates');
+  if (!el || betaWas === null || el.checked === betaWas) return;
+  const on = el.checked;
+  // the account first: boot follows it, so a local-only change would flip back
+  const res = await apiFetch('PUT', 'api/prefs.php', { data: { ui: { beta_updates: on } } });
+  if (!res.ok) throw new Error(res.error || 'Could not save Get updates early — site update pending?');
+  betaWas = on;
+  const how = await betaApply(on);
+  if (how === 'beta') toast('Beta on — early updates arrive within a few minutes');
+  else if (how === 'waiting') toast('Beta on — early updates start once swgtracker.com publishes its first beta');
+  else if (!on) toast('Beta off — you keep this version until the next regular update passes it');
 }
 
 async function pushLoadPrefs() {
@@ -367,6 +408,7 @@ async function saveSettings() {
     if (typeof ideaShipSavePrefs === 'function') await ideaShipSavePrefs();   // Ideas I backed ship (js/ideas.js)
     await pushSavePrefs();   // Phone notifications (api/push.php)
     await digestSavePref();   // Weekly sales digest email (ui pref)
+    await betaSavePref();   // Get updates early (ui pref + config)
     // a changed date format must invalidate every already-rendered page —
     // cached pages would keep showing dates in the old style until relaunch
     const fmtChanged = ($('#set-datefmt').value === 'intl') !== (appDateFmt === 'intl')

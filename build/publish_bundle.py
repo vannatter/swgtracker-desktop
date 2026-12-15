@@ -10,6 +10,14 @@ to swgtracker.com in one command via app/deploy.php.
     python3 build/publish_bundle.py --tag                    # also git-tag bundle-<version>
     python3 build/publish_bundle.py --notes-only --notes "a; b"  # preview stored notes, no build
 
+Beta channel — players with Settings › "Get updates early (beta)" on read
+app/bundle-manifest-beta.json, which follows the newest waiting beta and
+otherwise mirrors the live manifest:
+    python3 build/publish_bundle.py --deploy --beta --notes "..."  # beta testers only
+    python3 build/publish_bundle.py --promote 2026.12.14.1         # beta -> everyone
+    python3 build/publish_bundle.py --withdraw-beta 2026.12.14.1   # pull a bad beta
+A normal --deploy of a newer version also makes every older beta live.
+
 Deploy auth: "deploy_token" in config.json (matches bundle_deploy_token in the
 site's config.php). Optional "deploy_url" overrides the endpoint for testing.
 """
@@ -148,6 +156,11 @@ def main() -> int:
     ap.add_argument("--deploy", action="store_true", help="upload + activate on swgtracker.com")
     ap.add_argument("--list", action="store_true", help="show active + stored versions")
     ap.add_argument("--activate", metavar="VERSION", help="re-activate a stored version (rollback)")
+    ap.add_argument("--beta", action="store_true",
+                    help="with --deploy: activate on the beta manifest only (opted-in players)")
+    ap.add_argument("--promote", metavar="VERSION", help="make a waiting beta live for everyone")
+    ap.add_argument("--withdraw-beta", metavar="VERSION",
+                    help="pull a waiting beta; beta players fall back to the live bundle")
     ap.add_argument("--notes-only", action="store_true",
                     help="print the formatted notes (as the app will store them) and exit — "
                          "no bundle is built, nothing is uploaded")
@@ -165,11 +178,43 @@ def main() -> int:
         if body is None:
             return 1
         act = body.get("active") or {}
+        beta = body.get("beta") or {}
         print(f"active: {act.get('bundle_version', '—')}  (published {act.get('published', '?')})")
+        if beta.get("bundle_version") and beta.get("bundle_version") != act.get("bundle_version"):
+            print(f"beta:   {beta['bundle_version']}  (published {beta.get('published', '?')})")
         for v in body.get("versions", []):
-            mark = "*" if v["version"] == act.get("bundle_version") else " "
-            print(f"  {mark} {v['version']}  {v['size'] // 1024} KB  {v['uploaded']}")
+            mark = "*" if v["version"] == act.get("bundle_version") else \
+                "β" if v["version"] == beta.get("bundle_version") else " "
+            ch = v.get("channel") or ""
+            ch = f"  [{ch}]" if ch and ch != "stable" else ""
+            print(f"  {mark} {v['version']}  {v['size'] // 1024} KB  {v['uploaded']}{ch}")
         return 0
+
+    if args.promote:
+        body = deploy_call("promote", data={"version": args.promote})
+        if body is None:
+            return 1
+        m = body.get("manifest") or {}
+        print(f"PROMOTED {m.get('bundle_version', args.promote)} — live for everyone; "
+              "clients pick it up on their next check")
+        if m.get("notes"):
+            print("notes:")
+            for line in str(m["notes"]).splitlines():
+                print(f"  {line}")
+        return 0
+
+    if args.withdraw_beta:
+        body = deploy_call("withdraw_beta", data={"version": args.withdraw_beta})
+        if body is None:
+            return 1
+        back = (body.get("beta") or {}).get("bundle_version", "?")
+        print(f"withdrew {body.get('version')} — the beta manifest is back on {back}. "
+              "Players who already installed it keep it until a newer version ships.")
+        return 0
+
+    if args.beta and args.activate:
+        print("--beta can't re-activate; use --promote or --withdraw-beta", file=sys.stderr)
+        return 1
 
     if args.activate:
         body = deploy_call("activate", data={"version": args.activate})
@@ -224,18 +269,30 @@ def main() -> int:
     print(f"sha256  {sha}")
     print(f"manifest {mpath}")
     if args.deploy:
-        body = deploy_call("upload", data={
+        # upload_beta is its own action, so a site without beta support answers
+        # 'Unknown action' instead of quietly putting the beta live for everyone
+        body = deploy_call("upload_beta" if args.beta else "upload", data={
             "version": version, "sha256": sha,
             "min_shell": min_shell, "notes": args.notes,
         }, files={"bundle": (zpath.name, zpath.read_bytes(), "application/zip")})
         if body is None:
             return 1
+        # tagged for betas too: their notes stay in the release history and go
+        # public when they're promoted (or a newer live release supersedes them)
         subprocess.run(["git", "tag", "-f", f"bundle-{version}"], cwd=ROOT, check=False)
+        if args.beta:
+            print(f"\nDEPLOYED (BETA) — {body['manifest']['url']}")
+            print(f"beta players pick it up within minutes; everyone: --promote {version}, "
+                  f"or pull it: --withdraw-beta {version}")
+            return 0
         print(f"\nDEPLOYED — {body['manifest']['url']}")
         print("clients pick it up within 4h (or on next launch); "
               f"rollback: --activate <previous>")
         return 0
 
+    if args.beta:
+        print("\n(dry run) --beta: add --deploy to upload this to the beta channel only")
+        return 0
     print("\nmanual upload:")
     print(f"  {zpath.name}  ->  swgtracker.com/app/bundles/{zpath.name}")
     print(f"  bundle-manifest.json  ->  swgtracker.com/app/bundle-manifest.json")

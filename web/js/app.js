@@ -71,6 +71,7 @@ const PAGE_LOADERS = {
   topspawns: () => loadTopSpawns(),
   schematics: () => loadSchematics(),
   cities: () => loadCities(),
+  shops: () => loadShops(),
   guilds: () => loadGuilds(),
   wealth: () => loadWealth(),
   gcw: () => loadGcw(),
@@ -98,6 +99,7 @@ const PAGE_LOADERS = {
   inventory: () => loadInventory(),
   components: () => loadComponents(),
   upkeep: () => loadVendorUpkeep(),
+  cgroups: () => loadCraftGroups(),
   alerts: () => loadAlerts(),
   notes: () => loadNotes(),
   signs: () => loadSigns(),
@@ -111,6 +113,7 @@ const PAGE_LOADERS = {
   settings: () => { loadSettings(); loadScanConfig(); }, // scan config renders into #set-scan-section
   ideas: () => loadIdeas(),
   prices: () => loadPriceGuide(),
+  trade: () => loadTradePage(),
   about: () => loadAbout(),
 };
 const loadedPages = new Set();
@@ -609,6 +612,8 @@ async function loadAbout() {
       const h = await api().bundle_history();
       hist = (h?.ok && Array.isArray(h.data)) ? h.data : [];
     } catch (_) { /* offline — fall through */ }
+    // beta-only releases (Ideas #51) show for beta players, or whoever is running one
+    hist = hist.filter((r) => !r.beta || betaUpdatesOn || r.version === st?.active_version);
     if (hist.length) {
       // newest release open, older ones fold to "N changes \u00b7 Quests, Sales Insights\u2026"
       const cell = (r, i) => {
@@ -623,7 +628,7 @@ async function loadAbout() {
       $('#about-notes').innerHTML = `<table class="inv-sales-table"><thead><tr>
           <th>Version</th><th>Published</th><th>Changes</th>
         </tr></thead><tbody>${hist.map((r, i) => `<tr>
-          <td>${escapeHtml(r.version)}${st?.active_version === r.version ? ' <span class="mm-tracked" title="You are here"><i class="fa-solid fa-check"></i></span>' : ''}</td>
+          <td>${escapeHtml(r.version)}${r.beta ? ' <span class="rel-beta" title="Beta — out early for players with Get updates early on; everyone gets it soon">beta</span>' : ''}${st?.active_version === r.version ? ' <span class="mm-tracked" title="You are here"><i class="fa-solid fa-check"></i></span>' : ''}</td>
           <td>${fmtAgoTip(r.published)}</td>
           <td class="about-note-cell">${cell(r, i)}</td>
         </tr>`).join('')}</tbody></table>`;
@@ -687,6 +692,69 @@ async function pollBundleState() {
     return; // stop polling — the green version is up
   }
   if (st?.enabled) setTimeout(pollBundleState, 2 * 60 * 1000); // the shell checks every 5 min; this keeps the chip within a couple of minutes of it
+}
+
+// ---- Beta channel (Ideas #51) ----
+// "Get updates early" points the shell's bundle check at the beta manifest. The
+// shell re-reads config bundle_manifest_url on every check, so this works on every
+// installed shell — no new installer. The site keeps the beta manifest on the
+// newest waiting beta, or on the live bundle when there isn't one, so a beta player
+// is never behind. The account owns the choice (ui pref beta_updates); config
+// beta_updates caches it for boots without a connection.
+const BETA_MANIFEST = 'https://swgtracker.com/app/bundle-manifest-beta.json';
+const STABLE_MANIFESTS = ['', 'https://swgtracker.com/app/bundle-manifest.json'];
+let betaUpdatesOn = false;
+
+async function betaManifestReady() {
+  try {
+    const r = await apiFetch('GET', 'app/bundle-manifest-beta.json');
+    return !!(r && r.ok && r.data && r.data.bundle_version);
+  } catch (_) { return false; }
+}
+
+// Point this install at the right manifest. Returns 'beta', 'stable', 'waiting'
+// (on, but the site has no beta manifest yet — stays on the live one until it does)
+// or 'custom' (a hand-set test manifest in config.json, which is left alone).
+async function betaApply(on, cfg = null) {
+  betaUpdatesOn = !!on;
+  if (!cfg) {
+    try { const r = await api().get_config(); cfg = (r && r.ok && r.data) || null; } catch (_) { cfg = null; }
+    if (!cfg) return 'stable';
+  }
+  if (!!cfg.beta_updates !== betaUpdatesOn) {
+    try { await api().set_config('beta_updates', betaUpdatesOn); } catch (_) { /* next boot retries */ }
+  }
+  const cur = String(cfg.bundle_manifest_url || '');
+  if (cur !== BETA_MANIFEST && !STABLE_MANIFESTS.includes(cur)) return 'custom';
+  // once on the beta manifest, stay there: a failed look (offline boot) mustn't
+  // drop this install back to the live channel for the rest of the session
+  const ready = betaUpdatesOn && (cur === BETA_MANIFEST || await betaManifestReady());
+  const want = ready ? BETA_MANIFEST : '';
+  if (cur !== want) {
+    try { await api().set_config('bundle_manifest_url', want); } catch (_) { return 'stable'; }
+    if (want) {
+      // fetch the beta now instead of at the shell's next 5-minute tick
+      api().bundle_check_now().then((r) => {
+        const p = r && r.ok && r.data && r.data.pending;
+        if (p) { renderBundleChip(p); scheduleBundleAutoApply(p); }
+      }).catch(() => { /* the background check gets it */ });
+    }
+  }
+  return betaUpdatesOn ? (ready ? 'beta' : 'waiting') : 'stable';
+}
+
+// boot: the account's choice wins (it may have changed on another computer)
+async function betaSyncFromAccount() {
+  let cfg = null;
+  try { const r = await api().get_config(); cfg = (r && r.ok && r.data) || null; } catch (_) { cfg = null; }
+  if (!cfg) return;
+  let on = !!cfg.beta_updates;
+  try {
+    const r = await apiGetShared('api/prefs.php', null, 5000);
+    const ui = r && r.ok && r.data && r.data.ui;
+    if (ui && typeof ui.beta_updates === 'boolean') on = ui.beta_updates;
+  } catch (_) { /* offline — keep the cached choice */ }
+  await betaApply(on, cfg);
 }
 
 // A downloaded UI update applies itself after a few minutes unless you're mid-
@@ -1399,6 +1467,7 @@ async function navAttnSweep(focus = false) {
   if (typeof topSpawnsSweep === 'function') topSpawnsSweep(focus ? 60 * 1000 : NAV_ATTN_MS * 0.6); // "new since you looked" pill on Top Spawns
   if (typeof mycFollowSweep === 'function') mycFollowSweep(); // customer follow-ups due (#15) — throttles itself
   if (typeof schReviewSweep === 'function') schReviewSweep(); // community schematics waiting on your review — throttles itself
+  if (typeof tradeSweep === 'function') tradeSweep(); // new Trade Board matches (when the bell is on) — throttles itself
   let hv, fc;
   try {
     [hv, fc] = await Promise.all([
@@ -1460,6 +1529,7 @@ async function boot() {
   if (typeof initSignsPage === "function") initSignsPage();
   initIdeas();
   initPriceGuide();
+  initTradeBoard();
   initMacros();
   initAliases();
   initCommunityMacros();
@@ -1498,6 +1568,7 @@ async function boot() {
   // for freshly installed bundles and offer a hot apply
   try { api().bundle_mark_ok(); } catch (_) { /* builtin UI — no-op */ }
   pollBundleState();
+  betaSyncFromAccount(); // beta channel: follow the account's "Get updates early" choice
   $('#build-id').addEventListener('click', onBuildIdClick);
   $('#bundle-id').addEventListener('click', onBundleIdClick);
 

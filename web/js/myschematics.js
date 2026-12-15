@@ -44,9 +44,8 @@ function mysSyncSel() {
   $('#mys-selbar').hidden = !n;
   if (n) $('#mys-selbar-n').textContent = `${n} selected`;
   document.querySelectorAll('#mys-body [data-grpselect]').forEach((cb) => {
-    const key = cb.dataset.grpselect;
-    const members = mysState.items.filter((i) =>
-      (i.group_id != null && String(i.group_id) !== '0' ? String(i.group_id) : 'un') === key);
+    const inFolder = grpMemberTest(mysState.groups, cb.dataset.grpselect);   // subfolders' too
+    const members = mysState.items.filter((i) => inFolder(i.group_id));
     const sel = members.filter((i) => mysState.checked.has(String(i.user_schematic_id))).length;
     cb.checked = members.length > 0 && sel === members.length;
     cb.indeterminate = sel > 0 && sel < members.length;
@@ -113,16 +112,20 @@ function renderMysList() {
   };
   // grouped: stockpile-style folder rows split the table (rename/collapse/
   // delete inline, gap between folders); ungrouped-only = a flat list
-  const sections = grpSections(mysState.groups, visible, ([s]) => s.group_id);
+  // folders nest (#65): depth-first, and a folded folder hides everything inside it
+  const all = grpSections(mysState.groups, visible, ([s]) => s.group_id, true);
+  const sections = grpUnfolded(all, mysState.grpCollapsed);
   const spacer = `<tr class="stk-group-gap"><td colspan="${mysColCount()}"></td></tr>`;
   const parts = [];
   sections.forEach((sec) => {
     const collapsed = mysState.grpCollapsed.has(sec.key);
-    if (sec.key !== 'un' || sections.length > 1) {
-      if (parts.length) parts.push(spacer);
-      parts.push(grpTableHeaderHtml(sec.key, sec.name, sec.items.length, collapsed, sec.key !== 'un', mysColCount(), 'pin-cell', sec.key !== 'un', true));
+    if (sec.key !== 'un' || all.length > 1) {
+      if (parts.length && !sec.depth) parts.push(spacer);   // a subfolder sits right under its parent
+      parts.push(grpTableHeaderHtml(sec.key, sec.name, sec.items.length, collapsed, sec.key !== 'un', mysColCount(), 'pin-cell', sec.key !== 'un', true, grpNestInfo(sec)));
     }
-    if (!collapsed) parts.push(...sec.items.map(rowFor));
+    // a subfolder's rows carry its depth: the indent rail on the first cell ties them to it
+    const rowHtml = (pair) => (sec.depth ? rowFor(pair).replace('<tr ', `<tr data-gdepth="${Math.min(sec.depth, 2)}" `) : rowFor(pair));
+    if (!collapsed) parts.push(...sec.items.map(rowHtml));
   });
   $('#mys-body').innerHTML = parts.join('');
 
@@ -1439,14 +1442,10 @@ function initMySchematics() {
   $('#sp-rows').addEventListener('scroll', () => closeCselects());
 
   // folders: create, collapse, rename, delete, drag rows in
-  $('#mys-newgroup').addEventListener('click', async () => {
-    const res = await grpApi({ action: 'create', kind: 'myschem' });
-    if (!res.ok || !res.data) { toast(res.error || 'Could not create group — site update pending?', false); return; }
-    mysState.groups.push({ id: res.data.id, name: res.data.name, sort_order: res.data.sort_order });
-    renderMysList();
-    grpBeginRename('#mys-body', String(res.data.id),
-      mysState.groups[mysState.groups.length - 1], renderMysList);
-  });
+  // New Group (top level) or a header's New subgroup (#65) — the shared nesting kit
+  const mysNewGroup = (parentKey) => grpNewFolder({ kind: 'myschem', groups: mysState.groups,
+    collapsed: mysState.grpCollapsed, parentKey, listSel: '#mys-body', render: renderMysList });
+  $('#mys-newgroup').addEventListener('click', () => mysNewGroup());
 
   $('#mys-tagbar').addEventListener('click', (e) => {
     const tag = e.target.closest('[data-mystag]');
@@ -1570,8 +1569,8 @@ function initMySchematics() {
   $('#mys-body').addEventListener('change', (e) => {
     const cb = e.target.closest('[data-grpselect]');
     if (!cb) return;
-    mysState.items.filter((i) =>
-      (i.group_id != null && String(i.group_id) !== '0' ? String(i.group_id) : 'un') === cb.dataset.grpselect)
+    const inFolder = grpMemberTest(mysState.groups, cb.dataset.grpselect);   // subfolders' too
+    mysState.items.filter((i) => inFolder(i.group_id))
       .forEach((i) => {
         if (cb.checked) mysState.checked.add(String(i.user_schematic_id));
         else mysState.checked.delete(String(i.user_schematic_id));
@@ -1658,11 +1657,13 @@ function initMySchematics() {
       const gid = safeInt(key);
       grpApi({ action: 'remove', id: gid }).then((res) => {
         if (!res.ok) return;
-        mysState.groups = mysState.groups.filter((g) => g.id !== gid);
-        mysState.items.forEach((s) => { if (Number(s.group_id) === gid) s.group_id = null; });
+        // its schematics and subfolders move up to the folder above
+        mysState.groups = grpDropFolder(mysState.groups, gid, mysState.items);
         renderMysList();
       });
     },
+    onSubgroup: (key) => mysNewGroup(key),
+    onNest: (key, parentKey) => grpNestMove(mysState.groups, mysState.grpCollapsed, key, parentKey),
   });
 
   // list rows open the detail page

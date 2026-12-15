@@ -1525,16 +1525,23 @@ async function grpList(kind) {
 // stripe, click anywhere collapses, name renames inline, trash (far right)
 // deletes — members fall back to Unfiled. key 'un' = the fixed Unfiled
 // section (never deletable or draggable). Real groups drag to reorder.
-function grpHeaderHtml(key, name, count, collapsed, noun = 'items') {
+// nest (optional, nested folders): { depth, total, canSub } — as grpTableHeaderHtml
+function grpHeaderHtml(key, name, count, collapsed, noun = 'items', nest = null) {
   const real = key !== 'un';
-  return `<div class="grp-hd${real ? ' stk-group-draggable' : ''}" data-grpkey="${key}"${real ? ' draggable="true"' : ''}>
+  const depth = nest ? safeInt(nest.depth) : 0;
+  const total = nest && nest.total != null ? safeInt(nest.total) : count;
+  const countTip = total > count ? ` title="${count} here, ${total - count} in subgroups"` : '';
+  return `<div class="grp-hd${real ? ' stk-group-draggable' : ''}${depth ? ' grp-sub' : ''}" data-grpkey="${key}"${real ? ' draggable="true"' : ''}>
+    ${depth ? '<i class="fa-solid fa-turn-up fa-rotate-90 grp-sub-ico"></i>' : ''}
     ${real
       ? `<span class="grp-name" data-grprename="${key}" title="Click to rename">${escapeHtml(name)}</span>`
       : `<span class="grp-name grp-name-unfiled">${escapeHtml(name)}</span>`}
-    <span class="grp-count">${count} item${count === 1 ? '' : 's'}</span>
+    <span class="grp-count"${countTip}>${total} item${total === 1 ? '' : 's'}</span>
     <i class="fa-solid ${collapsed ? 'fa-caret-right' : 'fa-caret-down'} grp-caret" data-grptoggle="${key}" title="${collapsed ? 'Expand' : 'Collapse'}"></i>
+    ${real && nest && nest.canSub
+      ? `<button class="grp-del grp-subadd" data-grpsub="${key}" title="New subgroup inside ${escapeHtml(name)}"><i class="fa-solid fa-folder-plus"></i></button>` : ''}
     ${real
-      ? `<button class="grp-del" data-grpdel="${key}" title="Delete group — its ${noun} become Unfiled"><i class="fa-solid fa-trash-can"></i></button>`
+      ? `<button class="grp-del${nest && nest.canSub ? ' grp-del-after' : ''}" data-grpdel="${key}" title="Delete group — its ${noun} ${depth ? 'move up to the folder above' : 'become Unfiled'}"><i class="fa-solid fa-trash-can"></i></button>`
       : ''}
   </div>`;
 }
@@ -1727,8 +1734,10 @@ function grpTableHeaderHtml(key, name, count, collapsed, deletable, colTotal, ac
   const depth = nest ? safeInt(nest.depth) : 0;
   const subBtn = nest && nest.canSub
     ? `<button class="${btnCls} grp-subadd" data-grpsub="${key}" title="New subgroup inside ${escapeHtml(name)}"><i class="fa-solid fa-folder-plus"></i></button>` : '';
+  // a narrow pin-cell column holds one icon: there the button rides the main cell's right edge
+  const subInMain = subBtn && actionsCls !== 'col-actions';
   const delCell = deletable
-    ? `<td class="${actionsCls}">${subBtn}<button class="${btnCls}" data-grpdel="${key}" title="Delete group (its items ${depth ? 'move up to the folder above' : 'become Unfiled'})"><i class="fa-solid fa-trash-can"></i></button></td>`
+    ? `<td class="${actionsCls}">${subInMain ? '' : subBtn}<button class="${btnCls}" data-grpdel="${key}" title="Delete group (its items ${depth ? 'move up to the folder above' : 'become Unfiled'})"><i class="fa-solid fa-trash-can"></i></button></td>`
     : `<td class="${actionsCls}"></td>`;
   const total = nest && nest.total != null ? safeInt(nest.total) : count;
   const countTip = total > count ? ` title="${count} here, ${total - count} in subgroups"` : '';
@@ -1741,7 +1750,7 @@ function grpTableHeaderHtml(key, name, count, collapsed, deletable, colTotal, ac
           ${nameHtml}
           <span class="stk-group-count"${countTip}>${total} item${total === 1 ? '' : 's'}</span>${metaHtml}
           <i class="fa-solid ${collapsed ? 'fa-caret-right' : 'fa-caret-down'} stk-caret stk-caret-trail" data-grptoggle="${key}"></i>
-        </span>
+        </span>${subInMain ? subBtn.replace('grp-subadd', 'grp-subadd grp-subadd-main') : ''}
       </div>
     </td>
     ${delCell}
@@ -1776,6 +1785,12 @@ function grpSections(groups, items, getGid, nested = false) {
   const unfiled = items.filter((it) => !getGid(it) || !live.has(String(getGid(it))));
   if (unfiled.length || !sections.length) sections.push({ key: 'un', g: null, name: 'Unfiled', items: unfiled });
   return sections;
+}
+
+// a card page's section panel, a subfolder indented under its parent
+function grpSecHtml(sec, headerHtml, bodyHtml) {
+  const depth = sec && sec.depth ? Math.min(safeInt(sec.depth), GRP_MAX_DEPTH - 1) : 0;
+  return `<div class="grp-sec${depth ? ' grp-sec-sub' : ''}"${depth ? ` style="margin-left:${depth * 24}px"` : ''}>${headerHtml}${bodyHtml}</div>`;
 }
 
 // ---- nested folders (My Inventory — Canda, #25: Deeds → Harvesters) ----------
@@ -1827,9 +1842,77 @@ function grpHeight(groups, key) {
   return 1 + (kids.length ? Math.max(...kids.map((g) => grpHeight(groups, g.id))) : 0);
 }
 // <option>s for a folder picker, indented by depth
-function grpOptionsHtml(groups) {
+function grpOptionsHtml(groups, selected = null) {
   return grpTree(groups).map(({ g, depth }) =>
-    `<option value="${safeInt(g.id)}">${'\u00a0\u00a0\u00a0'.repeat(depth)}${depth ? '↳ ' : ''}${escapeHtml(g.name || 'Group')}</option>`).join('');
+    `<option value="${safeInt(g.id)}"${selected != null && safeInt(selected) === safeInt(g.id) ? ' selected' : ''}>${'\u00a0\u00a0\u00a0'.repeat(depth)}${depth ? '↳ ' : ''}${escapeHtml(g.name || 'Group')}</option>`).join('');
+}
+
+// ---- one nesting kit for every folder page (Ideas #65 "Subgroups everywhere") ----
+// My Inventory defined the behavior; Stockpile, Harvesters, Factories and My
+// Schematics share it. Stockpile's buckets pass their own persist functions.
+
+// the header's nest info for a section from grpSections(…, true) (null = not a folder)
+const grpNestInfo = (sec) => (sec && sec.g
+  ? { depth: sec.depth || 0, total: sec.total, canSub: (sec.depth || 0) + 1 < GRP_MAX_DEPTH } : null);
+
+// drop the sections tucked inside a folded folder (a folded folder hides all it holds)
+function grpUnfolded(sections, collapsed) {
+  const parent = new Map(sections.map((s) => [s.key, s.parent || '']));
+  return sections.filter((s) => {
+    for (let p = parent.get(s.key), n = 0; p && n < 10; p = parent.get(p), n++) if (collapsed.has(p)) return false;
+    return true;
+  });
+}
+
+// member test for a header's select-all: a folder's own items plus its subfolders' ('un' = Unfiled alone)
+function grpMemberTest(groups, key, unfiledKey = 'un') {
+  const keys = key === unfiledKey ? new Set([unfiledKey]) : grpSubtree(groups, key);
+  return (gid) => keys.has(gid != null && String(gid) !== '0' && String(gid) !== '' ? String(gid) : unfiledKey);
+}
+
+// New folder (top level) or a header's New subgroup: added, its parent opened, renamed inline.
+//   create(parentId|0) -> Promise<{ok, data:{id, name, sort_order, parent_id}}>  (default: groups API for kind)
+async function grpNewFolder({ kind, groups, collapsed, parentKey, listSel, render, create, persistRename }) {
+  const parent = parentKey ? safeInt(parentKey) : 0;
+  const res = await (create ? create(parent)
+    : grpApi({ action: 'create', kind, ...(parent ? { parent_id: parent, name: 'New subgroup' } : {}) }));
+  if (!res || !res.ok || !res.data) { toast((res && res.error) || 'Could not create group — site update pending?', false); return null; }
+  if (parent && !res.data.parent_id) toast('Subgroups need a site update — it was added as a top-level group', false);
+  const g = { id: safeInt(res.data.id), name: res.data.name, sort_order: safeInt(res.data.sort_order), parent_id: res.data.parent_id ? safeInt(res.data.parent_id) : null };
+  groups.push(g);
+  if (parent) collapsed.delete(String(parent));
+  render();
+  grpBeginRename(listSel, String(g.id), g, render, persistRename);
+  return g;
+}
+
+// drop a folder into another ('' = top level): checked, saved, then g.parent_id set.
+//   persist(id, parentId|null) -> Promise<{ok}>  (default: groups API move)
+async function grpNestMove(groups, collapsed, key, parentKey, persist) {
+  const g = groups.find((x) => String(x.id) === String(key));
+  if (!g || String(key) === String(parentKey)) return false;
+  if (parentKey && grpSubtree(groups, key).has(String(parentKey))) { toast('A folder can’t go inside its own subfolder', false); return false; }
+  if ((parentKey ? grpLevel(groups, parentKey) : 0) + grpHeight(groups, key) > GRP_MAX_DEPTH) {
+    toast(`Folders go ${GRP_MAX_DEPTH} levels deep at most`, false);
+    return false;
+  }
+  const pid = parentKey ? safeInt(parentKey) : null;
+  const res = await (persist ? persist(safeInt(key), pid) : grpApi({ action: 'move', id: safeInt(key), parent_id: pid }));
+  if (!res || !res.ok) { toast((res && res.error) || 'Could not move the folder — site update pending?', false); return false; }
+  g.parent_id = pid;
+  if (parentKey) collapsed.delete(String(parentKey));
+  return true;
+}
+
+// a removed folder, locally: its subfolders and items move up to its parent
+// (top level: items unfiled). Returns the groups that are left.
+function grpDropFolder(groups, gid, items, field = 'group_id') {
+  const g = groups.find((x) => safeInt(x.id) === safeInt(gid));
+  const up = g && g.parent_id ? safeInt(g.parent_id) : null;
+  const left = groups.filter((x) => safeInt(x.id) !== safeInt(gid));
+  left.forEach((x) => { if (safeInt(x.parent_id) === safeInt(gid)) x.parent_id = up; });
+  items.forEach((it) => { if (it[field] != null && safeInt(it[field]) === safeInt(gid)) it[field] = up; });
+  return left;
 }
 
 // Relative "time ago" from a unix timestamp or "YYYY-MM-DD HH:MM:SS" string.

@@ -549,13 +549,17 @@ function harvGridHtml(items) {
     </tr>`;
   };
   // grouped: the shared gold-standard header rows split the table
-  const sections = grpSections(harvState.groups, items, (h) => h.group_id);
+  // folders nest (#65): depth-first, and a folded folder hides everything inside it
+  const all = grpSections(harvState.groups, items, (h) => h.group_id, true);
+  const sections = grpUnfolded(all, harvState.grpCollapsed);
   const HARV_GRID_COLS = 8; // checkbox + 6 data columns + actions
   const rows = sections.map((s) => {
     const collapsed = harvState.grpCollapsed.has(s.key);
-    return ((s.key !== 'un' || sections.length > 1)
-      ? grpTableHeaderHtml(s.key, s.name, s.items.length, collapsed, s.key !== 'un', HARV_GRID_COLS, 'col-actions', s.key !== 'un', true) : '')
-      + (collapsed ? '' : s.items.map(rowFor).join(''));
+    // a subfolder's rows carry its depth: the indent rail on the first cell ties them to it
+    const rowHtml = (h) => (s.depth ? rowFor(h).replace('<tr ', `<tr data-gdepth="${Math.min(s.depth, 2)}" `) : rowFor(h));
+    return ((s.key !== 'un' || all.length > 1)
+      ? grpTableHeaderHtml(s.key, s.name, s.items.length, collapsed, s.key !== 'un', HARV_GRID_COLS, 'col-actions', s.key !== 'un', true, grpNestInfo(s)) : '')
+      + (collapsed ? '' : s.items.map(rowHtml).join(''));
   }).join('');
   return `<div class="table-wrap"><table class="data-grid"><thead><tr>
       <th class="pin-cell"><input type="checkbox" id="harv-selall" title="Select every visible harvester"></th>
@@ -595,9 +599,8 @@ function harvSyncSel() {
     all.indeterminate = on > 0 && on < vis.length;
   }
   document.querySelectorAll('#harv-list [data-grpselect]').forEach((cb) => {
-    const key = cb.dataset.grpselect;
-    const members = harvState.items.filter((h) =>
-      (h.group_id != null && String(h.group_id) !== '0' ? String(h.group_id) : 'un') === key);
+    const inFolder = grpMemberTest(harvState.groups, cb.dataset.grpselect);   // subfolders' too
+    const members = harvState.items.filter((h) => inFolder(h.group_id));
     const sel = members.filter((h) => harvState.checked.has(String(h.id))).length;
     cb.checked = members.length > 0 && sel === members.length;
     cb.indeterminate = sel > 0 && sel < members.length;
@@ -723,14 +726,14 @@ function renderHarvesters() {
   wrap.classList.toggle('harv-list-grid', harvState.view === 'grid');
   wrap.classList.toggle('harv-list-grouped', harvState.view !== 'grid');
   harvCacheForNotify(); // sweep math stays current with every repaint
-  const sections = grpSections(harvState.groups, items, (h) => h.group_id);
+  const all = grpSections(harvState.groups, items, (h) => h.group_id, true);
   wrap.innerHTML = harvState.view === 'grid'
     ? harvGridHtml(items)
-    : sections.map((s) => {
+    : grpUnfolded(all, harvState.grpCollapsed).map((s) => {
         const collapsed = harvState.grpCollapsed.has(s.key);
         const body = `<div class="grp-cards" data-hgroup="${s.key}"${collapsed ? ' hidden' : ''}>${s.items.map(harvCardHtml).join('')}</div>`;
-        return (s.key !== 'un' || sections.length > 1)
-          ? `<div class="grp-sec">${grpHeaderHtml(s.key, s.name, s.items.length, collapsed, 'harvesters')}${body}</div>`
+        return (s.key !== 'un' || all.length > 1)
+          ? grpSecHtml(s, grpHeaderHtml(s.key, s.name, s.items.length, collapsed, 'harvesters', grpNestInfo(s)), body)
           : body;
       }).join('');
 
@@ -1323,9 +1326,7 @@ function harvOpenForm(h = null) {
   const td = h ? HARV_TYPE_DEFAULTS[h.harvester_type] : null;
   const custom = h && td && (Number(h.maint_rate) !== td.maint || (!harvIsGenerator(h.harvester_type) && Number(h.power_rate) !== td.power));
   harvSetRatesOpen(!!custom);
-  $('#harv-f-group').innerHTML = '<option value="">—</option>'
-    + [...harvState.groups].sort((a, b) => (a.sort_order - b.sort_order) || a.name.localeCompare(b.name))
-      .map((g) => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
+  $('#harv-f-group').innerHTML = '<option value="">—</option>' + grpOptionsHtml(harvState.groups);   // subfolders indented
   $('#harv-f-group').value = h && h.group_id ? String(h.group_id) : '';
   $('#harv-f-tags').value = h ? (h.tags || '') : '';
   $('#harv-f-email').checked = !!(h && Number(h.notify_email));
@@ -1715,14 +1716,10 @@ function initHarvesters() {
     }
   });
 
-  $('#harv-newgroup').addEventListener('click', async () => {
-    const res = await grpApi({ action: 'create', kind: 'harvester' });
-    if (!res.ok || !res.data) { toast(res.error || 'Could not create group — site update pending?', false); return; }
-    harvState.groups.push({ id: res.data.id, name: res.data.name, sort_order: res.data.sort_order });
-    renderHarvesters();
-    grpBeginRename('#harv-list', String(res.data.id),
-      harvState.groups[harvState.groups.length - 1], renderHarvesters);
-  });
+  // New Group (top level) or a header's New subgroup (#65) — the shared nesting kit
+  const harvNewGroup = (parentKey) => grpNewFolder({ kind: 'harvester', groups: harvState.groups,
+    collapsed: harvState.grpCollapsed, parentKey, listSel: '#harv-list', render: renderHarvesters });
+  $('#harv-newgroup').addEventListener('click', () => harvNewGroup());
 
   // drag a card (or a grid row) into another section — body or header — to file it
   $('#harv-list').addEventListener('dragstart', (e) => {
@@ -1833,8 +1830,8 @@ function initHarvesters() {
     }
     const gs = e.target.closest('[data-grpselect]');
     if (!gs) return;
-    harvState.items.filter((h) =>
-      (h.group_id != null && String(h.group_id) !== '0' ? String(h.group_id) : 'un') === gs.dataset.grpselect)
+    const inFolder = grpMemberTest(harvState.groups, gs.dataset.grpselect);   // subfolders' too
+    harvState.items.filter((h) => inFolder(h.group_id))
       .forEach((h) => {
         if (gs.checked) harvState.checked.add(String(h.id));
         else harvState.checked.delete(String(h.id));
@@ -1896,12 +1893,13 @@ function initHarvesters() {
     onDelete: async (key) => {
       const gid = safeInt(key);
       const res = await grpApi({ action: 'remove', id: gid });
-      if (res.ok) {
-        harvState.groups = harvState.groups.filter((g) => g.id !== gid);
-        harvState.items.forEach((h) => { if (Number(h.group_id) === gid) h.group_id = null; });
+      if (res.ok) {   // its harvesters and subfolders move up to the folder above
+        harvState.groups = grpDropFolder(harvState.groups, gid, harvState.items);
         renderHarvesters();
       }
     },
+    onSubgroup: (key) => harvNewGroup(key),
+    onNest: (key, parentKey) => grpNestMove(harvState.groups, harvState.grpCollapsed, key, parentKey),
   });
 
   // hover preview on the clickable power/maint bars: a pulsing ghost fill

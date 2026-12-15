@@ -115,6 +115,7 @@ function renderVendorUpkeep() {
       <td class="col-actions">
         <button class="btn btn-icon btn-sm" data-vuvisit="${v.id}" title="I visited it just now"><i class="fa-solid fa-location-dot"></i></button>
         <button class="btn btn-icon btn-sm" data-vutopup="${v.id}" title="Topped up — enter what the maintenance pool shows now"><i class="fa-solid fa-coins"></i></button>
+        <button class="btn btn-icon btn-sm${v.shop_listed ? ' open' : ''}" data-vushop="${v.id}" title="${v.shop_listed ? 'Listed in Shops — change the listing' : 'List it in the public Shops directory'}"><i class="fa-solid fa-shop"></i></button>
         <button class="btn btn-icon btn-sm" data-vuedit="${v.id}" title="Edit"><i class="fa-solid fa-pen"></i></button>
         ${hideBtn}
       </td></tr>`;
@@ -276,6 +277,7 @@ function initVendorUpkeep() {
     if (!b) return;
     if (b.dataset.vuedit) vuOpenEdit(Number(b.dataset.vuedit));
     else if (b.dataset.vutopup) vuOpenTopup(Number(b.dataset.vutopup));
+    else if (b.dataset.vushop) shopsOpenSetup(Number(b.dataset.vushop));
     else if (b.dataset.vuvisit) {
       if (await vuPost({ action: 'visit', id: Number(b.dataset.vuvisit) })) { toast('Marked as visited'); loadVendorUpkeep(true); }
     } else if (b.dataset.vuhide) {

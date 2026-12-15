@@ -6,6 +6,8 @@ ship.py — one command from "code changed" to "deployed".
     python3 build/ship.py "msg" --no-app          # skip the local .app rebuild
     python3 build/ship.py "msg" --no-tag          # skip the v* release tag (no installer build)
     python3 build/ship.py "msg" --dry-run         # show the plan, do nothing
+    python3 build/ship.py "msg" --beta            # UI bundle to beta players only (no announce)
+    python3 build/ship.py --promote 2026.12.14.1  # that beta goes live for everyone + announce
 
 Looks at what's actually modified and:
   web/ changed         -> deploy a UI bundle (auto release notes from commits)
@@ -16,6 +18,11 @@ Looks at what's actually modified and:
 
 Shell version moves ONLY when shell code moves — UI-only changes ride the
 bundle version and leave v0.x.y alone.
+
+Beta channel: --beta ships a UI-only batch to the players who turned on
+Settings › "Get updates early (beta)"; a later --promote <version> (or any normal
+UI ship of a newer version) makes it live for everyone. Shell changes have no
+beta channel — installers always go to everyone.
 """
 from __future__ import annotations
 
@@ -173,7 +180,13 @@ def set_version(new: str):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("message", help="commit message (first line = summary)")
+    ap.add_argument("message", nargs="?", default="",
+                    help="commit message (first line = summary)")
+    ap.add_argument("--beta", action="store_true",
+                    help="UI-only: deploy the bundle to beta players only; not announced")
+    ap.add_argument("--promote", metavar="BUNDLE_VERSION",
+                    help="make a beta bundle live for everyone and announce its notes "
+                         "(no commit, nothing else shipped)")
     ap.add_argument("--no-app", action="store_true", help="skip the local .app rebuild")
     ap.add_argument("--no-tag", action="store_true",
                     help="skip pushing the v* release tag (no shell installer build)")
@@ -186,6 +199,13 @@ def main() -> int:
     args = ap.parse_args()
     if args.version and not re.fullmatch(r"\d+\.\d+\.\d+", args.version):
         print(f"--version {args.version!r} isn't X.Y.Z")
+        return 1
+    if args.promote:
+        return promote(args)
+    if not args.message:
+        ap.error("a message is required (or --promote <bundle version>)")
+    if args.beta and args.version:
+        print("--beta is for UI bundles only — a shell --version always goes to everyone")
         return 1
 
     files = changed_files()
@@ -203,12 +223,19 @@ def main() -> int:
         return 1
     if args.version:
         shell = True  # an explicit version IS a shell release, whatever changed
+    if args.beta and (shell or not ui):
+        print("--beta ships a UI bundle only: " + (
+            "these changes include shell files (src/, run_web.py, installer), which "
+            "always go to everyone — ship them without --beta" if shell
+            else "nothing under web/ changed"))
+        return 1
     version = current_version()
     new_version = (args.version or bump_patch(version)) if shell else version
 
     print(f"changes: {len(files)} files  (ui={ui} shell={shell})")
     print(f"shell:   v{version}" + (f" -> v{new_version}" if shell else "  (unchanged)"))
-    print(f"plan:    commit, push" + (", deploy UI bundle" if ui else "")
+    print(f"plan:    commit, push" + ((", deploy UI bundle to BETA players only" if args.beta
+                                           else ", deploy UI bundle") if ui else "")
           + (", tag + trigger installer build" if shell and not args.no_tag else "")
           + (", rebuild .app" if shell and not args.no_app else ""))
     if args.dry_run:
@@ -218,6 +245,9 @@ def main() -> int:
             from publish_bundle import as_bullets, split_message  # noqa: E402
             notes = as_bullets(split_message(strip_trailers(args.message)))
             print(f"\nin-app notes ({len(notes)} chars):\n{notes}")
+        if args.beta:
+            print("\ndiscord: not announced — a beta announces when you --promote it")
+            return 0
         label = f"v{new_version}" if shell else "<bundle version>"
         posts = discord_messages(label, args.message)
         for i, body in enumerate(posts, 1):
@@ -252,7 +282,10 @@ def main() -> int:
         py = str(venv_py) if venv_py.exists() else sys.executable
         # this ship's own notes for the in-app update chip — the git-log fallback
         # mixed in earlier commits and never split on '; '
-        r = run(py, "build/publish_bundle.py", "--deploy", "--notes", args.message, check=False)
+        cmd = [py, "build/publish_bundle.py", "--deploy", "--notes", args.message]
+        if args.beta:
+            cmd.append("--beta")
+        r = run(*cmd, check=False)
         tail = [l for l in (r.stdout + r.stderr).splitlines() if "DEPLOYED" in l or "•" in l]
         print("\n".join(tail) if tail else "bundle deploy FAILED:\n" + r.stdout + r.stderr)
         if "DEPLOYED" not in r.stdout:
@@ -272,9 +305,43 @@ def main() -> int:
 
     # Announce to Discord — shell ship reads as the app version, a UI-only ship
     # as the bundle stamp. Best-effort; a failure here never fails the ship.
-    if not args.no_announce:
+    if args.beta:
+        print(f"beta: not announced — when it's ready for everyone: "
+              f"build/ship.py --promote {bundle_label or '<bundle version>'}")
+    elif not args.no_announce:
         label = f"v{new_version}" if shell else (bundle_label or f"v{version} (UI update)")
         announce_discord(label, args.message)
+    return 0
+
+
+def promote(args) -> int:
+    """--promote: a beta bundle goes live for everyone, then its stored notes are
+    announced exactly like a normal UI ship. Nothing is committed."""
+    v = args.promote
+    if not re.fullmatch(r"\d+(\.\d+){1,4}", v):
+        print(f"--promote {v!r} isn't a bundle version (e.g. 2026.12.14.1)")
+        return 1
+    print(f"plan:    promote beta bundle {v} to everyone"
+          + ("" if args.no_announce else ", announce its notes"))
+    if args.dry_run:
+        return 0
+    venv_py = ROOT / "venv" / "bin" / "python"
+    py = str(venv_py) if venv_py.exists() else sys.executable
+    r = run(py, "build/publish_bundle.py", "--promote", v, check=False)
+    out = r.stdout + r.stderr
+    if "PROMOTED" not in r.stdout:
+        print("promote FAILED:\n" + out)
+        return 1
+    print(next(l for l in r.stdout.splitlines() if "PROMOTED" in l))
+    # the stored notes come back as '  • a' lines under 'notes:'
+    lines = r.stdout.split("\nnotes:\n", 1)[1].splitlines() if "\nnotes:\n" in r.stdout else []
+    notes = "\n".join(re.sub(r"^\s*•\s*", "", l).strip() for l in lines if l.strip())
+    if args.no_announce:
+        return 0
+    if not notes:
+        print("discord: the release had no notes — not announced")
+        return 0
+    announce_discord(v, args.message or notes)
     return 0
 
 

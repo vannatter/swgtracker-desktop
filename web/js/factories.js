@@ -129,8 +129,7 @@ function facCardHtml(f, embed = false) {
         <label class="fac-field"><span class="fac-label">Group</span>
           <select class="form-select filter-select" data-facfield="group_id">
             <option value="">—</option>
-            ${facState.groups.map((g) =>
-              `<option value="${g.id}"${Number(f.group_id) === g.id ? ' selected' : ''}>${escapeHtml(g.name)}</option>`).join('')}
+            ${grpOptionsHtml(facState.groups, f.group_id)}
           </select></label>
         <label class="fac-field"><span class="fac-label">Owner</span>
           <input class="form-control filter-input" data-facfield="owner" value="${escapeHtml(f.owner || '')}"
@@ -211,13 +210,17 @@ function facGridHtml(items) {
         <button class="btn btn-icon" data-facremove="${f.id}" title="Remove factory"><i class="fa-solid fa-trash-can"></i></button></td>
     </tr>`;
   };
-  const sections = grpSections(facState.groups, items, (f) => f.group_id);
+  // folders nest (#65): depth-first, and a folded folder hides everything inside it
+  const all = grpSections(facState.groups, items, (f) => f.group_id, true);
+  const sections = grpUnfolded(all, facState.collapsed);
   const FAC_GRID_COLS = 13; // checkbox + 11 data columns (incl. Progress) + actions
   const rows = sections.map((s) => {
     const collapsed = facState.collapsed.has(s.key);
-    return ((s.key !== 'un' || sections.length > 1)
-      ? grpTableHeaderHtml(s.key, s.name, s.items.length, collapsed, s.key !== 'un', FAC_GRID_COLS, 'col-actions', s.key !== 'un', true) : '')
-      + (collapsed ? '' : s.items.map(rowFor).join(''));
+    // a subfolder's rows carry its depth: the indent rail on the first cell ties them to it
+    const rowHtml = (f) => (s.depth ? rowFor(f).replace('<tr ', `<tr data-gdepth="${Math.min(s.depth, 2)}" `) : rowFor(f));
+    return ((s.key !== 'un' || all.length > 1)
+      ? grpTableHeaderHtml(s.key, s.name, s.items.length, collapsed, s.key !== 'un', FAC_GRID_COLS, 'col-actions', s.key !== 'un', true, grpNestInfo(s)) : '')
+      + (collapsed ? '' : s.items.map(rowHtml).join(''));
   }).join('');
   return `<div class="table-wrap"><table class="data-grid"><thead><tr>
     <th class="pin-cell"><input type="checkbox" id="fac-selall" title="Select every visible factory"></th>
@@ -275,9 +278,8 @@ function facSyncSel() {
     all.indeterminate = on > 0 && on < vis.length;
   }
   document.querySelectorAll('#fac-list [data-grpselect]').forEach((cb) => {
-    const key = cb.dataset.grpselect;
-    const members = facState.items.filter((f) =>
-      (f.group_id != null && String(f.group_id) !== '0' ? String(f.group_id) : 'un') === key);
+    const inFolder = grpMemberTest(facState.groups, cb.dataset.grpselect);   // subfolders' too
+    const members = facState.items.filter((f) => inFolder(f.group_id));
     const sel = members.filter((f) => facState.checked.has(String(f.id))).length;
     cb.checked = members.length > 0 && sel === members.length;
     cb.indeterminate = sel > 0 && sel < members.length;
@@ -336,7 +338,8 @@ function renderFactories() {
   const items = facState.tagFilter
     ? facState.items.filter((f) => facTags(f).includes(facState.tagFilter))
     : facState.items;
-  const sections = grpSections(facState.groups, items, (f) => f.group_id);
+  const allSecs = grpSections(facState.groups, items, (f) => f.group_id, true);
+  const sections = grpUnfolded(allSecs, facState.collapsed);   // a folded folder hides its subfolders (#65)
   const keep = facFocusKey();
 
   if (facState.view === 'grid') {
@@ -356,8 +359,8 @@ function renderFactories() {
       const body = `<div class="fac-cards" data-facgroup="${s.key}"${collapsed ? ' hidden' : ''}>${s.items.map((f) => facCardHtml(f)).join('')}</div>`;
       // groups render as contained panels (header caps the box); a lone
       // Unfiled section stays chromeless — same as before groups existed
-      return (s.key !== 'un' || sections.length > 1)
-        ? `<div class="grp-sec">${grpHeaderHtml(s.key, s.name, s.items.length, collapsed, 'factories')}${body}</div>`
+      return (s.key !== 'un' || allSecs.length > 1)
+        ? grpSecHtml(s, grpHeaderHtml(s.key, s.name, s.items.length, collapsed, 'factories', grpNestInfo(s)), body)
         : body;
     }).join('');
   }
@@ -614,13 +617,10 @@ function initFactories() {
     }
   });
 
-  $('#fac-newgroup').addEventListener('click', async () => {
-    const res = await grpApi({ action: 'create', kind: 'factory' });
-    if (!res.ok || !res.data) { toast(res.error || 'Could not create group — site update pending?', false); return; }
-    facState.groups.push({ id: res.data.id, name: res.data.name, sort_order: res.data.sort_order });
-    renderFactories();
-    grpBeginRename('#fac-list', String(res.data.id), facState.groups[facState.groups.length - 1], renderFactories);
-  });
+  // New Group (top level) or a header's New subgroup (#65) — the shared nesting kit
+  const facNewGroup = (parentKey) => grpNewFolder({ kind: 'factory', groups: facState.groups,
+    collapsed: facState.collapsed, parentKey, listSel: '#fac-list', render: renderFactories });
+  $('#fac-newgroup').addEventListener('click', () => facNewGroup());
 
   $('#fac-add').addEventListener('click', async () => {
     const n = facState.items.length + 1;
@@ -704,8 +704,8 @@ function initFactories() {
     }
     const gs = e.target.closest('[data-grpselect]');
     if (!gs) return;
-    facState.items.filter((f) =>
-      (f.group_id != null && String(f.group_id) !== '0' ? String(f.group_id) : 'un') === gs.dataset.grpselect)
+    const inFolder = grpMemberTest(facState.groups, gs.dataset.grpselect);   // subfolders' too
+    facState.items.filter((f) => inFolder(f.group_id))
       .forEach((f) => {
         if (gs.checked) facState.checked.add(String(f.id));
         else facState.checked.delete(String(f.id));
@@ -740,12 +740,13 @@ function initFactories() {
     onDelete: async (key) => {
       const gid = safeInt(key);
       const res = await grpApi({ action: 'remove', id: gid });
-      if (res.ok) {
-        facState.groups = facState.groups.filter((g) => g.id !== gid);
-        facState.items.forEach((f) => { if (Number(f.group_id) === gid) f.group_id = null; });
+      if (res.ok) {   // its factories and subfolders move up to the folder above
+        facState.groups = grpDropFolder(facState.groups, gid, facState.items);
         renderFactories();
       }
     },
+    onSubgroup: (key) => facNewGroup(key),
+    onNest: (key, parentKey) => grpNestMove(facState.groups, facState.collapsed, key, parentKey),
   });
 
   $('#fac-list').addEventListener('click', async (e) => {

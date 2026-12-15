@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261214sf7">
+  <link rel="stylesheet" href="css/app.css?v=20261214ideas">
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -60,6 +60,7 @@
         <li class="nav-group-head" data-navgroup="galaxy"><i class="fa-solid fa-earth-americas"></i> Galaxy <i class="fa-solid fa-caret-down nav-group-caret"></i><span class="nav-group-dot" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="pulse" data-group="galaxy"><i class="fa-solid fa-heart-pulse"></i> Pulse</li>
         <li class="nav-item nav-group-item" data-page="cities" data-group="galaxy"><i class="fa-solid fa-city"></i> Cities</li>
+        <li class="nav-item nav-group-item" data-page="shops" data-group="galaxy" title="Player shops — who sells what, and where"><i class="fa-solid fa-shop"></i> Shops</li>
         <li class="nav-item nav-group-item" data-page="planetmap" data-group="galaxy"><i class="fa-solid fa-map-location-dot"></i> Planet Maps</li>
         <li class="nav-item nav-group-item" data-page="quests" data-group="galaxy"><i class="fa-solid fa-book-journal-whills"></i> Quests</li>
         <li class="nav-item nav-group-item" data-page="guilds" data-group="galaxy"><i class="fa-solid fa-shield-halved"></i> Guilds</li>
@@ -81,7 +82,9 @@
           <span id="nav-mys-pill" class="nav-pill" title="Upgrades available across your schematics" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="stockpile" data-group="mystuff"><i class="fa-solid fa-cubes"></i> My Stockpile</li>
         <li class="nav-item nav-group-item" data-page="components" data-group="mystuff"><i class="fa-solid fa-gears"></i> My Components</li>
+        <li class="nav-item nav-group-item power-only" data-page="cgroups" data-group="mystuff" title="Share component locations and inventory with your crafting group"><i class="fa-solid fa-people-group"></i> Crafting Groups</li>
         <li class="nav-item nav-group-item" data-page="wishlist" data-group="mystuff"><i class="fa-solid fa-heart"></i> My Wishlist</li>
+        <li class="nav-item nav-group-item" data-page="networth" data-group="mystuff" title="What you're worth, and how it grows"><i class="fa-solid fa-sack-dollar"></i> Net Worth</li>
         <li class="nav-group-head" data-navgroup="vendors"><i class="fa-solid fa-tags"></i> Sales <i class="fa-solid fa-caret-down nav-group-caret"></i><span class="nav-group-dot" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="sales" data-group="vendors"><i class="fa-solid fa-tags"></i> My Sales</li>
         <li class="nav-item nav-group-item" data-page="insights" data-group="vendors"><i class="fa-solid fa-chart-line"></i> Sales Insights</li>
@@ -96,6 +99,8 @@
           <span id="nav-exp-pill" class="nav-pill" title="Unsold listings to relist" hidden></span></li>
         <li class="nav-item nav-group-item power-only" data-page="upkeep" data-group="vendors"><i class="fa-solid fa-store"></i> Vendor Upkeep</li>
         <li class="nav-item nav-group-item" data-page="prices" data-group="vendors" title="Going rates from everyone's tracked sales"><i class="fa-solid fa-scale-balanced"></i> Price Guide</li>
+        <li class="nav-item nav-group-item" data-page="trade" data-group="vendors" title="Resources players want to buy and have for sale"><i class="fa-solid fa-handshake"></i> Trade Board
+          <span id="nav-trade-pill" class="nav-pill" title="New Trade Board matches" hidden></span></li>
         <li class="nav-group-head" data-navgroup="structures"><i class="fa-solid fa-building"></i> Structures <i class="fa-solid fa-caret-down nav-group-caret"></i><span class="nav-group-dot" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="harvesters" data-group="structures"><i class="fa-solid fa-tractor"></i> Harvesters
           <span id="nav-harv-pill" class="nav-pill" title="Full hoppers waiting to be emptied" hidden></span></li>
@@ -1202,6 +1207,37 @@
         <div class="pager"><span id="cmp-status" class="pager-status"></span></div>
       </section>
 
+      <!-- Crafting Groups (Advanced tools, Ideas #17): share component locations and inventory with a group (js/cgroups.js, api/crafting_groups.php) -->
+      <section id="page-cgroups" class="page">
+        <div class="page-head">
+          <h1>Crafting Groups</h1>
+          <i class="fa-solid fa-circle-info info-tip"
+             title="For crafters running factories together. Start a group and hand out its join code; each member picks which component locations and inventory folders or items the group can see. Shared stock is read-only — Group stock shows who holds what, and where. The group only ever sees the name you choose for it."></i>
+          <select id="cg-group" class="form-select filter-select head-filter" title="Which group" hidden></select>
+          <div id="cg-view" class="seg-toggle cmp-view" role="group" aria-label="Show">
+            <button class="seg-btn active" data-cgview="components" title="Parts the group shares from My Components">Components</button>
+            <button class="seg-btn" data-cgview="inventory" title="Items the group shares from My Inventory">Inventory</button>
+          </div>
+          <input id="cg-search" type="text" class="form-control filter-input head-search" placeholder="Search..." title="Matches items, members and places">
+          <button id="cg-share-open" class="btn btn-icon" title="What I share — pick the locations, folders and items this group can see" hidden><i class="fa-solid fa-share-nodes"></i></button>
+          <button id="cg-members-open" class="btn btn-icon" title="Members — your name in this group, leave, or (owner) rename and remove" hidden><i class="fa-solid fa-users"></i></button>
+          <button id="cg-invite-open" class="btn btn-icon" title="Invite — the join code to hand out" hidden><i class="fa-solid fa-user-plus"></i></button>
+          <button id="cg-join-open" class="btn btn-sm btn-outline-secondary" title="Join a group with the code someone gave you"><i class="fa-solid fa-right-to-bracket"></i> Join</button>
+          <button class="btn btn-icon" data-refresh="cgroups" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
+          <button id="cg-new-open" class="btn btn-sm btn-accent"><i class="fa-solid fa-plus"></i> New Group</button>
+        </div>
+        <div id="cg-members-strip" class="cg-strip" hidden></div>
+        <div class="table-wrap">
+          <table class="data-grid" id="cg-grid" hidden>
+            <thead><tr id="cg-head"></tr></thead>
+            <tbody id="cg-body"></tbody>
+          </table>
+          <div id="cg-loading" class="grid-loading" hidden><span class="spinner"></span> Loading…</div>
+          <div id="cg-empty" class="empty-state" hidden></div>
+        </div>
+        <div class="pager"><span id="cg-status" class="pager-status"></span></div>
+      </section>
+
       <section id="page-inventory" class="page">
         <div class="page-head">
           <h1>My Inventory</h1>
@@ -1462,6 +1498,85 @@
         </div>
       </section>
 
+      <!-- Trade Board: Want to buy (from My Wishlist) + For sale (from My Stockpile) — js/trade.js; site /trade.php mirrors -->
+      <section id="page-trade" class="page">
+        <div class="page-head">
+          <h1>Trade Board</h1>
+          <i class="fa-solid fa-circle-info info-tip"
+             title="Resources players want to buy and have for sale. The eye on a My Wishlist row lists it as Want to buy; the handshake on a My Stockpile row puts it up for sale. Nothing is public until you switch it on, and each listing shows only the character name you pick. A listing comes down by itself when you remove it, sell out or the spawn leaves; one you haven't touched in 14 days needs a Renew. The trade itself happens in game — the envelope copies a mail to send."></i>
+          <input id="tb-search" type="text" class="form-control filter-input head-search head-filter tb-board-only" placeholder="Search resources...">
+          <select id="tb-side" class="form-select filter-select tb-board-only" title="Which listings">
+            <option value="all">All listings</option><option value="wtb">Want to buy</option><option value="sale">For sale</option>
+          </select>
+          <select id="tb-class" class="form-select filter-select tb-board-only" title="Resource class"><option value="">Any class</option></select>
+          <select id="tb-planet" class="form-select filter-select tb-board-only" title="Planet"><option value="">Any planet</option></select>
+          <select id="tb-stat" class="form-select filter-select tb-board-only" title="Stats: For sale spawns at least this good, and buyers this would satisfy"><option value="">Any stats</option></select>
+          <input id="tb-statmin" type="number" min="1" max="1000" class="form-control filter-input tb-statmin tb-board-only" placeholder="min" title="The stat's minimum">
+          <select id="tb-sort" class="form-select filter-select tb-board-only" title="Order">
+            <option value="newest">Newest</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option>
+          </select>
+          <button class="btn btn-icon" data-refresh="trade" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
+        </div>
+        <ul class="scd-tabs tb-tabs">
+          <li><button type="button" class="scd-tab active" data-tbtab="board" title="Everyone's listings">Board</button></li>
+          <li><button type="button" class="scd-tab" data-tbtab="mine" title="Your listings, trade name and alerts">My listings<span id="tb-tab-mine-n" class="al-tab-count" hidden></span></button></li>
+          <li><button type="button" class="scd-tab" data-tbtab="matches" title="Buyers for your stock, and sellers with something you want">Matches<span id="tb-tab-match-n" class="al-tab-count" hidden></span></button></li>
+        </ul>
+        <div id="tb-pane-board" class="tb-pane">
+          <div class="table-wrap">
+            <table class="data-grid tb-grid">
+              <thead><tr>
+                <th></th><th class="col-name">Resource</th><th title="For sale: the spawn's stats. Want to buy: the least they'll take">Stats</th>
+                <th class="col-num">Amount</th><th class="col-num" title="Credits per unit">Price</th><th>Character</th><th class="col-text">Listed</th><th class="pin-cell"></th>
+              </tr></thead>
+              <tbody id="tb-body"></tbody>
+            </table>
+            <div id="tb-loading" class="grid-loading" hidden><span class="spinner"></span> Loading…</div>
+            <div id="tb-empty" class="empty-state" hidden></div>
+          </div>
+          <div class="pager"><span id="tb-status" class="pager-status"></span></div>
+        </div>
+        <div id="tb-pane-mine" class="tb-pane" hidden>
+          <div class="tb-profile">
+            <label class="fac-label" for="tb-name">Trade name</label>
+            <input id="tb-name" type="text" class="form-control filter-input tb-name" list="tb-chars" maxlength="40" placeholder="The character traders should mail" spellcheck="false">
+            <datalist id="tb-chars"></datalist>
+            <button type="button" id="tb-name-save" class="btn btn-sm btn-accent">Save</button>
+            <span class="tb-profile-sep"></span>
+            <span class="fac-label" title="Tell me about new matches">New matches</span>
+            <label class="pin-toggle" title="The Trade Board's count in the sidebar"><input type="checkbox" id="tb-al-bell"> <i class="fa-regular fa-bell"></i> Bell</label>
+            <label class="pin-toggle" title="A phone push, on devices with notifications turned on"><input type="checkbox" id="tb-al-push"> <i class="fa-solid fa-mobile-screen"></i> Phone</label>
+            <label class="pin-toggle" title="An email to your account's address"><input type="checkbox" id="tb-al-email"> <i class="fa-regular fa-envelope"></i> Email</label>
+          </div>
+          <div id="tb-renew-bar" class="tb-renew-bar" hidden>
+            <span id="tb-renew-n"></span>
+            <button type="button" id="tb-renew-all" class="btn btn-sm btn-accent">Renew all</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-grid tb-grid">
+              <thead><tr>
+                <th></th><th class="col-name">Resource</th><th>Stats</th><th class="col-num">Amount</th><th class="col-num">Price</th>
+                <th>Character</th><th class="col-text">Status</th><th></th>
+              </tr></thead>
+              <tbody id="tb-mine-body"></tbody>
+            </table>
+            <div id="tb-mine-empty" class="empty-state" hidden>No listings yet — <b>For sale</b> (the handshake) on a My Stockpile row or the eye on a My Wishlist row lists a resource here.</div>
+          </div>
+        </div>
+        <div id="tb-pane-matches" class="tb-pane" hidden>
+          <div class="table-wrap">
+            <table class="data-grid tb-grid">
+              <thead><tr>
+                <th></th><th class="col-name">Resource</th><th>Stats</th><th class="col-num">Amount</th><th class="col-num">Price</th>
+                <th>Character</th><th class="col-text">Listed</th><th class="pin-cell"></th>
+              </tr></thead>
+              <tbody id="tb-match-body"></tbody>
+            </table>
+            <div id="tb-match-empty" class="empty-state" hidden>No matches yet — when someone wants what you're selling, or sells what you want, they show up here.</div>
+          </div>
+        </div>
+      </section>
+
       <section id="page-ideas" class="page">
         <div class="page-head">
           <h1>Ideas</h1>
@@ -1487,6 +1602,25 @@
           <div id="ideas-empty" class="grid-empty" hidden></div>
         </div>
         <div class="pager"><span id="ideas-status-line" class="pager-status"></span></div>
+      </section>
+
+      <!-- Shops: the public shop directory — vendors their owners opted in (js/shops.js, api/shops.php) -->
+      <section id="page-shops" class="page">
+        <div class="page-head">
+          <h1>Shops</h1>
+          <i class="fa-solid fa-circle-info info-tip"
+             title="Player shops their owners chose to list. Search for an item to see who has it in stock and where, then Copy /way and paste it in game. List your own vendors with My Shops — what's for sale comes from My Inventory, and you pick what to hide."></i>
+          <select id="shops-planet" class="form-select filter-select head-filter" title="Planet"><option value="">All planets</option></select>
+          <input id="shops-search" type="text" class="form-control filter-input head-search" placeholder="Search items...">
+          <button class="btn btn-icon" data-refresh="shops" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
+          <button id="shops-mine" class="btn btn-sm btn-accent" title="List your vendors in the directory — off until you turn it on"><i class="fa-solid fa-shop"></i> My Shops</button>
+        </div>
+        <div class="table-wrap shops-scroll">
+          <div id="shops-grid" class="shops-grid"></div>
+          <div id="shops-loading" class="grid-loading" hidden><span class="spinner"></span> Loading…</div>
+          <div id="shops-empty" class="empty-state" hidden></div>
+        </div>
+        <div class="pager"><span id="shops-status" class="pager-status"></span></div>
       </section>
 
       <!-- Vendor Upkeep (Advanced tools): maintenance, visits and the game's vendor-status mail (js/vendor-upkeep.js) -->
@@ -2790,6 +2924,17 @@
           </div>
         </div>
 
+        <!-- Beta channel (Ideas #51): ui pref beta_updates steers the shell's bundle check (js/app.js betaApply) -->
+        <div class="settings-section" id="set-beta">
+          <h2>App updates <span class="settings-sub">New versions of the interface download and apply on their own.</span></h2>
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="set-beta-updates">
+            <label class="form-check-label" for="set-beta-updates">Get updates early (beta)
+              <span class="settings-sub">— new versions reach you about a day before everyone else, so you can help catch problems first (Help › Report a problem). Turning it off keeps the version you have until the next regular update passes it. Synced to your account.</span></label>
+          </div>
+          <div id="set-beta-note" class="settings-sub" hidden></div>
+        </div>
+
         <div class="settings-section">
           <h2>Keyboard shortcuts <span class="settings-sub">Click a key, then press the key or combo you want. Plain letters work anywhere you aren't typing; combos with ⌘/Ctrl/Alt work even inside a field. Backspace while armed removes one.</span></h2>
           <div id="set-shortcuts" class="sc-list"></div>
@@ -3020,6 +3165,75 @@
     </div>
   </div>
 
+  <!-- Crafting Groups dialogs (js/cgroups.js) -->
+  <div id="cg-new-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card inv-add-card">
+      <h2>New crafting group</h2>
+      <label class="sp-field-label" for="cg-new-name">Group name</label>
+      <input id="cg-new-name" type="text" class="form-control filter-input settings-input-wide" maxlength="64" autocomplete="off" placeholder="e.g. Mos Eisley Droid Works">
+      <label class="sp-field-label" for="cg-new-me">Show me as <span class="settings-sub">the only name the group sees</span></label>
+      <input id="cg-new-me" type="text" class="form-control filter-input settings-input-wide" maxlength="40" autocomplete="off">
+      <div class="settings-hint">You get a join code to hand out. Nothing of yours is shared until you pick it under What I share.</div>
+      <div class="stk-note-actions">
+        <button id="cg-new-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="cg-new-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-plus"></i> Create group</button>
+      </div>
+    </div>
+  </div>
+  <div id="cg-join-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card inv-add-card">
+      <h2>Join a crafting group</h2>
+      <label class="sp-field-label" for="cg-join-code">Join code <span class="settings-sub">from the group's owner — like CG-7KQ2MX</span></label>
+      <input id="cg-join-code" type="text" class="form-control filter-input settings-input-wide" maxlength="40" autocomplete="off" placeholder="CG-7KQ2MX">
+      <label class="sp-field-label" for="cg-join-me">Show me as <span class="settings-sub">the only name the group sees</span></label>
+      <input id="cg-join-me" type="text" class="form-control filter-input settings-input-wide" maxlength="40" autocomplete="off">
+      <div class="stk-note-actions">
+        <button id="cg-join-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="cg-join-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-right-to-bracket"></i> Join group</button>
+      </div>
+    </div>
+  </div>
+  <div id="cg-invite-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card inv-add-card lsh-card">
+      <h2>Invite to <span id="cg-invite-name"></span></h2>
+      <div class="settings-hint">Give this code to the crafters you want in — they open Crafting Groups › Join. New code stops the old one working (members already in stay in).</div>
+      <div class="lsh-code-row"><span id="cg-invite-code" class="lsh-code"></span></div>
+      <div class="stk-note-actions">
+        <button id="cg-invite-close" class="btn btn-sm btn-outline-secondary">Close</button>
+        <button id="cg-invite-renew" class="btn btn-sm btn-outline-secondary" title="Make a new code — the old one stops working"><i class="fa-solid fa-rotate"></i> New code</button>
+        <button id="cg-invite-copy" class="btn btn-sm btn-accent"><i class="fa-regular fa-copy"></i> Copy code</button>
+      </div>
+    </div>
+  </div>
+  <div id="cg-share-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card inv-add-card cg-share-card">
+      <h2>What I share with <span id="cg-share-name"></span></h2>
+      <div class="settings-hint">The group sees what's in these — read-only, and kept up to date as your stock changes. Notes and tags stay private.</div>
+      <div id="cg-share-body" class="cg-share-body"></div>
+      <div class="stk-note-actions">
+        <button id="cg-share-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="cg-share-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-check"></i> Save</button>
+      </div>
+    </div>
+  </div>
+  <div id="cg-members-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card inv-add-card">
+      <h2>Members</h2>
+      <div id="cg-members-list" class="cg-members-list"></div>
+      <div id="cg-rename-wrap">
+        <label class="sp-field-label" for="cg-rename">Group name</label>
+        <input id="cg-rename" type="text" class="form-control filter-input settings-input-wide" maxlength="64" autocomplete="off">
+      </div>
+      <label class="sp-field-label" for="cg-myname">Show me as</label>
+      <input id="cg-myname" type="text" class="form-control filter-input settings-input-wide" maxlength="40" autocomplete="off">
+      <div class="stk-note-actions">
+        <button id="cg-leave" class="btn btn-sm btn-outline-secondary cg-leave">Leave group</button>
+        <span class="cg-actions-gap"></span>
+        <button id="cg-members-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="cg-members-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-check"></i> Save</button>
+      </div>
+    </div>
+  </div>
   <div id="confirm-dialog" class="key-gate" hidden>
     <div class="key-gate-card confirm-card">
       <h2 id="confirm-title">Are you sure?</h2>
@@ -3139,6 +3353,60 @@
       <div class="inv-add-actions">
         <button id="vu-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
         <button id="vu-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-plus"></i> Add Vendor</button>
+      </div>
+    </div>
+  </div>
+  <!-- Shops: list a vendor in the public directory (js/shops.js) -->
+  <div id="shops-setup-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card inv-add-card shops-setup-card">
+      <h2>My Shops</h2>
+      <div id="shops-setup-msg" class="empty-state is-compact" hidden></div>
+      <div id="shops-setup-body" hidden>
+        <label class="sp-field-label">Vendor <span class="settings-sub">from your sales, the game's vendor mail and My Inventory</span></label>
+        <select id="shops-f-vendor" class="form-select filter-select settings-input-wide"></select>
+        <label class="form-check form-switch shops-public-row"><input id="shops-f-public" class="form-check-input" type="checkbox">
+          <span>List it in the public Shops directory <span class="settings-sub">anyone can see the shop name, character, location and what's for sale — never your account</span></span></label>
+        <div class="inv-add-row">
+          <div class="inv-add-field">
+            <label class="sp-field-label">Shop name</label>
+            <input id="shops-f-name" type="text" class="form-control filter-input" maxlength="80" autocomplete="off">
+          </div>
+          <div class="inv-add-field">
+            <label class="sp-field-label">Character <span class="settings-sub">buyers see this name</span></label>
+            <input id="shops-f-owner" type="text" class="form-control filter-input" maxlength="60" autocomplete="off" list="shops-f-chars">
+            <datalist id="shops-f-chars"></datalist>
+          </div>
+        </div>
+        <div class="inv-add-row">
+          <div class="inv-add-field">
+            <label class="sp-field-label">Planet</label>
+            <select id="shops-f-planet" class="form-select filter-select"></select>
+          </div>
+          <div class="inv-add-field">
+            <label class="sp-field-label">City <span class="settings-sub">optional</span></label>
+            <input id="shops-f-city" type="text" class="form-control filter-input" maxlength="100" autocomplete="off" list="shops-f-cities">
+            <datalist id="shops-f-cities"></datalist>
+          </div>
+          <div class="inv-add-field">
+            <label class="sp-field-label" title="Paste a /way into X to fill both">X / Y <span class="settings-sub">optional</span></label>
+            <div class="harv-xy-row">
+              <input id="shops-f-x" type="text" inputmode="numeric" class="form-control filter-input" placeholder="x" autocomplete="off">
+              <input id="shops-f-y" type="text" inputmode="numeric" class="form-control filter-input" placeholder="y" autocomplete="off">
+            </div>
+          </div>
+        </div>
+        <label class="sp-field-label">About <span class="settings-sub">optional — one line, e.g. what you specialise in</span></label>
+        <input id="shops-f-blurb" type="text" class="form-control filter-input settings-input-wide" maxlength="200" autocomplete="off">
+        <div class="shops-f-listhead">
+          <label class="sp-field-label">What's for sale <span id="shops-f-count" class="settings-sub"></span></label>
+          <input id="shops-f-filter" type="text" class="form-control filter-input" placeholder="Filter..." autocomplete="off" hidden>
+        </div>
+        <div class="settings-sub">In-stock items from My Inventory on this vendor. Untick any you'd rather keep off the listing. Prices are the item's match price, or what it last sold for.</div>
+        <div id="shops-f-items" class="shops-f-items"></div>
+      </div>
+      <div class="stk-note-actions">
+        <button id="shops-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="shops-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-check"></i> Save</button>
       </div>
     </div>
   </div>
@@ -4220,6 +4488,48 @@
     </div>
   </div>
 
+  <!-- Trade Board: For sale / Want to buy listing (js/trade.js) -->
+  <div id="tb-ed-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card tb-ed-card">
+      <h2 id="tb-ed-title">Sell</h2>
+      <p id="tb-ed-sub" class="key-gate-hint"></p>
+      <div class="tb-ed-grid">
+        <label class="fac-label" for="tb-ed-amount">Amount</label>
+        <div><input id="tb-ed-amount" type="text" inputmode="decimal" class="form-control filter-input" placeholder="e.g. 5000 or 5k"> <span id="tb-ed-amount-hint" class="settings-sub"></span></div>
+        <label class="fac-label" for="tb-ed-price">Price per unit</label>
+        <div><input id="tb-ed-price" type="text" inputmode="decimal" class="form-control filter-input" placeholder="blank = make an offer"> <span class="settings-sub">cr</span></div>
+        <label class="fac-label" for="tb-ed-char">Character</label>
+        <div><input id="tb-ed-char" type="text" class="form-control filter-input" list="tb-ed-chars" maxlength="40" spellcheck="false"><datalist id="tb-ed-chars"></datalist>
+          <span class="settings-sub">blank = your trade name</span></div>
+      </div>
+      <div id="tb-ed-wtb" class="tb-ed-wtb" hidden>
+        <label class="fac-label" for="tb-ed-class">I'll take</label>
+        <select id="tb-ed-class" class="form-select filter-select"></select>
+        <div class="fac-label tb-ed-minlabel">At least <span class="settings-sub">leave blank for any</span></div>
+        <div id="tb-ed-mins" class="tb-ed-mins"></div>
+      </div>
+      <label class="form-check form-switch tb-ed-public"><input class="form-check-input" type="checkbox" id="tb-ed-public"> Show it on the Trade Board</label>
+      <div class="stk-note-actions">
+        <button id="tb-ed-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="tb-ed-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-check"></i> Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trade Board: the character name traders mail (asked once, before the first public listing) -->
+  <div id="tb-name-modal" class="key-gate" hidden>
+    <div class="key-gate-card stk-note-card">
+      <h2>Your trade name</h2>
+      <p>Which character should traders mail? It shows on your listings — nothing else about your account does.</p>
+      <input id="tb-name-in" type="text" class="form-control filter-input" list="tb-name-chars" maxlength="40" placeholder="Character name" spellcheck="false">
+      <datalist id="tb-name-chars"></datalist>
+      <div class="stk-note-actions">
+        <button id="tb-name-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="tb-name-ok" class="btn btn-sm btn-accent"><i class="fa-solid fa-check"></i> Save</button>
+      </div>
+    </div>
+  </div>
+
   <div id="stk-note-modal" class="key-gate" hidden>
     <div class="key-gate-card sp-card stk-note-card">
       <h2 id="stk-note-title">Notes</h2>
@@ -4744,7 +5054,7 @@
 
   <!-- Classic scripts sharing one top-level scope; app.js boots last. -->
   <script src="js/class_caps.js?v=20261012a"></script>
-  <script src="js/shared.js?v=20261214rq1"></script>
+  <script src="js/shared.js?v=20261214subgroups"></script>
   <script src="js/report.js?v=20261119"></script>
   <script src="js/shop.js?v=20261207ld"></script>
   <script src="js/help.js?v=20261012a"></script>
@@ -4754,13 +5064,13 @@
   <script src="js/resource.js?v=20261211a"></script>
   <script src="js/spawn-odds.js?v=20261207odds"></script>
   <script src="js/schematics.js?v=20261214cf2"></script>
-  <script src="js/stockpile.js?v=20261214rq1"></script>
-  <script src="js/stockpile-summary.js?v=20261118muted"></script>
-  <script src="js/stockpile-min.js?v=20261214rq1"></script>
-  <script src="js/wishlist.js?v=20261022es"></script>
-  <script src="js/myschematics.js?v=20261207craft"></script>
+  <script src="js/stockpile.js?v=20261214ideas"></script>
+  <script src="js/stockpile-summary.js?v=20261214ideas"></script>
+  <script src="js/stockpile-min.js?v=20261214ideas"></script>
+  <script src="js/wishlist.js?v=20261214ideas"></script>
+  <script src="js/myschematics.js?v=20261214ideas"></script>
   <script src="js/schemcalc.js?v=20261204sgn"></script>
-  <script src="js/inventory.js?v=20261214rq1"></script>
+  <script src="js/inventory.js?v=20261214subgroups"></script>
   <script src="js/components.js?v=20261214rq1"></script>
   <script src="js/components-plan.js?v=20261119shop"></script>
   <script src="js/components-power.js?v=20261103fr"></script>
@@ -4774,9 +5084,9 @@
   <script src="js/insights-outlook.js?v=20261117ux3"></script>
   <script src="js/insights-profit.js?v=20261207run"></script>
   <script src="js/purchases.js?v=20261031b"></script>
-  <script src="js/harvesters.js?v=20261214rq1"></script>
+  <script src="js/harvesters.js?v=20261214subgroups"></script>
   <script src="js/harvesters-service.js?v=20261203svc"></script>
-  <script src="js/factories.js?v=20261207upk"></script>
+  <script src="js/factories.js?v=20261214subgroups"></script>
   <script src="js/factories-ready.js?v=20261103dh"></script>
   <script src="js/factories-stock.js?v=20261214rq1"></script>
   <script src="js/factories-upkeep.js?v=20261207upk"></script>
@@ -4784,7 +5094,7 @@
   <script src="js/freshness.js?v=20261213p1"></script>
   <script src="js/customers.js?v=20261117follow"></script>
   <script src="js/characters.js?v=20261022es"></script>
-  <script src="js/settings.js?v=20261214rq1"></script>
+  <script src="js/settings.js?v=20261214beta"></script>
   <script src="js/insight-alerts.js?v=20261214rq1"></script>
   <script src="js/alerts.js?v=20261214rq1"></script>
   <script src="js/lab.js?v=20261214cap2"></script>
@@ -4826,13 +5136,17 @@
   <script src="js/mailsetup.js?v=20261019a"></script>
   <script src="js/ideas.js?v=20261214rq1"></script>
   <script src="js/priceguide.js?v=20261117ux3"></script>
-  <script src="js/vendor-upkeep.js?v=20261214rq1"></script>
-  <script src="js/navbadges.js?v=20261213pills"></script>
-  <script src="js/tour.js?v=20261207tour"></script>
-  <script src="js/beastshare.js?v=20261207bsh"></script>
-  <script src="js/app.js?v=20261214bd15"></script>
+  <script src="js/vendor-upkeep.js?v=20261214ideas"></script>
+  <script src="js/cgroups.js?v=20261214ideas"></script>
+  <script src="js/navbadges.js?v=20261214ideas"></script>
+  <script src="js/tour.js?v=20261214ideas"></script>
+  <script src="js/beastshare.js?v=20261214ideas"></script>
+  <script src="js/trade.js?v=20261214ideas"></script>
+  <script src="js/shops.js?v=20261214ideas"></script>
+  <script src="js/app.js?v=20261214ideas"></script>
   <script src="js/restock.js?v=20261214rq1"></script>
   <script src="js/commissions.js?v=20261214rq1"></script>
   <script src="js/expired.js?v=20261214rq1"></script>
+  <script src="js/networth.js?v=20261214networth"></script>
 </body>
 </html>

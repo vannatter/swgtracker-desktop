@@ -4,8 +4,8 @@
    Listings ARE Wishlist and Stockpile rows: the eye on a My Wishlist row lists it as
    Want to buy (WTB Amt / WTB CPU), the handshake on a My Stockpile row opens the
    For sale dialog. Nothing is public until switched on, per resource. A listing
-   comes down by itself when its row goes, when it sells out, or when its spawn
-   leaves; one untouched for 14 days needs a Renew. Matches are worked out on the
+   comes down by itself when its row goes or when it sells out (stock from spawns
+   long gone stays listable — TRADE_HIDE_DESPAWNED); one untouched for 14 days needs a Renew. Matches are worked out on the
    server: sellers see buyers whose wanted stats their stock meets, buyers see
    sellers with something that fits. Each listing shows the character name its
    owner picked and a button that copies an in-game mail to them — no chat or

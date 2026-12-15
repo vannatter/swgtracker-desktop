@@ -194,7 +194,7 @@ async function shopsOpenSetup(vendorId = 0) {
     $('#shops-setup-msg').innerHTML = 'No vendors yet — they show up here from your vendor sales, or set a vendor on your items in <b>My Inventory</b>.';
     return;
   }
-  $('#shops-f-vendor').innerHTML = vendors.map((v) => `<option value="${escapeHtml(shopsKey(v))}">${escapeHtml(v.vendor_name)}${v.listed ? ' — listed' : ''}</option>`).join('');
+  $('#shops-f-vendor').innerHTML = vendors.map((v) => `<option value="${escapeHtml(shopsKey(v))}">${escapeHtml(v.vendor_name)}${v.shop && v.shop.taken_down ? ' — taken down by the site admin' : (v.listed ? ' — listed' : '')}</option>`).join('');
   $('#shops-f-chars').innerHTML = (res.data.characters || []).map((c) => `<option value="${escapeHtml(c)}"></option>`).join('');
   $('#shops-f-planet').innerHTML = '<option value="">Pick a planet</option>' + (res.data.planets || [])
     .map((p) => `<option value="${escapeHtml(p.code)}">${escapeHtml(p.name)}</option>`).join('');

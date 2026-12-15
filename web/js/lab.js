@@ -5,6 +5,18 @@
    boosts) against an editable cap threshold — the point is finding the
    CHEAPEST picks that still cap. Experiments (picks + notes) save to config. */
 
+// The final quality that maxes an experiment line: 1000 (100%), after the boosts.
+// The boosts are added to the resources' average, so the cap is not lowered for them;
+// it defaulted to 960 until 2026-12-14, which counted the +40 inspiration twice and
+// called 971.5 a cap (PhilmorALF, Tawa Rhethma). A saved 960 is that old default.
+const LAB_CAP = 1000;
+function labMigrateCap(e) {
+  if (!e || e.capV >= 2) return e;
+  const threshold = !e.threshold || safeInt(e.threshold) === 960 ? LAB_CAP : safeInt(e.threshold);
+  const res = e.results || [];
+  return { ...e, threshold, capped: res.length > 0 && res.every((r) => r.q != null && r.q >= threshold), capV: 2 };
+}
+
 const labState = {
   schematic: null,     // {id, name}
   detail: null,        // schematic payload (formula, resourcesNeeded)
@@ -15,7 +27,7 @@ const labState = {
     { key: 'ent', label: 'Entertainer inspiration', value: 40, on: false },
     { key: 'bracelet', label: 'Resource bracelet', value: 10, on: false },
   ],
-  threshold: 960,
+  threshold: LAB_CAP,
   experiments: [],
   currentExpId: null,  // experiment being edited on the bench (null = unsaved draft)
   draftNotes: '',      // notes for a not-yet-saved experiment
@@ -893,11 +905,11 @@ function labExpBadge(e) {
   const worst = (e.results || []).reduce((m, r) =>
     (r.q != null && (m === null || r.q < m) ? r.q : m), null);
   if (worst === null) return '<span class="lab-badge off" title="Incomplete — not all slots were filled"><i class="fa-solid fa-circle-question"></i></span>';
-  return `<span class="lab-badge miss" title="${((e.threshold || 960) - worst).toFixed(0)} short of cap"><i class="fa-solid fa-ban"></i></span>`;
+  return `<span class="lab-badge miss" title="${((e.threshold || LAB_CAP) - worst).toFixed(0)} short of cap"><i class="fa-solid fa-ban"></i></span>`;
 }
 
 function labExpMeters(e) {
-  const threshold = e.threshold || 960;
+  const threshold = e.threshold || LAB_CAP;
   return (e.results || []).map((r) => {
     const q = r.q;
     const ok = q != null && q >= threshold;
@@ -1184,7 +1196,7 @@ async function labReloadExperiments() {
   if (ico) ico.classList.add('fa-spin');
   try {
     const cfg = await labLoadConfig();
-    labState.experiments = cfg.lab_experiments || [];
+    labState.experiments = (cfg.lab_experiments || []).map(labMigrateCap);
     labRenderHome();
   } catch (_) { toast('Couldn’t reload experiments', false); }
   if (ico) ico.classList.remove('fa-spin');
@@ -1215,6 +1227,7 @@ async function labSaveExperiment() {
       slot: s.label, code: s.code, id: s.pick.id, name: s.pick.name })),
     boosts: labState.boosts.filter((b) => b.on).map((b) => b.key),
     threshold: labState.threshold,
+    capV: 2,
     results: byFormula.map((l) => ({ desc: l.formula.formulaDescription, q: l.composite })),
     capped, cost: Math.round(cost),
     notes: existing ? existing.notes : labState.draftNotes,
@@ -1282,6 +1295,7 @@ async function labPersistSettings() {
   try {
     await labSave('lab_settings', {
       threshold: labState.threshold,
+      capV: 2,
       boosts: labState.boosts.map((b) => ({ key: b.key, on: b.on, value: b.value })),
       banned: [...labState.banned],
       homeView: labState.homeView,
@@ -1295,12 +1309,14 @@ async function loadLab() {
   try {
     const cfg = await labLoadConfig();
     {
-      labState.experiments = cfg.lab_experiments || [];
+      labState.experiments = (cfg.lab_experiments || []).map(labMigrateCap);
       const lg = cfg.lab_groups || {};
       labState.groups = Array.isArray(lg.groups) ? lg.groups.filter((g) => g && g.id && g.name) : [];
       labState.grpCollapsed = new Set((lg.collapsed || []).map(String));
       const ls = cfg.lab_settings || {};
-      if (ls.threshold) { labState.threshold = safeInt(ls.threshold); $('#lab-threshold').value = labState.threshold; }
+      const t = safeInt(ls.threshold);
+      if (t && (ls.capV >= 2 || t !== 960)) labState.threshold = t; // a 960 saved before capV is the old default
+      $('#lab-threshold').value = labState.threshold;
       for (const saved of ls.boosts || []) {
         const b = labState.boosts.find((x) => x.key === saved.key);
         if (b) { b.on = !!saved.on; b.value = safeInt(saved.value) || b.value; }
@@ -1476,7 +1492,7 @@ function initLab() {
     labRenderBench();
   });
   $('#lab-threshold').addEventListener('change', () => {
-    labState.threshold = safeInt($('#lab-threshold').value) || 960;
+    labState.threshold = safeInt($('#lab-threshold').value) || LAB_CAP;
     labPersistSettings();
     labRenderBench();
   });

@@ -187,8 +187,7 @@ const HOME_HOLIDAYS = [
   [on(6, 26), 'Happy birthday, SWG{n}!'],
   [on(10, 27), 'Go fly something{n}.'],
   [on(11, 15), 'NGE day{n}. We don’t talk about it.'],
-  [on(12, 15), 'The galaxy lives on{n}.'],
-  [on(12, 1), 'Happy {age} birthday, SWG Tracker!'],
+  [on(12, 15), 'Happy {age} birthday, SWG Tracker!'],
   // ---- fixed-date holidays ----
   [on(10, 31), 'Happy Halloween{n}!'],
   [on(11, 1), 'Happy Día de los Muertos{n}.'],

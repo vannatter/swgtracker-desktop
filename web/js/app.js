@@ -46,7 +46,7 @@ function holidayBar() {
     for (let i = 1; i <= 30; i++) { if (new Date(d.getFullYear(), 10, i).getDay() === 4 && ++thu === 4) { tgDay = i; break; } }
     if (tgDay && day <= tgDay + 1) return { label: 'Thanksgiving', grad: 'linear-gradient(90deg,#8c3b0c 0%,#d97b29 35%,#f2b705 70%,#7a1f1f 100%)' };
   }
-  if (md === 1201) return { label: 'Happy birthday, SWG Tracker (registered Dec 1, 2021)', grad: 'linear-gradient(90deg,#e24350 0%,#f5c542 50%,#e24350 100%)' };
+  if (md === 1215) return { label: 'Happy birthday, SWG Tracker (launched Dec 15, 2021)', grad: 'linear-gradient(90deg,#e24350 0%,#f5c542 50%,#e24350 100%)' };
   if (md >= 1201 && md <= 1226) return { label: 'Happy Holidays', grad: 'linear-gradient(90deg,#c8102e 0%,#ffffff 50%,#0f7b3f 100%)' };
   if (md === 1231 || md === 101) return { label: 'Happy New Year', grad: 'linear-gradient(90deg,#bfa14a 0%,#fff3b0 25%,#bfa14a 50%,#fff3b0 75%,#bfa14a 100%)' };
   return null;

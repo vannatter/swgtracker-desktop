@@ -33,6 +33,7 @@ function lshBenchBuild() {
     picks: labState.slots.filter((s) => s.pick).map((s) => ({ slot: s.label, code: s.code, id: s.pick.id, name: s.pick.name })),
     boosts: labState.boosts.filter((b) => b.on).map((b) => b.key),
     threshold: labState.threshold,
+    capV: 2,
     results: byFormula.map((l) => ({ desc: l.formula.formulaDescription, q: l.composite })),
     capped: byFormula.length > 0 && byFormula.every((l) => l.capped),
     cost: Math.round(cost),
@@ -41,9 +42,10 @@ function lshBenchBuild() {
 }
 
 function lshResultText(b) {
+  b = labMigrateCap(b); // pre-capV shares were judged against 960
   if (b.capped) return 'caps every line';
   const worst = (b.results || []).reduce((m, r) => (r.q != null && (m === null || r.q < m) ? r.q : m), null);
-  return worst === null ? 'not every slot filled' : `${Math.max(0, (b.threshold || 960) - worst).toFixed(0)} short of cap`;
+  return worst === null ? 'not every slot filled' : `${Math.max(0, (b.threshold || LAB_CAP) - worst).toFixed(0)} short of cap`;
 }
 
 // what lands in Discord: enough to judge the build without the app, plus the code
@@ -190,7 +192,8 @@ async function lshImport(b, by) {
     formula_ids: (b.formula_ids || []).map(String),
     picks: b.picks || [],
     boosts: b.boosts || [],
-    threshold: safeInt(b.threshold) || labState.threshold,
+    // a build shared before capV carries the old 960 default — judge it against 100%
+    threshold: labMigrateCap({ threshold: safeInt(b.threshold) || labState.threshold, capV: b.capV }).threshold,
   });
   labState.currentExpId = null;
   labState.draftName = by ? `${name} (from ${String(by).slice(0, 40)})` : name;

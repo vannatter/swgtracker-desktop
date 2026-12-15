@@ -555,11 +555,11 @@
   }
 
   const SEASONS = {
-    // the site's own birthday: swgtracker.com was registered Dec 1, 2021 (whois) —
+    // the site's own birthday: SWG Tracker launched Dec 15, 2021 (Dustin) —
     // first in the table so it wins over Christmas for the day
     birthday: {
-      label: 'SWG Tracker birthday (Dec 1)',
-      when: (m, d) => m === 12 && d === 1,
+      label: 'SWG Tracker birthday (Dec 15)',
+      when: (m, d) => m === 12 && d === 15,
       look: () => [['tint', { kind: 'night' }], ['stars', { n: 12 }], ['fireworks', { max: 4, sparks: 200, gap: 1.2 }], ['confetti', { n: 14 }]],
     },
     halloween: {
@@ -826,7 +826,7 @@
   // picked look too (dev picker): an @date wins, else each look's showcase day (its own
   // label's day for holidays), at the picked time of day; no preview → the real clock.
   const DAYS = {
-    birthday: [12, 1], halloween: [10, 31], christmas: [12, 25], newyear: [12, 31], love: [2, 14],
+    birthday: [12, 15], halloween: [10, 31], christmas: [12, 25], newyear: [12, 31], love: [2, 14],
     may4: [5, 4], launch: [6, 26], july: [7, 4], meteors: [8, 12], winter: [1, 15], latewinter: [3, 1],
     spring: [4, 15], summer: [7, 15], autumn: [10, 5], lateautumn: [11, 10],
   };

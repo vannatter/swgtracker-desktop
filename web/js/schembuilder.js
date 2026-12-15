@@ -666,11 +666,25 @@ async function sbSpawnChild(idx, name) {
   sbOpenDraft(safeInt(res.data.id));
 }
 
+// placeholder text people type when a schematic has no description — the site saves these as blank
+// (api/user_schematics.php usq_blank_desc); keep the two lists in step
+const SB_BLANK_DESC = /^(n\/?a|n\.a\.?|none|no description|nil|null|empty|blank|tbd|-+|\.+|\?+)$/i;
+
 async function sbSubmit() {
   const c = sbState.cur;
   if (!c || !c.id) { toast('Nothing to submit yet', false); return; }
   if (sbState.dirty) await sbSave();
   $('#sb-errors').hidden = true;
+  // a blank description is allowed (some items have none in game) — ask, so it isn't just forgotten.
+  // "N/A", "none", "-" and the like count as blank: the site stores those as no description
+  const desc = String(c.body?.description || '').trim();
+  if (!desc || SB_BLANK_DESC.test(desc)) {
+    const ok = await confirmDialog({ title: 'Submit with no description?',
+      message: (desc ? `"${desc}" will be saved as no description. ` : '')
+        + 'That\'s fine when the in-game schematic has none — many items don\'t. If it does have one, go back and paste its text in.',
+      confirmLabel: 'Submit without one', icon: 'fa-paper-plane' });
+    if (!ok) { $('#sb-f-desc')?.focus(); return; }
+  }
   let res;
   try { res = await apiFetch('POST', 'api/user_schematics.php', { data: { action: 'submit', id: c.id } }); }
   catch (e) { res = { ok: false, error: String(e) }; }

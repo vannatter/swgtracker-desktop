@@ -1459,9 +1459,11 @@ function confirmDialog(opts = {}) {
   if (!modal) return Promise.resolve(window.confirm(o.message || 'Are you sure?'));
   $('#confirm-title').textContent = o.title || 'Are you sure?';
   $('#confirm-msg').textContent = o.message || '';
+  // icon: a Font Awesome name for a non-delete confirm (e.g. 'fa-paper-plane'); delete by default
+  const icon = /^fa-[a-z0-9-]+$/.test(o.icon || '') ? o.icon : 'fa-trash-can';
   $('#confirm-ok').innerHTML = o.confirmLabel
-    ? `<i class="fa-solid fa-trash-can"></i> ${escapeHtml(o.confirmLabel)}`
-    : '<i class="fa-solid fa-trash-can"></i> Delete';
+    ? `<i class="fa-solid ${icon}"></i> ${escapeHtml(o.confirmLabel)}`
+    : `<i class="fa-solid ${icon}"></i> Delete`;
   if (!_confirmWired) {
     _confirmWired = true;
     const close = (val) => { modal.hidden = true; const r = _confirmResolve; _confirmResolve = null; if (r) r(val); };

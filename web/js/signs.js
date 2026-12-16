@@ -33,6 +33,9 @@ const SIGN_BGS = [
 ];
 const signBgCss = (bg) => (/^#[0-9a-f]{6}$/i.test(bg || '') ? bg : (SIGN_BGS.find((b) => b[0] === bg) || SIGN_BGS[0])[2]);
 const SIGN_VERSIONS_MAX = 10;
+// the game's Set Name box: 125 letters, 3 lines (measured by Izre Idress)
+const SIGN_MAX_CHARS = 125;
+const SIGN_MAX_LINES = 3;
 const SIGN_CUSTOM_MAX = 18;
 // effects: colour stops spread across the picked letters
 const signsFx = { mode: 'fade', stops: ['#ffcc00', '#ff0000'] };
@@ -301,6 +304,16 @@ function renderSignPick() {
       : 'Type your sign below, then click a colour.');
 }
 
+// '' when the sign fits the game's Set Name box, else what's over
+function signOverLimit() {
+  const plain = signsState.text.replace(/\n/g, '').length;
+  const lines = signsState.text.split('\n').length;
+  const out = [];
+  if (plain > SIGN_MAX_CHARS) out.push(`over the game's ${SIGN_MAX_CHARS}-letter limit by ${plain - SIGN_MAX_CHARS}`);
+  if (lines > SIGN_MAX_LINES) out.push(`over the game's ${SIGN_MAX_LINES}-line limit`);
+  return out.join(' and ');
+}
+
 // rawToo=false while the player is typing in the game-text field itself
 function renderSignOutput(rawToo) {
   const code = signCurCode();
@@ -308,9 +321,13 @@ function renderSignOutput(rawToo) {
   if (rawToo) $('#sign-f-code').value = code;
   const plain = signsState.text.replace(/\n/g, '').length;
   const lines = signsState.text.split('\n').length;
-  $('#sign-count').textContent = code
-    ? `${code.length} characters to paste — ${plain} of text${code.length > plain ? ` + ${code.length - plain} for colour and line codes` : ''}${lines > 1 ? ` · ${lines} lines` : ''}`
+  const over = signOverLimit();
+  const cnt = $('#sign-count');
+  cnt.textContent = code
+    ? `${plain}/${SIGN_MAX_CHARS} letters · ${lines}/${SIGN_MAX_LINES} lines · ${code.length} characters to paste${code.length > plain ? ` (${code.length - plain} are colour and line codes)` : ''}`
+      + (over ? ` — ${over}, the game cuts off the rest` : '')
     : '';
+  cnt.classList.toggle('is-over', !!code && !!over);
   $('#sign-copy').disabled = !code;
   $('#sign-dup').disabled = !code;
   $('#sign-save').disabled = !signsState.dirty;
@@ -533,7 +550,11 @@ function initSignsPage() {
   });
   $('#sign-copy').addEventListener('click', () => {
     const code = signCurCode();
-    if (code) copyTextToClipboard(signGameText(code), 'Sign copied — in game: radial menu → Set Name, then paste');
+    if (!code) return;
+    const over = signOverLimit();
+    copyTextToClipboard(signGameText(code), over
+      ? `Sign copied, but it's ${over} — the game will cut it short`
+      : 'Sign copied — in game: radial menu → Set Name, then paste');
   });
   $('#sign-save').addEventListener('click', signsCommit);
   $('#page-signs').addEventListener('keydown', (e) => {

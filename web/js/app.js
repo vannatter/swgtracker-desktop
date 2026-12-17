@@ -762,16 +762,31 @@ async function betaSyncFromAccount() {
 // typing or a dialog is open (then it waits and retries) — an unclicked chip used
 // to leave people on the old interface indefinitely (Dustin). Click the chip to
 // go sooner.
+// Windows applies an update by restarting the whole app (WebView2 won't reload in
+// place), and with several UI updates a day people saw the app "keep restarting" —
+// so there it waits until you're away: the window hidden, or no mouse/keys for 10
+// minutes. A launch picks the new UI up anyway. Mac swaps in place, unchanged.
+const BUNDLE_RESTARTS = /Win/i.test(navigator.platform || navigator.userAgent || '');
+let _lastInputAt = Date.now();
+if (BUNDLE_RESTARTS) {
+  ['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach((ev) =>
+    document.addEventListener(ev, () => { _lastInputAt = Date.now(); }, { passive: true, capture: true }));
+}
 let _bundleAutoTimer = null;
 function scheduleBundleAutoApply(pending) {
   if (_bundleAutoTimer) return;
   const GRACE = 5 * 60 * 1000;
-  toast(`UI update ${pending.version} is ready — it applies in 5 minutes, or click the green ui version now`);
+  toast(BUNDLE_RESTARTS
+    ? `UI update ${pending.version} is ready — it installs when you next open the app or step away from it, or click the green ui version to restart now`
+    : `UI update ${pending.version} is ready — it applies in 5 minutes, or click the green ui version now`);
   const attempt = async () => {
     const el = document.activeElement;
     const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
     const dialog = document.querySelector('.key-gate:not([hidden])');
     if (typing || dialog) { _bundleAutoTimer = setTimeout(attempt, 60 * 1000); return; }
+    if (BUNDLE_RESTARTS && !document.hidden && Date.now() - _lastInputAt < 10 * 60 * 1000) {
+      _bundleAutoTimer = setTimeout(attempt, 60 * 1000); return;   // you're using it — no restart under you
+    }
     try { await api().bundle_apply(); } catch (_) { _bundleAutoTimer = setTimeout(attempt, 5 * 60 * 1000); }
   };
   _bundleAutoTimer = setTimeout(attempt, GRACE);

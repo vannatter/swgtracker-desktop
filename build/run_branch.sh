@@ -141,13 +141,14 @@ case "$SITE" in
     done
     mkdir -p "$SITE_DIR/cache"
     PORT=$((SWGT_UI_PORT - 35000))   # 8000–27000, steady per app branch
-    if ! alive "$DATA/site.pid" || [ "$(cat "$DATA/site.dir" 2>/dev/null)" != "$SITE_DIR" ]; then
+    SITE_KEY="$SITE_DIR $HERE"   # restart it if the site or this launcher (its router) moved
+    if ! alive "$DATA/site.pid" || [ "$(cat "$DATA/site.dir" 2>/dev/null)" != "$SITE_KEY" ]; then
       alive "$DATA/site.pid" && kill "$(cat "$DATA/site.pid")" && sleep 1
       # the site only honours the app's server pick on a swgtracker.local host, so the
       # app calls http://swgtracker.local:PORT (run_web pins .local hosts to 127.0.0.1)
       PHP_CLI_SERVER_WORKERS=8 nohup php -S "127.0.0.1:$PORT" -t "$SITE_DIR" "$HERE/branch_router.php" \
         > "$DATA/site.log" 2>&1 &
-      echo $! > "$DATA/site.pid"; echo "$PORT" > "$DATA/site.port"; echo "$SITE_DIR" > "$DATA/site.dir"
+      echo $! > "$DATA/site.pid"; echo "$PORT" > "$DATA/site.port"; echo "$SITE_KEY" > "$DATA/site.dir"
       sleep 1
       alive "$DATA/site.pid" || die "the website didn't start — see $DATA/site.log"
     fi

@@ -11,7 +11,7 @@
 
 // feature group (the site's SWGT_FEATURES keys) → the app pages it opens
 let SRV_FEATURE_PAGES = {
-  resources: ['resources', 'restree', 'shop', 'scanner'],
+  resources: ['resources', 'shop', 'scanner'],
   alerts: ['alerts'],
   stockpile: ['stockpile', 'wishlist'],
   harvesters: ['harvesters'],
@@ -21,7 +21,7 @@ let SRV_FEATURE_PAGES = {
   schematics: ['schematics', 'topspawns', 'myschematics', 'lab', 'components', 'cgroups', 'factories'],
 };
 // built on Restoration's own data or tuning — never on another server (for now)
-let SRV_RESTO_ONLY = new Set(['home', 'pulse', 'cities', 'shops', 'planetmap', 'guilds', 'wealth',
+let SRV_RESTO_ONLY = new Set(['home', 'restree', 'pulse', 'cities', 'shops', 'planetmap', 'guilds', 'wealth',
   'gcw', 'professions', 'titles', 'quests', 'pets', 'creatures', 'specials', 'hydro', 'incubator',
   'mutation', 'stables', 'wardrobe', 'networth', 'ideas', 'isd']);
 // sub-pages follow their parent

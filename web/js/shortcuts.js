@@ -20,6 +20,7 @@ function scActions() {
   ];
   document.querySelectorAll('.app-sidebar .nav-item[data-page]').forEach((item) => {
     if (item.classList.contains('dev-only') && !document.body.classList.contains('dev-mode')) return; // hidden page (dev-mode gated)
+    if (item.classList.contains('srv-off')) return; // not on this game server (servers.js)
     const label = [...item.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
     const page = item.dataset.page;
     out.push({ id: `page:${page}`, label, hint: 'open the page', group: item.dataset.group || '', run: () => showPage(page) });

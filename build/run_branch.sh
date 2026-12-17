@@ -43,6 +43,9 @@ alive() { [ -f "$1" ] && kill -0 "$(cat "$1")" 2>/dev/null; }
 # the app restarts itself (switching game server, applying an update) as a new process
 # running <worktree>/run_web.py, so it's found by that path rather than a pid file
 app_pids() { [ -n "${1:-}" ] && pgrep -f "$1/run_web.py" || true; }
+# php -S with workers forks children that outlive their parent, so the website is
+# found by its port too
+site_pids() { local port; port="$(cat "$1/site.port" 2>/dev/null)"; [ -n "$port" ] && pgrep -f "php -S 127.0.0.1:$port " || true; }
 
 # where <branch> is checked out in <repo>, if anywhere
 worktree_of() {
@@ -71,7 +74,7 @@ if [ "${1:-}" = "--list" ]; then
     b="$(basename "$d")"; st="stopped"
     p="$(app_pids "$(cat "$d/app.dir" 2>/dev/null)" | tr '\n' ' ')"
     [ -n "$p" ] && st="running (pid $p)"
-    site=""; alive "$d/site.pid" && site=", website on :$(cat "$d/site.port")"
+    site=""; [ -n "$(site_pids "$d")" ] && site=", website on :$(cat "$d/site.port")"
     echo "$b — $st$site"
   done
   exit 0
@@ -101,8 +104,9 @@ stop_app() {
   kill $p && echo "stopped the $BRANCH app"; sleep 1
 }
 stop_site() {
-  alive "$DATA/site.pid" && kill "$(cat "$DATA/site.pid")" && echo "stopped the $BRANCH website"
-  rm -f "$DATA/site.pid"
+  local p; p="$(site_pids "$DATA")"
+  [ -n "$p" ] || return 0
+  kill $p && echo "stopped the $BRANCH website"; sleep 1
 }
 
 if [ "$STOP" = 1 ]; then stop_app; stop_site; exit 0; fi
@@ -142,15 +146,15 @@ case "$SITE" in
     mkdir -p "$SITE_DIR/cache"
     PORT=$((SWGT_UI_PORT - 35000))   # 8000–27000, steady per app branch
     SITE_KEY="$SITE_DIR $HERE"   # restart it if the site or this launcher (its router) moved
-    if ! alive "$DATA/site.pid" || [ "$(cat "$DATA/site.dir" 2>/dev/null)" != "$SITE_KEY" ]; then
-      alive "$DATA/site.pid" && kill "$(cat "$DATA/site.pid")" && sleep 1
+    if [ -z "$(site_pids "$DATA")" ] || [ "$(cat "$DATA/site.dir" 2>/dev/null)" != "$SITE_KEY" ]; then
+      stop_site
       # the site only honours the app's server pick on a swgtracker.local host, so the
       # app calls http://swgtracker.local:PORT (run_web pins .local hosts to 127.0.0.1)
       PHP_CLI_SERVER_WORKERS=8 nohup php -S "127.0.0.1:$PORT" -t "$SITE_DIR" "$HERE/branch_router.php" \
         > "$DATA/site.log" 2>&1 &
-      echo $! > "$DATA/site.pid"; echo "$PORT" > "$DATA/site.port"; echo "$SITE_KEY" > "$DATA/site.dir"
+      echo "$PORT" > "$DATA/site.port"; echo "$SITE_KEY" > "$DATA/site.dir"
       sleep 1
-      alive "$DATA/site.pid" || die "the website didn't start — see $DATA/site.log"
+      [ -n "$(site_pids "$DATA")" ] || die "the website didn't start — see $DATA/site.log"
     fi
     export SWGT_SITE_BASE="http://swgtracker.local:$PORT"
     SITE_DESC="website branch '$SITE' at $SWGT_SITE_BASE ($SITE_DIR)" ;;

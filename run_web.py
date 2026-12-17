@@ -37,6 +37,12 @@ def _pick_http_port(server: str = "") -> int:
     import socket
     import zlib
     preferred = 42001 if FROZEN else 42011
+    if not FROZEN:
+        # dev: build/run_branch.sh gives each branch's test client its own port range, so
+        # its localStorage (saved layout, caches) never mixes with your everyday dev client
+        import os
+        if os.environ.get("SWGT_UI_PORT", "").isdigit():
+            preferred = int(os.environ["SWGT_UI_PORT"])
     if server:
         # multi-server: localStorage is per origin (WKWebView ignores storage_path),
         # so each game server gets its own steady port and with it its own storage;

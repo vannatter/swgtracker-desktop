@@ -21,7 +21,7 @@ const PAGE_BADGES = {
   incubator: { tag: 'updated', since: '2026-12-07' },
   mutation: { tag: 'updated', since: '2026-12-07' },
   hydro: { tag: 'updated', since: '2026-12-07' },
-  signs: { tag: 'new', since: '2026-12-04' },
+  signs: { tag: 'updated', since: '2026-12-16' },
   stables: { tag: 'new', since: '2026-11-24' },
   components: { tag: 'updated', since: '2026-11-05' },
   ideas: { tag: 'updated', since: '2026-11-20' },

@@ -8,8 +8,9 @@
    across the sign preview or selecting them in the text box, then click a
    colour — or Fade them between two colours. Nothing picked = whole sign.
    The game text is rebuilt with a code only where the colour changes (spaces
-   and line breaks never need one). Library lives in config.json (set_config,
-   like Notes) with each sign's earlier versions. */
+   and line breaks never need one). The library, with each sign's earlier
+   versions, lives on the account (api/signs.php) — the website's Signs page
+   runs this same file — and config.json keeps a copy for offline. */
 
 const signsState = {
   items: [],          // [{id, title, code, created, updated, versions:[{code, at}]}]
@@ -33,12 +34,13 @@ const SIGN_BGS = [
 ];
 const signBgCss = (bg) => (/^#[0-9a-f]{6}$/i.test(bg || '') ? bg : (SIGN_BGS.find((b) => b[0] === bg) || SIGN_BGS[0])[2]);
 const SIGN_VERSIONS_MAX = 10;
-// the game's Set Name box: 125 letters, 3 lines (measured by Izre Idress)
+// the game's Set Name box: 125 characters INCLUDING the \#RRGGBB colour codes, and 3
+// lines (measured by Izre Idress — 13 letters with a colour each is the most that fits)
 const SIGN_MAX_CHARS = 125;
 const SIGN_MAX_LINES = 3;
 const SIGN_CUSTOM_MAX = 18;
 // effects: colour stops spread across the picked letters
-const signsFx = { mode: 'fade', stops: ['#ffcc00', '#ff0000'] };
+const signsFx = { mode: 'fade', stops: ['#ffcc00', '#ff0000'], fit: true };
 const SIGN_FX_MAX = 6;
 const SIGN_FX_MODES = [
   ['fade', 'Fade', 'Blend through the colours in order'],
@@ -80,7 +82,8 @@ const signSafeCol = (c) => (/^#[0-9a-f]{6}$/.test(c) ? c : '#ffffff');
 function signParse(code) {
   let text = '', col = '#ffffff';
   const cols = [];
-  const re = /\\#([0-9a-fA-F]{6})|\\n/g;
+  // a line break is a typed \n (saved signs, older pastes) or a real one (Notepad, the game)
+  const re = /\\#([0-9a-fA-F]{6})|\\n|\r\n?|\n/g;
   let last = 0, m;
   const add = (s) => { text += s; for (let k = 0; k < s.length; k++) cols.push(col); };
   while ((m = re.exec(code || ''))) {
@@ -150,20 +153,79 @@ function signFxCols(mode, stops, n, words, rnd) {
   return signFadeCols(stops, n);
 }
 
-// ---- library ----
+// ---- library: on the account (api/signs.php), so it follows the player between
+// machines and the website (Danvar); config.json keeps a copy for when the site
+// can't be reached. The website runs this same file (swgtracker js/signs-core.js)
+// with a shim for api()/apiFetch — there SIGNS_WEB is set and nothing is cached.
+let signsRemote = false;   // the account answered this session — saves go there
+const signsCleanCols = (cs) => (Array.isArray(cs) ? cs.filter((c) => /^#[0-9a-f]{6}$/.test(c)) : []);
+const signsOnWeb = () => typeof SIGNS_WEB !== 'undefined' && SIGNS_WEB;
+
 async function loadSigns() {
+  let local = [], custom = [], synced = false;
   try {
     const res = await api().get_config();
-    signsState.items = (res.ok && Array.isArray(res.data.signs_library)) ? res.data.signs_library : [];
-    signsState.custom = (res.ok && Array.isArray(res.data.signs_custom_colours))
-      ? res.data.signs_custom_colours.filter((c) => /^#[0-9a-f]{6}$/.test(c)) : [];
-  } catch (_) { signsState.items = []; }
+    if (res.ok) {
+      local = Array.isArray(res.data.signs_library) ? res.data.signs_library : [];
+      custom = signsCleanCols(res.data.signs_custom_colours);
+      synced = !!res.data.signs_synced;
+    }
+  } catch (_) { /* no cache */ }
+  signsState.items = local;
+  signsState.custom = custom;
+  let r = null;
+  try { r = await apiFetch('GET', 'api/signs.php'); } catch (_) { r = null; }
+  if (r && r.ok && r.data && Array.isArray(r.data.signs)) {
+    signsRemote = true;
+    let data = r.data;
+    // this machine's first sync brings up every sign kept here; after that only the
+    // ones saved while the site was out of reach (so a sign deleted elsewhere stays gone)
+    const up = synced ? local.filter((x) => x.unsynced) : local;
+    let ok = true;
+    if (up.length) {
+      const u = await apiFetch('POST', 'api/signs.php', { data: { action: 'import', signs: up } });
+      if (u.ok && u.data && Array.isArray(u.data.signs)) data = u.data; else ok = false;
+    }
+    if (!synced && custom.length && !(data.custom || []).length) {
+      const c = await apiFetch('POST', 'api/signs.php', { data: { action: 'custom', colours: custom } });
+      if (c.ok) data = { ...data, custom };
+    }
+    // anything that didn't make it up stays (and goes up next time) — the account's
+    // list never wipes a sign kept here
+    const there = new Set(data.signs.map((x) => x.id));
+    const left = up.filter((x) => !there.has(x.id)).map((x) => ({ ...x, unsynced: true }));
+    if (left.length) ok = false;
+    signsState.items = [...data.signs, ...left];
+    signsState.custom = signsCleanCols(data.custom).length ? signsCleanCols(data.custom) : custom;
+    await signsCache(ok);
+  } else if (signsOnWeb()) {
+    toast((r && r.error) || 'Your signs could not be loaded — try again', false);
+  }
   if (!signsSelected() && signsState.items.length && !signsState.dirty) signsOpen(signsNewest()?.id || null);
   renderSigns();
 }
 
-async function signsSave() {
-  try { await api().set_config('signs_library', signsState.items); } catch (_) { toast('Saving signs failed', false); }
+// the offline copy (app only; the website shim's set_config does nothing)
+async function signsCache(synced) {
+  try {
+    await api().set_config('signs_library', signsState.items);
+    await api().set_config('signs_custom_colours', signsState.custom);
+    if (synced) await api().set_config('signs_synced', true);
+  } catch (_) { /* cache only */ }
+}
+
+// op: { sign } saved or added, { del: id } deleted
+async function signsSave(op = {}) {
+  let r = { ok: true };
+  if (signsRemote) {
+    r = op.del ? await apiFetch('POST', 'api/signs.php', { data: { action: 'delete', id: op.del } })
+      : op.sign ? await apiFetch('POST', 'api/signs.php', { data: { action: 'save', sign: op.sign } }) : r;
+  }
+  // a save that didn't reach the account goes up on the next load
+  if (op.sign) { if (r.ok && signsRemote) delete op.sign.unsynced; else op.sign.unsynced = true; }
+  if (!r.ok) toast(signsOnWeb() ? (r.error || 'Saving failed — try again') : 'Couldn\'t reach your account — kept on this machine for now', false);
+  await signsCache(false);
+  return r.ok;
 }
 
 const signsSelected = () => signsState.items.find((s) => s.id === signsState.sel) || null;
@@ -208,9 +270,9 @@ async function signsCommit() {
   s.title = signsState.title.trim();
   s.updated = Date.now();
   signsState.dirty = false;
-  await signsSave();
+  const ok = await signsSave({ sign: s });
   renderSigns();
-  toast('Sign saved');
+  if (ok) toast('Sign saved');
 }
 
 // ---- render ----
@@ -270,7 +332,18 @@ function renderSignCustom() {
 }
 
 async function signsSaveCustom() {
-  try { await api().set_config('signs_custom_colours', signsState.custom); } catch (_) { toast('Saving your colours failed', false); }
+  if (signsRemote) {
+    const r = await apiFetch('POST', 'api/signs.php', { data: { action: 'custom', colours: signsState.custom } });
+    if (!r.ok && signsOnWeb()) toast(r.error || 'Saving your colours failed', false);
+  }
+  await signsCache(false);
+}
+
+function signsFitCode() {
+  const ta = $('#sign-f-code');
+  ta.style.height = 'auto';
+  if (!ta.scrollHeight) return;   // page not on screen yet — rows="2" until it is
+  ta.style.height = `${ta.scrollHeight + 2}px`;
 }
 
 // the text box grows with the sign so every line stays visible
@@ -306,10 +379,10 @@ function renderSignPick() {
 
 // '' when the sign fits the game's Set Name box, else what's over
 function signOverLimit() {
-  const plain = signsState.text.replace(/\n/g, '').length;
+  const len = signCurCode().length;
   const lines = signsState.text.split('\n').length;
   const out = [];
-  if (plain > SIGN_MAX_CHARS) out.push(`over the game's ${SIGN_MAX_CHARS}-letter limit by ${plain - SIGN_MAX_CHARS}`);
+  if (len > SIGN_MAX_CHARS) out.push(`over the game's ${SIGN_MAX_CHARS}-character limit by ${len - SIGN_MAX_CHARS}`);
   if (lines > SIGN_MAX_LINES) out.push(`over the game's ${SIGN_MAX_LINES}-line limit`);
   return out.join(' and ');
 }
@@ -318,13 +391,14 @@ function signOverLimit() {
 function renderSignOutput(rawToo) {
   const code = signCurCode();
   renderSignPreview();
-  if (rawToo) $('#sign-f-code').value = code;
+  // the box shows what the game gets: real line breaks, never a typed \n (it prints as n)
+  if (rawToo) { $('#sign-f-code').value = code.replace(/\\n/g, '\n'); signsFitCode(); }
   const plain = signsState.text.replace(/\n/g, '').length;
   const lines = signsState.text.split('\n').length;
   const over = signOverLimit();
   const cnt = $('#sign-count');
   cnt.textContent = code
-    ? `${plain}/${SIGN_MAX_CHARS} letters · ${lines}/${SIGN_MAX_LINES} lines · ${code.length} characters to paste${code.length > plain ? ` (${code.length - plain} are colour and line codes)` : ''}`
+    ? `${code.length}/${SIGN_MAX_CHARS} characters · ${lines}/${SIGN_MAX_LINES} lines — ${plain} letters${code.length > plain ? ` + ${code.length - plain} for colour and line codes` : ''}`
       + (over ? ` — ${over}, the game cuts off the rest` : '')
     : '';
   cnt.classList.toggle('is-over', !!code && !!over);
@@ -375,10 +449,30 @@ function signsFade() {
     words.push(w);
   }
   if (idx.length < 2) { toast('Pick at least two letters for an effect', false); return; }
-  const cols = signFxCols(signsFx.mode, signsFx.stops, idx.length, words);
-  idx.forEach((i, k) => { signsState.cols[i] = cols[k]; });
+  const before = signsState.cols.slice();
+  // g letters share a colour; g = 1 is the full effect. Every colour change costs an
+  // 8-character code the game counts, so with Fit on the effect coarsens until the
+  // sign fits the limit (Danvar) — By word already colours whole words, so it's left be
+  const paint = (g) => {
+    signsState.cols = before.slice();
+    const n = Math.ceil(idx.length / g);
+    const cols = signFxCols(signsFx.mode, signsFx.stops, n, words.filter((_, k) => k % g === 0));
+    idx.forEach((i, k) => { signsState.cols[i] = cols[Math.floor(k / g)]; });
+  };
+  let g = 1;
+  paint(1);
+  if (signsFx.fit && signsFx.mode !== 'word' && signCurCode().length > SIGN_MAX_CHARS) {
+    let fit = 0;
+    for (let t = 2; Math.ceil(idx.length / t) >= 2; t++) {
+      paint(t);
+      if (signCurCode().length <= SIGN_MAX_CHARS) { fit = t; break; }
+    }
+    if (fit) g = fit;
+    else paint(1);   // too long even with two colours — the text itself is over; the counter says so
+  }
   signsMarkDirty();
   renderSignOutput(true);
+  if (g > 1) toast(`Fitted to the game's ${SIGN_MAX_CHARS}-character limit — one colour every ${g} letters`);
 }
 
 function renderSignFx() {
@@ -515,6 +609,7 @@ function initSignsPage() {
     signsSaveCustom();
   });
   $('#sign-fade-go').addEventListener('click', signsFade);
+  $('#sign-fx-fit').addEventListener('change', (e) => { signsFx.fit = e.target.checked; });
   const fxBox = $('#sign-fx-panel');
   fxBox.addEventListener('click', (e) => {
     const add = e.target.closest('[data-fxadd]');
@@ -543,6 +638,7 @@ function initSignsPage() {
 
   $('#sign-f-code').addEventListener('input', (e) => {
     signsLoadCode(e.target.value);
+    signsFitCode();
     ta.value = signsState.text;
     signsFitText();
     signsMarkDirty();
@@ -581,7 +677,7 @@ function initSignsPage() {
     const copy = { id: `s${Date.now()}${Math.floor(Math.random() * 1000)}`, title: `${base} (copy)`.slice(0, 60), code,
       bg: signsState.bg, created: Date.now(), updated: Date.now(), versions: [] };
     signsState.items.push(copy);
-    await signsSave();
+    await signsSave({ sign: copy });
     signsOpen(copy.id);
     renderSigns();
     toast('Copy saved — editing the copy now');
@@ -591,7 +687,7 @@ function initSignsPage() {
     if (!s) return;
     if (!confirmArm(e.target.closest('button'), 'Click again to delete this sign')) return;
     signsState.items = signsState.items.filter((x) => x.id !== s.id);
-    await signsSave();
+    await signsSave({ del: s.id });
     signsOpen(signsNewest()?.id || null);
     renderSigns();
   });

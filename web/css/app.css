@@ -2953,6 +2953,7 @@ tr.row-detail > td { background: var(--bg-tertiary); padding: 0; }
 .sign-count.is-over { color: var(--danger, #e05555); font-weight: 600; }
 .sign-code.filter-input { width: 100%; max-width: none; }
 .sign-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.sign-code.form-control.filter-input { resize: none; overflow: hidden; line-height: 1.45; min-height: 0; word-break: break-all; }
 .sign-sw-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 0 0 5px; }
 .sign-sw-label .sign-pick-clear { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 11px; padding-left: 8px; }
 .sign-swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
@@ -2979,6 +2980,8 @@ tr.row-detail > td { background: var(--bg-tertiary); padding: 0; }
 .sign-fx-dot { width: 19px; height: 19px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); padding: 0; cursor: pointer; }
 .sign-fx-dot:hover { transform: scale(1.15); }
 .sign-fx-go { width: 100%; justify-content: center; }
+.sign-fx-fit { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12px; color: var(--text-muted); cursor: pointer; }
+.sign-fx-fit input { margin: 0; accent-color: var(--accent); }
 .sign-versions { margin-top: 10px; }
 .sign-versions summary { cursor: pointer; color: var(--text-muted); font-size: 12px; }
 #sign-versions-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }

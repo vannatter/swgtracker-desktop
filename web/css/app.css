@@ -7034,14 +7034,15 @@ td.ex-actions { white-space: nowrap; }
 .cg-actions-gap { flex: 1; }
 /* ---- Shops: the public shop directory (js/shops.js) ---- */
 .shops-scroll { overflow-y: auto; }
-.shops-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; padding-bottom: 8px; }
+.shops-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: stretch; padding-bottom: 8px; }
 .shops-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px; background: var(--bg-card);
   border: 1px solid var(--border); border-radius: 8px; }
 .shops-card-head { display: flex; align-items: flex-start; gap: 8px; }
 .shops-card-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .shops-card-title b { color: var(--text-hover); font-size: 15px; overflow-wrap: anywhere; }
 .shops-owner { font-size: 12px; color: var(--text-muted); }
-.shops-way { flex-shrink: 0; white-space: nowrap; }
+.shops-way { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.shops-way .fa-location-dot { font-size: .85em; }
 .shops-where { font-size: 12.5px; color: var(--text-primary); }
 .shops-where i { color: var(--accent); margin-right: 3px; }
 .shops-blurb { font-size: 12.5px; color: var(--text-muted); font-style: italic; overflow-wrap: anywhere; }
@@ -7054,6 +7055,8 @@ td.ex-actions { white-space: nowrap; }
 .shops-price.is-none { color: var(--text-muted); }
 .shops-items mark, .shops-vars mark { background: none; color: #ef6370; padding: 0; font-weight: 600; }
 .shops-more { align-self: flex-start; margin-top: 2px; }
+/* cards in a row share its height; an empty shop's note sits in the middle of the spare space */
+.shops-card > .empty-state { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; }
 /* the My Shops dialog */
 .key-gate-card.shops-setup-card { max-width: 640px; }
 .shops-public-row { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 2px; padding-left: 0; }

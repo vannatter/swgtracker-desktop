@@ -2,7 +2,7 @@
 // Sellers opt a vendor in (off by default) with a shop name, the character to
 // credit, where it stands and a one-line blurb; what it sells comes from My
 // Inventory — in-stock items assigned to that vendor, minus any the seller hides.
-// Buyers search by item and filter by planet; each card carries a Copy /way
+// Buyers search by item and filter by planet; each card carries a Waypoint button (copies the /way command)
 // button (the command sits in its tooltip, never as raw text in the row).
 // All server-side (api/shops.php, shared with the website's /shops.php).
 // Not the Shortlist page (shop.js) — that one compares resources.
@@ -65,7 +65,7 @@ function shopsCard(s) {
   return `<div class="shops-card" data-shopid="${s.id}">
     <div class="shops-card-head">
       <div class="shops-card-title"><b>${escapeHtml(s.name)}</b>${s.owner ? `<span class="shops-owner">by ${escapeHtml(s.owner)}</span>` : ''}</div>
-      ${s.waypoint ? `<button type="button" class="btn btn-sm btn-outline-secondary shops-way" data-shopway="${escapeHtml(s.waypoint)}" title="${escapeHtml(s.waypoint)}"><i class="fa-regular fa-clone"></i> Copy /way</button>` : ''}
+      ${s.waypoint ? `<button type="button" class="btn btn-sm btn-accent shops-way" data-shopway="${escapeHtml(s.waypoint)}" title="Copy the waypoint to this shop, then paste it in game: ${escapeHtml(s.waypoint)}" aria-label="Copy the waypoint to this shop"><i class="fa-solid fa-shop"></i><i class="fa-solid fa-location-dot"></i></button>` : ''}
     </div>
     ${where ? `<div class="shops-where"><i class="fa-solid fa-location-dot"></i> ${where}</div>` : ''}
     ${s.blurb ? `<div class="shops-blurb">${escapeHtml(s.blurb)}</div>` : ''}

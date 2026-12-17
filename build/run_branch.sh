@@ -28,7 +28,10 @@
 #   build/run_branch.sh multi-server --site multi-server --page settings
 set -euo pipefail
 
-DESK="$(cd "$(dirname "$0")/.." && pwd)"
+# works from any checkout of this repo (main or a branch worktree): the venv, your
+# config.json and the worktree list always come from the main checkout
+HERE="$(cd "$(dirname "$0")" && pwd)"
+DESK="$(cd "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
 SITE_MAIN="${SWGT_SITE_REPO:-$HOME/workspace/swgtracker}"
 WS="$(dirname "$DESK")"
 ROOT_DATA="$HOME/.swgtracker-branches"
@@ -142,7 +145,7 @@ case "$SITE" in
       alive "$DATA/site.pid" && kill "$(cat "$DATA/site.pid")" && sleep 1
       # the site only honours the app's server pick on a swgtracker.local host, so the
       # app calls http://swgtracker.local:PORT (run_web pins .local hosts to 127.0.0.1)
-      PHP_CLI_SERVER_WORKERS=8 nohup php -S "127.0.0.1:$PORT" -t "$SITE_DIR" "$DESK/build/branch_router.php" \
+      PHP_CLI_SERVER_WORKERS=8 nohup php -S "127.0.0.1:$PORT" -t "$SITE_DIR" "$HERE/branch_router.php" \
         > "$DATA/site.log" 2>&1 &
       echo $! > "$DATA/site.pid"; echo "$PORT" > "$DATA/site.port"; echo "$SITE_DIR" > "$DATA/site.dir"
       sleep 1

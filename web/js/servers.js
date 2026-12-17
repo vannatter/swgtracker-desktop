@@ -34,6 +34,7 @@ const swgtServer = {
   features: null,          // null = everything (Restoration, or not known yet)
   list: [],                // [{slug, name, era, features, default}] from api/servers.php
   supported: false,        // this shell can switch (api().set_server exists)
+  liveSince: '',           // 'YYYY-MM-DD' it went live — older NEW/UPDATED badges don't show ('' = no limit)
 };
 
 function srvIsResto() { return !swgtServer.slug; }
@@ -69,6 +70,7 @@ async function initServers() {
     try { c = JSON.parse(localStorage.getItem('srv_info') || 'null'); } catch (_) { /* none yet */ }
     swgtServer.name = String((c && c.name) || swgtServer.slug);
     swgtServer.features = c && Array.isArray(c.features) ? c.features : null;
+    swgtServer.liveSince = String((c && c.live_since) || '');
     srvTakeAppPages(c && c.app);
   }
   $('#srv-name').addEventListener('click', () => { if (srvHasChoice()) showPage('settings'); });
@@ -91,7 +93,8 @@ async function srvRefresh() {
     if (!me) { srvGone(); return; }
     swgtServer.name = me.name;
     swgtServer.features = Array.isArray(me.features) ? me.features : [];
-    try { localStorage.setItem('srv_info', JSON.stringify({ name: me.name, features: swgtServer.features, app: r.data.app || null })); } catch (_) {}
+    swgtServer.liveSince = String(me.live_since || '');
+    try { localStorage.setItem('srv_info', JSON.stringify({ name: me.name, features: swgtServer.features, live_since: swgtServer.liveSince, app: r.data.app || null })); } catch (_) {}
   }
   srvApply();
 }
@@ -114,6 +117,7 @@ function srvGone() {
 
 function srvApply() {
   document.body.classList.toggle('srv-other', !srvIsResto());
+  if (typeof navBadgesRecheck === 'function') navBadgesRecheck();   // launch date may be new
   const named = srvHasChoice();
   const sub = $('#srv-name');   // header subtitle
   sub.textContent = named ? swgtServer.name : 'swgtracker.com companion';

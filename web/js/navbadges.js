@@ -53,9 +53,21 @@ function navBadgeSeenMap() {
 function navBadgeLive(key, seen) {
   const b = PAGE_BADGES[key];
   if (!b) return false;
+  // a game server that launched later: nothing from before it went live is new there
+  const floor = (typeof swgtServer === 'object' && swgtServer.liveSince) || '';
+  if (floor && b.since < floor) return false;
   const start = new Date(`${b.since}T00:00:00`).getTime();
   if (!start || Date.now() > start + NAV_BADGE_DAYS * 86400000) return false;
   return seen[key] !== b.since;
+}
+
+// servers.js learns the launch date after the badges are drawn: drop the ones it rules out
+function navBadgesRecheck() {
+  const seen = navBadgeSeenMap();
+  document.querySelectorAll('.app-sidebar .nav-item[data-page] .nav-flag').forEach((pill) => {
+    if (!navBadgeLive(pill.closest('.nav-item').dataset.page, seen)) pill.remove();
+  });
+  if (typeof syncNavGroupDots === 'function') syncNavGroupDots();
 }
 
 function initNavBadges() {

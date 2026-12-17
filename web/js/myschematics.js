@@ -924,7 +924,7 @@ function mysdRenderPicker() {
       ${MYSD_PICK_STATS.map((st) => {
         const v = safeInt(res[st]);
         if (v <= 0) return `<td class="stat stat_off ${rel.has(st) ? '' : 'lab-dim'}">—</td>`;
-        const cap = safeInt(res[`${st}_max`]) || 1000;
+        const cap = (caps ? safeInt(caps[st]) : 0) || 1000; // the slot's class cap, as the game scores it
         return `<td class="stat ${qualityClass((v / cap) * 100)} ${rel.has(st) ? '' : 'lab-dim'}">${v}</td>`;
       }).join('')}
       <td class="stat">${ecpuClamp(res.cpu, res.status === 1, safeInt(res.planet_mustafar) === 1) || '~1'}</td>

@@ -565,11 +565,15 @@ function scdRelevantStats() {
 
 // One stat cell, "--" like the site's .stat_off.blank when the stat doesn't apply.
 // relevant → green underline (lab-rel); irrelevant → dimmed (lab-dim).
-function scdStatCell(spawn, field, relevant) {
+// Coloured against the SLOT's class cap, the way the game scores a spawn: Copper caps
+// SR/UT at 1000, so a Thallium Copper's UT 413 is 41%, not the 96% of its own 428
+// cap it showed before (Mace, 2026-12-17).
+function scdStatCell(spawn, field, relevant, code) {
   const cls = relevant ? 'lab-rel' : 'lab-dim';
   const v = safeInt(spawn[field]);
   if (v <= 0) return `<td class="stat stat_off ${cls}">--</td>`;
-  const pct = (v / (safeInt(spawn[`${field}_max`]) || 1000)) * 100;
+  const caps = typeof classCaps === 'function' ? classCaps(code) : null;
+  const pct = (v / ((caps ? safeInt(caps[field]) : 0) || 1000)) * 100;
   return `<td class="stat ${qualityClass(pct)} ${cls}" title="${pct.toFixed(1)}%">${v}</td>`;
 }
 
@@ -594,7 +598,7 @@ function scdSpawnRowHtml(spawn, group, highlight, rel) {
     if (f === 'quality') return `<td class="stat ${qualityClass(q / 10)}">${q.toFixed(2)}</td>`;
     if (f === 'cpu') return scdCpuCellHtml(spawn);
     if (f === 'timestamp') return `<td class="scd-agecell" ${ts ? `title="${escapeHtml(fmtDate(ts))}"` : ''}>${ts ? `Added ${fmtAgo(ts)}` : '--'}</td>`;
-    return scdStatCell(spawn, f, rel.has(f));
+    return scdStatCell(spawn, f, rel.has(f), group);
   };
   return `<tr class="scd-row ${highlight ? 'activeResource' : ''}" data-group="${group}">
     ${addCellHtml(safeInt(spawn.resourceId), spawn.resourceName)}

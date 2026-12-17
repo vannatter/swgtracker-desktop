@@ -173,6 +173,8 @@ async function oddsRdShow(r) {
   if (!el) { foot.insertAdjacentHTML('beforeend', '<span class="rd-planets rd-odds" id="rd-odds" hidden></span>'); el = $('#rd-odds'); }
   el.hidden = true;
   el.innerHTML = '';
+  // another game server's spawn history starts at its launch — too thin to call odds on yet
+  if (typeof srvIsResto === 'function' && !srvIsResto()) return;
   const oq = safeInt(r && r.oq);
   const code = r && r.type_code;
   if (!code || oq < 100) return;

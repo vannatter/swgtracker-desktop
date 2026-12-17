@@ -202,6 +202,7 @@ function cmacFormVerdict() {
   if (!v || typeof macJudge !== 'function') { if (v) v.textContent = ''; return; }
   const body = $('#cmac-f-cmds').value.split('\n').map((c) => c.trim()).filter(Boolean).join(';');
   const j = macJudge({ body });
+  if (typeof srvIsResto === 'function' && !srvIsResto()) { v.textContent = ''; return; } // Restoration's anti-AFK rules
   if (j.loops && j.offending.length) {
     v.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Looping macro — Restoration's anti-AFK will dump it (not permitted: <b>${escapeHtml(j.offending.join(', '))}</b>)`;
     v.className = 'mac-verdict mac-bad';

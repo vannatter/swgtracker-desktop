@@ -81,7 +81,8 @@ async function loadAliases() {
   if (!files.length) {
     const canPick = typeof api().pick_aliases_file === 'function';
     empty.innerHTML = 'No <b>aliases.txt</b> found automatically — it lives in your game <b>root</b> folder '
-      + '(e.g. <code>C:\\Restoration III\\aliases.txt</code>), not next to the mail folders. '
+      + (typeof srvIsResto !== 'function' || srvIsResto() ? '(e.g. <code>C:\\Restoration III\\aliases.txt</code>), ' : '')
+      + 'not next to the mail folders. '
       + 'Set up your SWG mail directories in Settings, make sure you\'ve saved an alias in game at least once '
       + '(<code>/alias</code> then <code>/save</code>) — or point straight at the file:'
       + (canPick ? '<div style="margin-top:12px"><button id="ali-pickfile" class="btn btn-sm btn-accent"><i class="fa-solid fa-folder-open"></i> Choose aliases.txt…</button></div>'

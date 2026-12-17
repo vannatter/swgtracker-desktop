@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261217b">
+  <link rel="stylesheet" href="css/app.css?v=20261217srv3">
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -20,8 +20,8 @@
     <div class="app-header-brand">
       <img src="icon.png" alt="" class="app-logo" onerror="this.style.display='none'">
       <span class="app-titles">
-        <span class="app-title">SWG Tracker Desktop</span>
-        <span class="app-subtitle">swgtracker.com companion <span id="build-id" class="build-id" title="App version — click to check for updates now"></span><span id="bundle-id" class="bundle-id" hidden></span></span>
+        <span class="app-title">SWG Tracker</span>
+        <span class="app-subtitle"><span id="srv-name">swgtracker.com companion</span> <span id="build-id" class="build-id" title="App version — click to check for updates now"></span><span id="bundle-id" class="bundle-id" hidden></span></span>
       </span>
       <span id="dev-pill" class="dev-pill" title="Dev mode is on — 10-click the logo to hide"><i class="fa-solid fa-glasses"></i> DEV</span>
     </div>
@@ -152,9 +152,9 @@
       <div class="pulse-panel">
         <div class="pulse-heading">SERVER PULSE</div>
         <div id="pulse-status" class="pulse-status" title="Click to test the connection">--</div>
-        <div id="pulse-online" class="pulse-line"></div>
+        <div id="pulse-online" class="pulse-line resto-only"></div>
         <div id="pulse-desktop" class="pulse-line muted dev-only"></div>
-        <div class="pulse-chart-wrap">
+        <div class="pulse-chart-wrap resto-only">
           <canvas id="pulse-chart" class="pulse-chart"></canvas>
           <span id="pulse-dot" class="pulse-dot" hidden></span>
           <div id="pulse-tip" class="pulse-tip" hidden></div>
@@ -2706,6 +2706,18 @@
         <div class="page-head"><h1>Settings</h1></div>
 
         <div class="settings-scroll">
+        <!-- Game server (multi-server, js/servers.js): its own band above everything — every
+             setting below belongs to the server picked here. Shown once there's a choice. -->
+        <div class="set-server-band" id="set-server" hidden>
+          <div class="set-server-info">
+            <h2><i class="fa-solid fa-server"></i> Game server <b id="set-server-cur">SWG Restoration</b></h2>
+            <div class="settings-sub">Everything below — mail folders, characters, alerts, saved lists, layouts — belongs to this server; each server keeps its own. Your account and API key work on all of them. Switching restarts the app.</div>
+          </div>
+          <span class="set-server-ctl">
+            <select id="set-server-pick" class="form-select filter-select" aria-label="Game server"></select>
+            <button id="set-server-go" class="btn btn-sm btn-outline-secondary" type="button" disabled>Switch</button>
+          </span>
+        </div>
         <div class="settings-grid">
         <div class="settings-section">
           <h2>SWGTracker.com API Key</h2>
@@ -2738,8 +2750,8 @@
         <div class="settings-section">
           <h2>SWG Mail Directories <i class="fa-solid fa-circle-question info-tip" data-help="mail-directories"></i>
             <span class="settings-sub">Up to 4 folders — each is tied to one of your characters.
-              On the x64 client (most Restoration players) the game writes under the <code>x64</code> folder:
-              <code>…\x64\profiles\…\mail_Character</code></span></h2>
+              <span class="resto-only">On the x64 client (most Restoration players) the game writes under the <code>x64</code> folder:
+              <code>…\x64\profiles\…\mail_Character</code></span></span></h2>
           <div id="set-mailpaths"></div>
           <div class="set-addpath-row"><button id="set-addpath" class="btn btn-sm btn-outline-secondary">+ Add mail folder</button> <button type="button" class="btn btn-sm btn-link" data-mailsetup>Guided setup</button></div>
           <datalist id="set-char-list"></datalist>
@@ -2817,7 +2829,7 @@
         </div>
 
         <!-- Ideas board: the "an idea you backed shipped" switch, stored server-side (js/ideas.js) -->
-        <div class="settings-section" id="set-ideas">
+        <div class="settings-section resto-only" id="set-ideas">
           <h2>Ideas board <span class="settings-sub">Hear back when the ideas you vote for ship. Shared with your Settings on swgtracker.com, where phone notifications follow it too.</span></h2>
           <div id="set-ideas-off" class="settings-sub" hidden>Idea notifications need the latest swgtracker.com update and a saved API key.</div>
           <div class="form-check form-switch">
@@ -5097,14 +5109,15 @@
   <!-- Classic scripts sharing one top-level scope; app.js boots last. -->
   <script src="js/class_caps.js?v=20261012a"></script>
   <script src="js/shared.js?v=20261215b"></script>
+  <script src="js/servers.js?v=20261217srv3"></script>
   <script src="js/report.js?v=20261119"></script>
   <script src="js/shop.js?v=20261207ld"></script>
-  <script src="js/help.js?v=20261012a"></script>
+  <script src="js/help.js?v=20261217srv"></script>
   <script src="js/resources.js?v=20261214rq1"></script>
   <script src="js/share-card.js?v=20261022y"></script>
   <script src="js/share-wizard.js?v=20261213b"></script>
   <script src="js/resource.js?v=20261211a"></script>
-  <script src="js/spawn-odds.js?v=20261207odds"></script>
+  <script src="js/spawn-odds.js?v=20261217srv"></script>
   <script src="js/schematics.js?v=20261217caps"></script>
   <script src="js/stockpile.js?v=20261214ideas"></script>
   <script src="js/stockpile-summary.js?v=20261214ideas"></script>
@@ -5137,7 +5150,7 @@
   <script src="js/customers.js?v=20261117follow"></script>
   <script src="js/characters.js?v=20261022es"></script>
   <script src="js/wardrobe.js?v=20261215b"></script>
-  <script src="js/settings.js?v=20261214beta"></script>
+  <script src="js/settings.js?v=20261217srv"></script>
   <script src="js/insight-alerts.js?v=20261214rq1"></script>
   <script src="js/alerts.js?v=20261214rq1"></script>
   <script src="js/lab.js?v=20261214cap2"></script>
@@ -5148,9 +5161,9 @@
   <script src="js/notes.js?v=20261022es"></script>
   <script src="js/signs.js?v=20261216sync"></script>
   <script src="js/macro_commands.js?v=20261012a"></script>
-  <script src="js/macros.js?v=20261022es"></script>
-  <script src="js/aliases.js?v=20261022es"></script>
-  <script src="js/community_macros.js?v=20261214rq1"></script>
+  <script src="js/macros.js?v=20261217srv"></script>
+  <script src="js/aliases.js?v=20261217srv"></script>
+  <script src="js/community_macros.js?v=20261217srv"></script>
   <script src="js/galaxy.js?v=20261213i"></script>
   <script src="js/schembuilder.js?v=20261215mix"></script>
   <script src="js/schem-watch.js?v=20261213r3"></script>
@@ -5161,7 +5174,7 @@
   <script src="js/restree_data.js?v=20261213r2"></script>
   <script src="js/restree.js?v=20261022es"></script>
   <script src="js/planetmap.js?v=20261022es"></script>
-  <script src="js/gsearch.js?v=20261022es"></script>
+  <script src="js/gsearch.js?v=20261217srv"></script>
   <script src="js/shortcuts.js?v=20261022qa"></script>
   <script src="js/navlayout.js?v=20261016a"></script>
   <script src="js/beasts.js?v=20261022es"></script>
@@ -5186,7 +5199,7 @@
   <script src="js/beastshare.js?v=20261214ideas"></script>
   <script src="js/trade.js?v=20261215a"></script>
   <script src="js/shops.js?v=20261217b"></script>
-  <script src="js/app.js?v=20261217r"></script>
+  <script src="js/app.js?v=20261217srv"></script>
   <script src="js/restock.js?v=20261214rq1"></script>
   <script src="js/commissions.js?v=20261214rq1"></script>
   <script src="js/expired.js?v=20261214rq1"></script>

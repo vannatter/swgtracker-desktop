@@ -200,6 +200,11 @@ function helpInline(escaped) {
    escaped before it's matched, so a body full of angle brackets renders as the
    characters the author typed. */
 function renderHelpBody(src) {
+  // topics are written for Restoration: on another game server a paragraph that
+  // names Restoration (its x64 install path, its rules) is left out
+  if (typeof srvIsResto === 'function' && !srvIsResto()) {
+    src = String(src || '').split(/\n\s*\n/).filter((p) => !/Restoration/.test(p)).join('\n\n');
+  }
   const out = [];
   let list = null; // { tag: 'ol' | 'ul', items: [] }
   let para = [];

@@ -192,7 +192,10 @@ class MailMonitor:
                 IMPORT_URL,
                 data=json.dumps({"incomingData": content,
                                  "scannerUserKey": self.api.api_key}),
-                headers={"Content-type": "application/json", "Accept": "text/plain"},
+                headers={"Content-type": "application/json", "Accept": "text/plain",
+                         # multi-server: mail folders belong to the game server the app is
+                         # on (they're per-server settings) — its sales file there
+                         **({"X-SWGT-Server": self.api.server} if getattr(self.api, "server", "") else {})},
                 # the site's anti-scraper gate 418s cookie-less non-browser
                 # requests to root-level .php — identify as a passed check
                 cookies={"swgt_ok": "1"},

@@ -3,6 +3,7 @@ Configuration manager for the application
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import threading
@@ -29,7 +30,21 @@ class ConfigManager:
         "alerts": [],
         "pinned_schematics": [],
         "pinned_resources": [],
+        "server": "",                # game server slug; "" = SWG Restoration (swgtracker.com)
     }
+
+    # Multi-server (2026-12): every setting belongs to the game server the app is on
+    # (Dustin: settings, characters, mail folders, saved stuff — all of it), except
+    # these: the account (one key works on every server) and how the app itself runs
+    # on this machine. Another server's settings live in server_data[<slug>] and start
+    # from the defaults; Restoration ("") keeps everything at the top level exactly as
+    # before, so older app versions read the same config.json.
+    GLOBAL_KEYS = frozenset({
+        "api_key", "server", "server_data", "window_geom",
+        "bundles_enabled", "bundle_manifest_url", "beta_updates",
+        "dev_mode", "dev_fake_version", "deploy_token",
+        "start_with_windows", "minimize_to_tray", "tour_seen",
+    })
 
     def __init__(self, config_file: str = "config.json"):
         self.config_file = Path(config_file)
@@ -72,14 +87,48 @@ class ConfigManager:
             logger.error(f"Error saving config: {e}")
             return False
 
+    @property
+    def server(self) -> str:
+        return str(self.config.get("server") or "")
+
+    def _scope(self, key: str) -> str:
+        """The server whose own copy holds this key, or "" for the top level."""
+        s = self.server
+        return s if s and key not in self.GLOBAL_KEYS else ""
+
     def get(self, key: str, default: Any = None) -> Any:
+        s = self._scope(key)
+        if s:
+            mine = (self.config.get("server_data") or {}).get(s, {})
+            if key in mine:
+                return mine[key]
+            # like the top level, which load() fills from DEFAULT_CONFIG
+            # (a copy: add_alert etc. append to what they get back)
+            return default if default is not None else copy.deepcopy(self.DEFAULT_CONFIG.get(key))
         return self.config.get(key, default)
 
     def set(self, key: str, value: Any) -> None:
+        s = self._scope(key)
+        if s:
+            data = self.config.setdefault("server_data", {})
+            data.setdefault(s, {})[key] = value
+            return
         self.config[key] = value
 
     def get_all(self) -> Dict[str, Any]:
-        return self.config.copy()
+        s = self.server
+        if not s:
+            cfg = self.config.copy()
+            cfg.pop("server_data", None)
+            return cfg
+        # another server: its own settings over the defaults, plus the global keys
+        cfg = copy.deepcopy(self.DEFAULT_CONFIG)
+        cfg.update((self.config.get("server_data") or {}).get(s, {}))
+        for k in self.GLOBAL_KEYS:
+            if k in self.config:
+                cfg[k] = self.config[k]
+        cfg.pop("server_data", None)
+        return cfg
 
     def validate(self) -> tuple[bool, list[str]]:
         errors = []

@@ -38,10 +38,11 @@ class ConfigManager:
     # these: the account (one key works on every server) and how the app itself runs
     # on this machine. Another server's settings live in server_data[<slug>] and start
     # from the defaults; Restoration ("") keeps everything at the top level exactly as
-    # before, so older app versions read the same config.json.
+    # before, so older app versions read the same config.json. beta_updates is per
+    # server on purpose: swgtracker.com keeps it per server too (user_ui_prefs).
     GLOBAL_KEYS = frozenset({
         "api_key", "server", "server_data", "window_geom",
-        "bundles_enabled", "bundle_manifest_url", "beta_updates",
+        "bundles_enabled", "bundle_manifest_url",
         "dev_mode", "dev_fake_version", "deploy_token",
         "start_with_windows", "minimize_to_tray", "tour_seen",
     })

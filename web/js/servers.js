@@ -21,7 +21,7 @@ let SRV_CONTROLLED = new Set(['resources', 'shop', 'schematics', 'topspawns', 'a
 // what a new server starts with — only used before the site has ever answered
 const SRV_DEFAULT_PAGES = new Set(['resources', 'shop', 'schematics', 'topspawns', 'myschematics', 'components', 'cgroups', 'alerts', 'stockpile', 'wishlist',
   'sales', 'insights', 'customers', 'commissions', 'purchases', 'inventory', 'restock', 'expired',
-  'upkeep', 'prices', 'harvesters', 'factories', 'signs', 'characters', 'monitor', 'notes', 'macros', 'aliases', 'scanner']);
+  'upkeep', 'prices', 'harvesters', 'factories', 'signs', 'characters', 'monitor', 'notes', 'macros', 'aliases', 'scanner', 'home']);
 // sub-pages follow their parent
 const SRV_SUBPAGE = { schematic: 'schematics', schembuilder: 'schematics', myschematic: 'myschematics',
   resource: 'resources', pet: 'pets', creature: 'creatures', special: 'specials', quest: 'quests', npc: 'quests' };

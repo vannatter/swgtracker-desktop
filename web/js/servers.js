@@ -19,7 +19,7 @@ let SRV_CONTROLLED = new Set(['resources', 'shop', 'schematics', 'topspawns', 'a
   'upkeep', 'prices', 'trade', 'harvesters', 'factories', 'signs',
   'characters', 'monitor', 'notes', 'macros', 'aliases', 'scanner', 'wardrobe', 'isd', 'home', 'ideas']);
 // what a new server starts with — only used before the site has ever answered
-const SRV_DEFAULT_PAGES = new Set(['resources', 'shop', 'alerts', 'stockpile', 'wishlist',
+const SRV_DEFAULT_PAGES = new Set(['resources', 'shop', 'schematics', 'topspawns', 'myschematics', 'alerts', 'stockpile', 'wishlist',
   'sales', 'insights', 'customers', 'commissions', 'purchases', 'inventory', 'restock', 'expired',
   'upkeep', 'prices', 'harvesters', 'signs', 'characters', 'monitor', 'notes', 'macros', 'aliases', 'scanner']);
 // sub-pages follow their parent
@@ -115,6 +115,10 @@ function srvApply() {
   sub.title = named ? 'The game server the app is showing — click to switch in Settings' : '';
   document.querySelectorAll('.app-sidebar .nav-item[data-page]').forEach((li) => {
     li.classList.toggle('srv-off', !srvPageOn(li.dataset.page));
+  });
+  // buttons that lead into a page (Open in Lab …) go with it: data-srv-page="<page key>"
+  document.querySelectorAll('[data-srv-page]').forEach((el) => {
+    el.classList.toggle('srv-off', !srvPageOn(el.dataset.srvPage));
   });
   // a folder left with nothing in it goes too
   document.querySelectorAll('.app-sidebar .nav-group-head[data-navgroup]').forEach((h) => {

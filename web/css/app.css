@@ -7317,7 +7317,7 @@ td.ex-actions { white-space: nowrap; }
 
 /* ---- Game servers (multi-server, js/servers.js) ---- */
 /* pages the server the app is showing doesn't have */
-.app-sidebar .srv-off { display: none !important; }
+.app-sidebar .srv-off, [data-srv-page].srv-off { display: none !important; }
 /* header: the subtitle names the game server once Tracker has more than one — click for Settings */
 #srv-name.is-server { cursor: pointer; }
 #srv-name.is-server:hover { color: var(--text-primary); text-decoration: underline; }

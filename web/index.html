@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261217srv3">
+  <link rel="stylesheet" href="css/app.css?v=20261218sch">
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -487,7 +487,7 @@
                 <button id="scd-cols-btn" class="btn btn-sm" title="Choose & reorder the columns of the resource table"><i class="fa-solid fa-table-columns"></i> Columns</button>
               </div>
             </span>
-            <button id="scd-lab" class="btn btn-sm btn-outline-secondary" hidden title="Try this schematic in the Laboratory — pick spawns and see what it would cap at, without saving anything"><i class="fa-solid fa-flask"></i> Open in Lab</button>
+            <button id="scd-lab" class="btn btn-sm btn-outline-secondary" data-srv-page="lab" hidden title="Try this schematic in the Laboratory — pick spawns and see what it would cap at, without saving anything"><i class="fa-solid fa-flask"></i> Open in Lab</button>
             <button id="scd-mys" class="btn btn-sm btn-accent" hidden></button>
           </span>
         </div>
@@ -626,7 +626,7 @@
             <span class="mys-badge" id="mysd-badge" hidden></span>
             <button id="mysd-manufacture" class="btn btn-sm btn-outline-secondary" title="Load this schematic into one of your idle factories"><i class="fa-solid fa-industry"></i> Manufacture</button>
             <button id="mysd-open-schem" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-scroll"></i> View Schematic</button>
-            <button id="mysd-lab" class="btn btn-sm btn-outline-secondary" title="Try this schematic in the Laboratory — pick spawns and see what it would cap at, without changing this entry"><i class="fa-solid fa-flask"></i> Open in Lab</button>
+            <button id="mysd-lab" class="btn btn-sm btn-outline-secondary" data-srv-page="lab" title="Try this schematic in the Laboratory — pick spawns and see what it would cap at, without changing this entry"><i class="fa-solid fa-flask"></i> Open in Lab</button>
             <button id="mysd-remove" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-trash-can"></i> Remove</button>
           </span>
         </div>
@@ -5109,7 +5109,7 @@
   <!-- Classic scripts sharing one top-level scope; app.js boots last. -->
   <script src="js/class_caps.js?v=20261012a"></script>
   <script src="js/shared.js?v=20261215b"></script>
-  <script src="js/servers.js?v=20261217srv6"></script>
+  <script src="js/servers.js?v=20261218sch2"></script>
   <script src="js/report.js?v=20261119"></script>
   <script src="js/shop.js?v=20261207ld"></script>
   <script src="js/help.js?v=20261217srv"></script>

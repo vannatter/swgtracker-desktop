@@ -29,7 +29,8 @@ const HOME_GLANCE = [
 // tiles and widgets built on a Galaxy page's data show only where that page is on
 // (other game servers have no cities, guilds, GCW or pulse feed — servers.js srvPageOn)
 const HOME_PAGE_OF = { city_mover: 'cities', city: 'cities', guild_mover: 'guilds', guild: 'guilds',
-  gcw: 'gcw', pulse: 'pulse', class: 'professions' };
+  gcw: 'gcw', pulse: 'pulse', class: 'professions',
+  hot: 'topspawns', hottest_resource: 'topspawns' };   // built on rankings
 function homeTileOn(key) {
   const p = HOME_PAGE_OF[key];
   return !p || typeof srvPageOn !== 'function' || srvPageOn(p);
@@ -72,7 +73,7 @@ function homeLayout() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('home_layout') || 'null'); } catch (_) {}
   saved = saved && typeof saved === 'object' ? saved : {};
-  const keys = HOME_SECTIONS.map((s) => s.key);
+  const keys = HOME_SECTIONS.map((s) => s.key).filter(homeTileOn);   // Hot Resources needs rankings on
   let order = (Array.isArray(saved.order) ? saved.order : []).filter((k) => keys.includes(k));
   // Quick Actions lands on top for layouts saved before it existed — it's the
   // setup path new crafters were missing; anyone who doesn't want it hides it once

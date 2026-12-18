@@ -753,7 +753,7 @@
               <option value="975">975</option><option value="990">990</option></select></span>
             <label class="al-comm-opt"><input type="checkbox" id="al-feed-hot-email"> email</label>
           </div>
-          <div class="al-comm-row">
+          <div class="al-comm-row" id="al-feed-top-row">
             <label class="al-comm-toggle"><input type="checkbox" id="al-feed-top"> <b>Top-ranked spawns</b></label>
             <span class="al-comm-desc">new spawns entering a schematic's top 3</span>
             <span class="al-comm-opt al-comm-thresh">rank ≤ <select id="al-feed-top-rank" class="form-select filter-select al-comm-rank"
@@ -4988,10 +4988,10 @@
       <div id="al-schem-conds" hidden>
         <div id="al-formulas" class="sp-formulas al-formulas"></div>
         <div class="al-row al-conds-row">
-          <label class="al-cond">Ranks top
+          <label class="al-cond" id="al-rank-cond">Ranks top
             <input id="al-rank" type="number" class="form-control filter-input al-cond-input" value="3" min="1" max="50">
             of its class, all time</label>
-          <span class="al-cond-sep">or</span>
+          <span class="al-cond-sep" id="al-rank-sep">or</span>
           <label class="al-cond">Weighted quality ≥
             <input id="al-quality" type="number" class="form-control filter-input al-cond-input" min="1" max="1000" placeholder="—"></label>
           <span class="settings-sub">blank = not required</span>
@@ -5109,14 +5109,14 @@
   <!-- Classic scripts sharing one top-level scope; app.js boots last. -->
   <script src="js/class_caps.js?v=20261012a"></script>
   <script src="js/shared.js?v=20261215b"></script>
-  <script src="js/servers.js?v=20261218home"></script>
+  <script src="js/servers.js?v=20261218rk"></script>
   <script src="js/report.js?v=20261119"></script>
   <script src="js/shop.js?v=20261207ld"></script>
   <script src="js/help.js?v=20261217srv"></script>
-  <script src="js/resources.js?v=20261214rq1"></script>
+  <script src="js/resources.js?v=20261218rk"></script>
   <script src="js/share-card.js?v=20261022y"></script>
   <script src="js/share-wizard.js?v=20261213b"></script>
-  <script src="js/resource.js?v=20261218rg"></script>
+  <script src="js/resource.js?v=20261218rk"></script>
   <script src="js/spawn-odds.js?v=20261218rg"></script>
   <script src="js/schematics.js?v=20261217caps"></script>
   <script src="js/stockpile.js?v=20261214ideas"></script>
@@ -5152,7 +5152,7 @@
   <script src="js/wardrobe.js?v=20261215b"></script>
   <script src="js/settings.js?v=20261217srv"></script>
   <script src="js/insight-alerts.js?v=20261214rq1"></script>
-  <script src="js/alerts.js?v=20261214rq1"></script>
+  <script src="js/alerts.js?v=20261218rk"></script>
   <script src="js/lab.js?v=20261214cap2"></script>
   <script src="js/lab-share.js?v=20261214cap"></script>
   <script src="js/mail.js?v=20261213p1"></script>
@@ -5182,7 +5182,7 @@
   <script src="js/quests.js?v=20261106map"></script>
   <script src="js/beastcalc.js?v=20261207bsh"></script>
   <script src="js/decor.js?v=20261214bd15"></script>
-  <script src="js/home.js?v=20261218home"></script>
+  <script src="js/home.js?v=20261218rk"></script>
   <script src="js/home-fund.js?v=20261205fold"></script>
   <script src="js/sales-goals.js?v=20261207sg"></script>
   <script src="js/sales-recap.js?v=20261207sg"></script>

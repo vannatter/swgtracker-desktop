@@ -716,7 +716,7 @@ function resRowHtml(res) {
     // rank this spawn top-5 right now — requested by Philosophy/Eponine.
     // data-resname carries the clean name: the cell's TEXT now ends with the
     // count digits, so textContent would navigate to "Aqui13"
-    if (field === 'name') return `<td class="col-name res-name" data-resname="${escapeHtml(res.name || '')}" data-resid="${escapeHtml(String(id))}">${escapeHtml(res.name || '')}${safeInt(res.topcount) > 0
+    if (field === 'name') return `<td class="col-name res-name" data-resname="${escapeHtml(res.name || '')}" data-resid="${escapeHtml(String(id))}">${escapeHtml(res.name || '')}${safeInt(res.topcount) > 0 && srvPageOn('topspawns')   // rankings off on this server: no top-use counts
       ? `<sup class="res-topcount" title="Top resource for ${safeInt(res.topcount)} schematic${safeInt(res.topcount) === 1 ? '' : 's'} — see its Top Uses tab">${safeInt(res.topcount)}</sup>` : ''}</td>`;
     if (field === 'status') return `<td class="col-status"><i class="fa-solid fa-circle res-status ${isActive ? 'on' : 'off'}" title="${isActive ? escapeHtml(agoText(res.timestamp)) : 'Inactive — despawned'}"></i></td>`;
     if (field === 'type_name') {

@@ -18,6 +18,9 @@ const alState = {
 
 // ---- Class combobox (type-to-filter over the full tree incl. exact types) ----
 
+// rankings are off on this server (Top Spawns switched off): no rank conditions or top-spawn feed
+function alRankOff() { return typeof srvPageOn === 'function' && !srvPageOn('topspawns'); }
+
 function alSetClass(code) {
   alState.classCode = code || '';
   $('#al-class-current').textContent = code ? (categoryNameByCode.get(code) || code) : 'Any class';
@@ -127,6 +130,7 @@ function renderAlCommunity() {
   const q = hot ? safeInt(hot.quality_min) : 0;
   $('#al-feed-hot-min').value = String([990, 975, 950, 925].find((o) => o <= q) || '');
   $('#al-feed-hot-email').checked = !!(hot && String(hot.notify_email) === '1');
+  $('#al-feed-top-row').hidden = alRankOff();
   $('#al-feed-top').checked = !!(top && String(top.enabled) === '1');
   $('#al-feed-top-rank').value = top && safeInt(top.rank_max) ? String(top.rank_max) : '';
   $('#al-feed-top-email').checked = !!(top && String(top.notify_email) === '1');
@@ -287,7 +291,8 @@ function alOpenEditor(rule = null) {
   alSetClass(rule ? (rule.class_code || '') : '');
   alCloseClassMenu();
   $('#al-email').checked = rule ? String(rule.notify_email) === '1' : false;
-  $('#al-rank').value = rule ? (rule.rank_max || '') : 3;
+  $('#al-rank-cond').hidden = $('#al-rank-sep').hidden = alRankOff();
+  $('#al-rank').value = rule ? (rule.rank_max || '') : (alRankOff() ? '' : 3);
   $('#al-quality').value = rule && rule.quality_min ? rule.quality_min : '';
 
   const stats = rule && rule.stats_json ? JSON.parse(rule.stats_json) : {};
@@ -405,7 +410,7 @@ async function alSaveRule() {
     schematic_id: alState.schematic ? alState.schematic.id : 0,
     // all boxes checked = '' so newly added formulas are included automatically
     formula_ids: alState.schematic && picked.length && picked.length < fids.length ? picked.join(',') : '',
-    rank_max: alState.schematic ? safeInt($('#al-rank').value) : 0,
+    rank_max: alState.schematic && !alRankOff() ? safeInt($('#al-rank').value) : 0,
     quality_min: alState.schematic ? safeInt($('#al-quality').value) : 0,
     notify_email: $('#al-email').checked,
     enabled: true,
@@ -415,7 +420,7 @@ async function alSaveRule() {
     return;
   }
   if (rule.schematic_id && !rule.rank_max && !rule.quality_min) {
-    $('#al-editor-status').textContent = 'With a schematic picked, set a rank (top N) and/or a quality threshold.';
+    $('#al-editor-status').textContent = alRankOff() ? 'With a schematic picked, set a quality threshold.' : 'With a schematic picked, set a rank (top N) and/or a quality threshold.';
     return;
   }
   $('#al-save').disabled = true;

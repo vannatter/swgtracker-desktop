@@ -589,8 +589,11 @@ const rankClass = (rank) =>
 function renderRdTabs() {
   const d = rdState.data || {};
   const r = d.resource || {};
+  // rankings off on this server (Top Spawns off): no Top Uses tab
+  const rankOn = srvPageOn('topspawns');
+  if (!rankOn && rdTabState.tab === 'top') rdTabState.tab = 'used';
   const tabs = [
-    ['top', `Top Uses (${(d.top_uses || []).length})`],
+    ...(rankOn ? [['top', `Top Uses (${(d.top_uses || []).length})`]] : []),
     ['other', `Other ${escapeHtml(r.type_name || 'Spawns')} (${(d.similar || []).length})`],
     ['related', `Related Schematics (${(d.related_schematics || []).length})`],
     ['used', `Used In (${(d.used_ins || []).length})`],

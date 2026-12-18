@@ -17,10 +17,16 @@ FROZEN = bool(getattr(sys, "frozen", False))
 # dir; mutable data (config/db/log) moves to ~/.swgtracker
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 DATA_DIR = Path.home() / ".swgtracker" if FROZEN else Path(__file__).parent
+if not FROZEN:
+    import os as _os
+    # dev: SWGT_DATA_DIR runs a source checkout on its own config/DBs (a test client
+    # beside the one Dustin has open, without the two fighting over config.json)
+    if _os.environ.get("SWGT_DATA_DIR"):
+        DATA_DIR = Path(_os.environ["SWGT_DATA_DIR"]).expanduser()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _pick_http_port() -> int:
+def _pick_http_port(server: str = "") -> int:
     """pywebview pins its local file server to one port (42001) once private
     mode is off, so localStorage keeps a stable origin across launches. Fine —
     until a second process wants it: the bind fails in a thread and the new
@@ -29,7 +35,19 @@ def _pick_http_port() -> int:
     Source checkouts get their own port, and anyone finding theirs busy moves
     up to a free one rather than borrow a stranger's interface."""
     import socket
+    import zlib
     preferred = 42001 if FROZEN else 42011
+    if not FROZEN:
+        # dev: build/run_branch.sh gives each branch's test client its own port range, so
+        # its localStorage (saved layout, caches) never mixes with your everyday dev client
+        import os
+        if os.environ.get("SWGT_UI_PORT", "").isdigit():
+            preferred = int(os.environ["SWGT_UI_PORT"])
+    if server:
+        # multi-server: localStorage is per origin (WKWebView ignores storage_path),
+        # so each game server gets its own steady port and with it its own storage;
+        # Restoration keeps 42001. Blocks of 20 from +100 never meet Restoration's walk.
+        preferred += 100 + (zlib.crc32(server.encode()) % 40) * 20
     for port in range(preferred, preferred + 20):
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
@@ -216,7 +234,20 @@ def _wait_for_relaunch_parent():
     back (Dustin, v0.14.1). Wait until the parent is really gone first."""
     import os
     pid = os.environ.pop(RELAUNCH_ENV, "")
-    if not pid.isdigit() or sys.platform != "win32":
+    if not pid.isdigit():
+        return
+    if sys.platform != "win32":
+        # macOS/Linux (a game-server switch): same race — the parent still holds the
+        # UI port, and a busy port means a different origin with empty localStorage
+        import time
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            try:
+                os.kill(int(pid), 0)
+            except OSError:
+                break
+            time.sleep(0.1)
+        time.sleep(0.3)   # the listening socket closes a beat after the process
         return
     try:
         import ctypes
@@ -464,6 +495,32 @@ def _setup_tray(window, config):
     return icon
 
 
+def _dev_site_base():
+    """Dev only (running from source): SWGT_SITE_BASE=https://swgtracker.local points
+    the API, mail upload and offline mirror at a local copy of the site — how the
+    multi-server work is tested without prod. A packaged app ignores it. A .local host
+    is pinned to 127.0.0.1 (the system's .local lookup stalls ~5s per request); trust
+    its certificate with REQUESTS_CA_BUNDLE."""
+    import os
+    base = os.environ.get("SWGT_SITE_BASE", "").rstrip("/")
+    if FROZEN or not base:
+        return "https://swgtracker.com"
+    from urllib.parse import urlparse
+    host = urlparse(base).hostname or ""
+    if host.endswith(".local"):
+        import socket
+        _gai = socket.getaddrinfo
+
+        def _pinned(h, *a, **k):
+            return _gai("127.0.0.1" if h == host else h, *a, **k)
+        socket.getaddrinfo = _pinned
+    from src.core import api_client as _ac, mail_monitor as _mm
+    _ac.BASE_URL = base
+    _mm.IMPORT_URL = f"{base}/import_mailcontent.php"
+    logger.warning("DEV: talking to %s instead of swgtracker.com", base)
+    return base
+
+
 def main():
     _wait_for_relaunch_parent()  # no-op unless we ARE the relaunch
     _instance_mutex = _ensure_single_instance()  # noqa: F841 — held for process lifetime
@@ -472,8 +529,15 @@ def main():
     # dev version mimicry (Settings → Developer) survives restarts on purpose —
     # gate testing needs the fake version announced from the very first call
     fake_ver = str(config.get("dev_fake_version") or "").strip()
-    api_client = SWGTrackerAPI(config.get("api_key", "") or "", app_version=fake_ver or APP_VERSION)
-    local_db = LocalDB(str(DATA_DIR / "swgtracker_local.db"))
+    # multi-server: "" = SWG Restoration (swgtracker.com, swgtracker_local.db as always);
+    # any other game server gets the X-SWGT-Server header and its own local DB
+    server = config.server
+    site_base = _dev_site_base()
+    api_client = SWGTrackerAPI(config.get("api_key", "") or "", app_version=fake_ver or APP_VERSION,
+                               server=server)
+    local_db = LocalDB(str(DATA_DIR / (f"swgtracker_local_{server}.db" if server else "swgtracker_local.db")))
+    if server:
+        logging.getLogger(__name__).info("game server: %s", server)
 
     # thin client: the web UI can ship as a server-hosted bundle; the packaged
     # web/ dir is the always-works fallback (and the whole story when running
@@ -482,7 +546,7 @@ def main():
     index = bundles.resolve_index()
     bundles.start_background()
 
-    dataset_sync = DatasetSync(local_db)
+    dataset_sync = DatasetSync(local_db, base_url=site_base, server=server, api_key=config.get("api_key", "") or "")
     dataset_sync.start_background()  # offline mirror of exports/* (resources, schematics)
 
     bridge = WebApi(config_manager=config, api_client=api_client, local_db=local_db,
@@ -548,29 +612,42 @@ def main():
     # navigation that WKWebView accepts, and a boot picks the bundle anyway.
     state = {"tray": None}  # filled once the tray exists; _reload_ui stops it
 
+    def _relaunch(why: str):
+        """Start a fresh copy of the app and exit this one."""
+        import os
+        import subprocess
+        logger.info("relaunching: %s", why)
+        args = [sys.executable] if getattr(sys, "frozen", False) \
+            else [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]]
+        env = dict(os.environ, **{RELAUNCH_ENV: str(os.getpid()),
+                                  RELAUNCH_STATE_ENV: _window_state_win32() if sys.platform == "win32" else ""})
+        subprocess.Popen(args, close_fds=True, env=env)
+        try:  # a ghost tray icon lingers otherwise until the mouse passes it
+            if state.get("tray"):
+                state["tray"].stop()
+        except Exception:  # noqa: BLE001
+            pass
+        os._exit(0)
+
     def _reload_ui():
         try:
             if sys.platform == "win32":
-                import os
-                import subprocess
-                logger.info("applying UI bundle via relaunch")
-                args = [sys.executable] if getattr(sys, "frozen", False) \
-                    else [sys.executable, str(Path(__file__).resolve())]
-                env = dict(os.environ, **{RELAUNCH_ENV: str(os.getpid()),
-                                          RELAUNCH_STATE_ENV: _window_state_win32()})
-                subprocess.Popen(args, close_fds=True, env=env)
-                try:  # a ghost tray icon lingers otherwise until the mouse passes it
-                    if state.get("tray"):
-                        state["tray"].stop()
-                except Exception:  # noqa: BLE001
-                    pass
-                os._exit(0)
+                _relaunch("applying UI bundle")
             idx = bundles.resolve_index()
             logger.info("applying UI bundle in place: %s", idx)
             window.load_url(str(idx))
         except Exception:  # noqa: BLE001 — never die silently in the timer thread
             logger.error("bundle apply failed", exc_info=True)
     bridge.reload_ui = _reload_ui
+
+    def _switch_server():
+        # a game-server switch rebuilds everything (API header, local DB, offline
+        # mirror), so it's a full restart on every platform
+        try:
+            _relaunch("game server switch")
+        except Exception:  # noqa: BLE001
+            logger.error("server switch relaunch failed", exc_info=True)
+    bridge.relaunch = _switch_server
 
     _track_geometry(window, config)
     tray_icon = _setup_tray(window, config)
@@ -581,7 +658,10 @@ def main():
     # every launch, so localStorage prefs (Home layout, grid columns, folds…)
     # vanished on restart (Twoie). A persistent store beside config.json fixes
     # that for every pref at once.
-    storage = DATA_DIR / "webstorage"
+    # multi-server: another game server gets its own web storage — localStorage holds
+    # per-server data keyed by database ids (inventory alert state, shortlist, seen
+    # top spawns…) that mustn't cross between servers; Restoration keeps "webstorage"
+    storage = DATA_DIR / (f"webstorage_{server}" if server else "webstorage")
     try:
         storage.mkdir(parents=True, exist_ok=True)
     except OSError:
@@ -589,7 +669,7 @@ def main():
     _purge_webview_cache(storage)
     webview.start(debug="--debug" in sys.argv, private_mode=False,
                   storage_path=str(storage),
-                  http_port=_pick_http_port())  # blocks until the window closes
+                  http_port=_pick_http_port(server))  # blocks until the window closes
     if tray_icon:
         tray_icon.stop()
     bundles.stop()

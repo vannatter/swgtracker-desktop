@@ -513,6 +513,7 @@ function macVerdictLive() {
   const j = macJudge({ body });
   const v = $('#mac-ed-verdict');
   if (!v) return;
+  if (typeof srvIsResto === 'function' && !srvIsResto()) { v.textContent = ''; v.className = 'mac-verdict'; return; } // Restoration's anti-AFK rules
   if (j.loops && j.offending.length) {
     v.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> This loop gets dumped by Restoration's anti-AFK after 40\u201360 min \u2014 not on the permitted list: <b>${escapeHtml(j.offending.join(', '))}</b>`;
     v.className = 'mac-verdict mac-bad';

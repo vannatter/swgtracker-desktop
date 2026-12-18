@@ -1513,6 +1513,8 @@ async function navAttnSweep(focus = false) {
 async function boot() {
   // (JS error → shell-log forwarding lives in shared.js)
   initNav();
+  // which game server (servers.js) — before the pages start loading their data
+  if (typeof initServers === 'function') { try { await initServers(); } catch (_) { /* Restoration */ } }
   initControls();
   initBroadcasts();
   initShop();

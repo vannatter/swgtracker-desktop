@@ -26,6 +26,15 @@ const HOME_GLANCE = [
   { key: 'active_count', name: 'Active Resources' },
   { key: 'pulse', name: 'Today’s Pulse' },
 ];
+// tiles and widgets built on a Galaxy page's data show only where that page is on
+// (other game servers have no cities, guilds, GCW or pulse feed — servers.js srvPageOn)
+const HOME_PAGE_OF = { city_mover: 'cities', city: 'cities', guild_mover: 'guilds', guild: 'guilds',
+  gcw: 'gcw', pulse: 'pulse', class: 'professions',
+  hot: 'topspawns', hottest_resource: 'topspawns' };   // built on rankings
+function homeTileOn(key) {
+  const p = HOME_PAGE_OF[key];
+  return !p || typeof srvPageOn !== 'function' || srvPageOn(p);
+}
 // custom widget types — what you can pin to At a Glance yourself
 const HOME_WIDGETS = {
   guild: { name: 'Guild', icon: 'fa-shield-halved', hint: 'active members over time for one guild', search: 'Search guilds by name or tag…' },
@@ -64,7 +73,7 @@ function homeLayout() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('home_layout') || 'null'); } catch (_) {}
   saved = saved && typeof saved === 'object' ? saved : {};
-  const keys = HOME_SECTIONS.map((s) => s.key);
+  const keys = HOME_SECTIONS.map((s) => s.key).filter(homeTileOn);   // Hot Resources needs rankings on
   let order = (Array.isArray(saved.order) ? saved.order : []).filter((k) => keys.includes(k));
   // Quick Actions lands on top for layouts saved before it existed — it's the
   // setup path new crafters were missing; anyone who doesn't want it hides it once
@@ -455,8 +464,8 @@ function homeGlanceHtml() {
   const l = homeLayout();
   const d = homeState.dash;
   const right = homeCardViewSwitch('glance', l.glanceView);
-  const builtins = HOME_GLANCE.filter((t) => !l.glanceHidden.has(t.key));
-  const widgets = l.widgets.filter((w) => !l.glanceHidden.has(w.id));
+  const builtins = HOME_GLANCE.filter((t) => !l.glanceHidden.has(t.key) && homeTileOn(t.key));
+  const widgets = l.widgets.filter((w) => !l.glanceHidden.has(w.id) && homeTileOn(w.type));
   if (!builtins.length && !widgets.length) return { right, html: '<div class="empty-state is-compact">Every tile is hidden — <b>Customize</b> to bring some back or add a widget.</div>' };
   let tiles = '';
   if (builtins.length) {
@@ -854,8 +863,8 @@ function homeRenderCfg() {
       return `<div class="hm-cfg-opts">${profs.filter((p) => p.key !== '__all').map((p) => `<label class="hm-cfg-opt"><input type="checkbox" data-hmhot="${escapeHtml(p.key)}"${l.hotHidden.has(String(p.key)) ? '' : ' checked'}>
           <span class="hm-chip-dot" style="--chip:${escapeHtml(p.color || '#777')}; background: var(--chip)"></span><span class="hm-cfg-optname">${escapeHtml(p.label)}</span></label>`).join('')}</div>`;
     },
-    glance: () => `<div class="hm-cfg-opts">${HOME_GLANCE.map((t) => `<label class="hm-cfg-opt"><input type="checkbox" data-hmglance="${t.key}"${l.glanceHidden.has(t.key) ? '' : ' checked'}><span class="hm-cfg-optname">${t.name}</span></label>`).join('')}</div>
-      <div class="hm-cfg-widgets">${l.widgets.map((w) => `<label class="hm-cfg-opt hm-cfg-widget"><input type="checkbox" data-hmglance="${escapeHtml(w.id)}"${l.glanceHidden.has(w.id) ? '' : ' checked'}>
+    glance: () => `<div class="hm-cfg-opts">${HOME_GLANCE.filter((t) => homeTileOn(t.key)).map((t) => `<label class="hm-cfg-opt"><input type="checkbox" data-hmglance="${t.key}"${l.glanceHidden.has(t.key) ? '' : ' checked'}><span class="hm-cfg-optname">${t.name}</span></label>`).join('')}</div>
+      <div class="hm-cfg-widgets">${l.widgets.filter((w) => homeTileOn(w.type)).map((w) => `<label class="hm-cfg-opt hm-cfg-widget"><input type="checkbox" data-hmglance="${escapeHtml(w.id)}"${l.glanceHidden.has(w.id) ? '' : ' checked'}>
           <i class="fa-solid ${HOME_WIDGETS[w.type].icon} hm-icon"></i> ${escapeHtml(homeWidgetLabel(w))}
           <button type="button" class="btn btn-icon hm-cfg-del" data-hmwdel="${escapeHtml(w.id)}" title="Remove this widget"><i class="fa-solid fa-xmark"></i></button></label>`).join('')}
         <button type="button" class="btn btn-sm btn-outline-secondary" id="home-widget-add"><i class="fa-solid fa-plus"></i> Add widget</button></div>`,
@@ -886,8 +895,9 @@ function homeOpenPicker() {
   if (HOME_WIDGETS[homeState.picker.type].search) $('#home-widget-search').focus();
 }
 function homePickerSync() {
+  if (!homeTileOn(homeState.picker.type)) homeState.picker.type = Object.keys(HOME_WIDGETS).find(homeTileOn);
   const type = homeState.picker.type;
-  $('#home-widget-type').innerHTML = Object.entries(HOME_WIDGETS).map(([k, d]) => `<button type="button" class="hm-pick-type${k === type ? ' active' : ''}" data-hmwtype="${k}">
+  $('#home-widget-type').innerHTML = Object.entries(HOME_WIDGETS).filter(([k]) => homeTileOn(k)).map(([k, d]) => `<button type="button" class="hm-pick-type${k === type ? ' active' : ''}" data-hmwtype="${k}">
       <i class="fa-solid ${d.icon}"></i><span class="hm-pick-type-name">${escapeHtml(d.name)}</span><span class="hm-pick-type-hint">${escapeHtml(d.hint)}</span></button>`).join('');
   const def = HOME_WIDGETS[type];
   const needsSearch = !!def.search;

@@ -20,8 +20,9 @@ class SWGTrackerAPI:
 
     TIMEOUT = 15
 
-    def __init__(self, api_key: str, app_version: str = ""):
+    def __init__(self, api_key: str, app_version: str = "", server: str = ""):
         self.api_key = api_key
+        self.server = server or ""
         # Testing hook (Settings → Offline Data): fail every request as if the
         # network were down, so the offline fallbacks/banner can be exercised.
         self.simulate_offline = False
@@ -37,6 +38,10 @@ class SWGTrackerAPI:
             'Accept': 'application/json',
             'X-API-Key': api_key,
         })
+        if self.server:
+            # multi-server: the site answers from this game server's database (no
+            # header = SWG Restoration, as every older app version sends)
+            self.session.headers['X-SWGT-Server'] = self.server
         if app_version:
             # server-side presence ("how many desktops are online, on what
             # version") reads this off the regular pulse poll

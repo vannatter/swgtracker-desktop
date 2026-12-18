@@ -34,9 +34,17 @@ PLANET_COLS = frozenset((
 class DatasetSync:
     """Downloads the export datasets into LocalDB; safe to poke from any thread."""
 
-    def __init__(self, local_db, base_url: str = BASE_URL):
+    def __init__(self, local_db, base_url: str = BASE_URL, server: str = "", api_key: str = ""):
         self.db = local_db
         self.base_url = base_url.rstrip("/")
+        # multi-server: each game server's exports live under /exports/s/<slug>
+        # (the manifest's dataset urls already carry that prefix)
+        self.server = server or ""
+        self.exports = f"/exports/s/{self.server}" if self.server else "/exports"
+        self.headers = {"X-SWGT-Server": self.server} if self.server else {}
+        if self.server and api_key:
+            # a server still being set up answers only an admin's app (preview on prod)
+            self.headers["X-API-Key"] = api_key
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -71,7 +79,7 @@ class DatasetSync:
         updated: list[str] = []
         try:
             manifest = requests.get(
-                f"{self.base_url}/exports/manifest.json", timeout=30).json()
+                f"{self.base_url}{self.exports}/manifest.json", timeout=30).json()
             datasets = manifest.get("datasets", {})
             for name in ("resources", "schematics", "schematic_details"):
                 info = datasets.get(name)
@@ -177,7 +185,7 @@ class DatasetSync:
     def _cache_categories(self):
         """categories.php is public and small; cached for offline category filtering."""
         try:
-            r = requests.get(f"{self.base_url}/api/categories.php", timeout=30)
+            r = requests.get(f"{self.base_url}/api/categories.php", headers=self.headers, timeout=30)
             if r.ok:
                 self.db.set_meta("ds_categories_json", r.text)
         except requests.RequestException:

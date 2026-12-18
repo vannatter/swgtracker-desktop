@@ -10,7 +10,12 @@ const GS_ICONS = {
   Creature: 'fa-solid fa-dragon', Special: 'fa-solid fa-bolt', Quest: 'fa-solid fa-book-journal-whills',
 };
 // Quests are dev-mode gated for now (quests.js questsGated) — no hits while hidden
-const gsQuestsHidden = () => typeof questsGated !== 'function' || questsGated();
+const gsQuestsHidden = () => typeof questsGated !== 'function' || questsGated()
+  || (typeof srvPageOn === 'function' && !srvPageOn('quests'));
+// multi-server (servers.js): a hit whose page this game server doesn't have never shows
+const GS_TYPE_PAGE = { Resource: 'resources', Schematic: 'schematics', Guild: 'guilds', City: 'cities',
+  Pet: 'pets', Creature: 'creatures', Special: 'specials', Quest: 'quests' };
+const gsTypeOn = (t) => typeof srvPageOn !== 'function' || srvPageOn(GS_TYPE_PAGE[t] || 'resources');
 
 // the app's own pages, from the sidebar (folder name rides along for matching)
 function gsPageMatches(q) {
@@ -20,6 +25,7 @@ function gsPageMatches(q) {
     const head = item.dataset.group ? document.querySelector(`.nav-group-head[data-navgroup="${item.dataset.group}"]`) : null;
     const folder = head ? [...head.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(' ').trim() : '';
     if (item.classList.contains('dev-only') && !document.body.classList.contains('dev-mode')) return; // hidden page
+    if (item.classList.contains('srv-off')) return; // not on this game server
     if (label.toLowerCase().includes(q)) out.push({ type: 'Page', name: label, detail: folder, page: item.dataset.page });
   });
   return out.slice(0, 5);
@@ -108,7 +114,7 @@ async function gsSearch() {
     questsOn ? apiFetch('GET', 'api/quests.php', { params: { list: 1, q, per: 5, sort: 'title' } }).catch(() => null) : Promise.resolve(null),
   ]);
   if (my !== gsState.seq) return; // a newer keystroke won
-  const rows = ((res.ok && res.data && res.data.results) || []).filter((r) => questsOn || r.type !== 'Quest');
+  const rows = ((res.ok && res.data && res.data.results) || []).filter((r) => (questsOn || r.type !== 'Quest') && gsTypeOn(r.type));
   const qrows = rows.some((r) => r.type === 'Quest') ? []
     : ((qres && qres.ok && qres.data && qres.data.quests) || []).slice(0, 5).map((x) => ({
       type: 'Quest', name: x.title || x.id, detail: [x.category, safeInt(x.level) ? `Lv ${safeInt(x.level)}` : ''].filter(Boolean).join(' · '), data: { id: x.id } }));

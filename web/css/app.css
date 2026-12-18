@@ -80,10 +80,13 @@ html, body {
 /* Back/forward navigation is keyboard-only (⌘←/⌘→ or Ctrl+←/→); see the About page. */
 .app-logo { width: 32px; height: 32px; }
 /* Title + subtitle share a BASELINE (different font sizes center unevenly otherwise) */
+/* one row: "SWG Tracker", then the game server (or "swgtracker.com companion") · version
+   (the window's title bar already says "SWG Tracker Desktop") */
 .app-titles { display: flex; align-items: baseline; gap: 10px; }
 .app-title { font-size: 16px; font-weight: 700; color: var(--text-hover); line-height: 1; }
 .app-subtitle { font-size: 11px; color: var(--text-muted); line-height: 1; }
-.build-id { font-size: 10px; color: rgba(255, 255, 255, .55); margin-left: 4px; cursor: pointer; }
+.app-subtitle #srv-name:not(:empty)::after { content: ' ·'; color: var(--text-muted); font-weight: 400; }
+.build-id { font-size: 10px; color: rgba(255, 255, 255, .55); margin-left: 2px; cursor: pointer; }
 .build-id:hover, .bundle-id:hover { color: rgba(255, 255, 255, .85); }
 /* downloaded-UI badge: this interface arrived as a bundle update, not from disk */
 .bundle-id { font-size: 10px; color: rgba(255, 255, 255, .55); margin-left: 6px; cursor: help; }
@@ -311,7 +314,13 @@ body:not(.pulse-admin) #pulse-desktop { display: none; }
 /* the content column is full-bleed; each PAGE carries the padding, so a page can
    run something edge to edge (Home's header colour) with negative margins while
    everything else stays normally padded (Dustin) */
-.app-content { flex: 1 1 auto; overflow: hidden; padding: 0; }
+/* a column so an app-wide bar above the page (spawn-alert nag, stale spawn data) takes
+   its own row and the page shrinks under it, instead of the page staying 100% tall and
+   losing its bottom edge behind the bar */
+.app-content { flex: 1 1 auto; overflow: hidden; padding: 0; display: flex; flex-direction: column; }
+/* those bars line up with the page content (its 20px 24px padding), not the window edge */
+.app-content > .ann-nagbar { margin: 14px 24px 0; }
+.app-content > .ann-nagbar:not([hidden]) ~ .ann-nagbar { margin-top: 8px; }
 .page { display: none; }
 .page.active {
   display: flex; flex-direction: column; box-sizing: border-box; padding: 20px 24px;
@@ -7315,3 +7324,26 @@ td.ex-actions { white-space: nowrap; }
 .sb-fdup { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #e9b445; }
 .sb-fdup > span { flex: 1; min-width: 0; color: var(--text-secondary, #c9ccd4); }
 .sb-fdup .btn { flex: none; }
+
+/* ---- Game servers (multi-server, js/servers.js) ---- */
+/* pages the server the app is showing doesn't have */
+.app-sidebar .srv-off, [data-srv-page].srv-off { display: none !important; }
+/* header: the subtitle names the game server once Tracker has more than one — click for Settings */
+#srv-name.is-server { cursor: pointer; }
+#srv-name.is-server:hover { color: var(--text-primary); text-decoration: underline; }
+body.srv-other #srv-name { color: var(--accent); font-weight: 600; }
+/* Settings: the server band above the columns — everything under it is that server's */
+.set-server-band { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 12px; padding: 14px 16px; border-radius: 8px; background: var(--bg-secondary);
+  border-left: 3px solid var(--accent); }
+.set-server-band[hidden] { display: none; }
+.set-server-band h2 { margin: 0 0 4px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.set-server-band h2 b { color: var(--accent); }
+.set-server-info { flex: 1 1 360px; min-width: 0; }
+.set-server-ctl { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.set-server-ctl .form-select { min-width: 200px; }
+/* Restoration-only bits inside pages and the app's chrome (resto-only class) */
+body.srv-other .resto-only { display: none !important; }
+/* the sidebar Server Pulse box: on other servers it's for admins only (desktop apps online) —
+   the online-players numbers behind it are Restoration's (pulse-admin is set from api/pulse.php) */
+body.srv-other:not(.pulse-admin) .pulse-panel, body.srv-other:not(.pulse-admin) .pulse-mini { display: none !important; }

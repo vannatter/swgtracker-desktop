@@ -1412,6 +1412,37 @@ class WebApi:
         except Exception as e:
             return _err(e)
 
+    # --- Game server (multi-server, 2026-12) ---
+    # The app shows one game server at a time: "" = SWG Restoration (swgtracker.com,
+    # what every older version talks to), else a slug from api/servers.php. Every API
+    # call carries it (X-SWGT-Server); each server has its own local DB, web storage
+    # and settings — mail folders included (ConfigManager.GLOBAL_KEYS lists the few
+    # shared ones). Switching restarts the app so nothing from the old server lingers.
+
+    def get_server(self):
+        try:
+            return _ok({"server": self.config.server, "multi": True})
+        except Exception as e:
+            return _err(e)
+
+    def set_server(self, slug):
+        try:
+            import re
+            import threading
+            slug = str(slug or "").strip().lower()
+            if slug and not re.fullmatch(r"[a-z0-9-]{1,24}", slug):
+                return _err("invalid server")
+            if slug == self.config.server:
+                return _ok(False)
+            self.config.set("server", slug)
+            self.config.save()
+            relaunch = getattr(self, "relaunch", None)
+            if callable(relaunch):
+                threading.Timer(0.3, relaunch).start()
+            return _ok(True)
+        except Exception as e:
+            return _err(e)
+
     def set_config(self, key, value):
         try:
             self.config.set(key, value)

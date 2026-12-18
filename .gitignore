@@ -5,6 +5,7 @@ build/ship_secrets.json
 
 # local state
 swgtracker_local.db*
+swgtracker_local_*.db*
 swg_tracker_desktop.log
 
 # python

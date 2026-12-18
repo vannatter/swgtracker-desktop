@@ -7334,3 +7334,6 @@ body.srv-other #srv-name { color: var(--accent); font-weight: 600; }
 .set-server-ctl .form-select { min-width: 200px; }
 /* Restoration-only bits inside pages and the app's chrome (resto-only class) */
 body.srv-other .resto-only { display: none !important; }
+/* the sidebar Server Pulse box: on other servers it's for admins only (desktop apps online) —
+   the online-players numbers behind it are Restoration's (pulse-admin is set from api/pulse.php) */
+body.srv-other:not(.pulse-admin) .pulse-panel, body.srv-other:not(.pulse-admin) .pulse-mini { display: none !important; }

@@ -906,13 +906,14 @@ async function fetchPulse() {
   const mini = $('#pulse-mini');
   if (res.ok && res.data) {
     const online = res.data.online || {};
+    document.body.classList.toggle('pulse-admin', !!res.data.admin);
     mini.classList.remove('offline');
     mini.title = `Online — ${(online.current || 0).toLocaleString()} accounts logged in right now · peak today ${(online.peak_today || 0).toLocaleString()}`;
     statusEl.textContent = 'Online';
     statusEl.className = 'pulse-status online';
     $('#pulse-online').innerHTML = `Online now: ${(online.current || 0).toLocaleString()}`
       + ` <span class="pulse-peak-inline">· peak ${(online.peak_today || 0).toLocaleString()}</span>`;
-    // dev-only: how many desktop apps are phoning home right now
+    // admins only: how many desktop apps are phoning home right now
     $('#pulse-desktop').textContent = res.data.desktop_online != null
       ? `Desktop apps: ${res.data.desktop_online.toLocaleString()}` : '';
     showBroadcasts(res.data.broadcasts);

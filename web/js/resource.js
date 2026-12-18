@@ -736,7 +736,7 @@ function renderRdTable() {
         <td class="col-name res-name">${escapeHtml(u.schematicName || '')}</td>
         <td class="col-text res-type">${escapeHtml(u.resourceClassName || '')}</td>
         ${rk && u.quality != null ? `<td class="stat ${qualityClass(q / 10)}">${q.toFixed(1)}</td>` : '<td class="stat stat_off" title="Uses this resource but doesn\'t experiment on it, so there\'s nothing to rank">—</td>'}
-        ${rk ? `<td class="stat ${rankClass(rk)}">#${fmtNum(rk)}${u.pool ? ` <span class="rd-of">of ${fmtNum(u.pool)}</span>` : ''}</td>` : '<td class="stat stat_off">—</td>'}
+        ${rk ? `<td class="stat ${u.thin ? 'stat_off' : rankClass(rk)}"${u.thin ? ` title="Only ${fmtNum(u.pool)} of this class on record on this server so far, so this rank isn't a real best yet"` : ''}>#${fmtNum(rk)}${u.pool ? ` <span class="rd-of">of ${fmtNum(u.pool)}</span>` : ''}</td>` : '<td class="stat stat_off">—</td>'}
       </tr>`;
     }).join('');
     emptyMsg = 'No schematics currently rank this resource.';

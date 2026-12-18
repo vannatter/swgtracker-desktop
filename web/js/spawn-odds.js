@@ -77,7 +77,11 @@ function oddsPickStep(steps, min) {
 
 function oddsSentence(d, step) {
   const windowSec = Math.max(86400, safeInt(d.computed) - safeInt(d.since));
-  const bits = [`<b class="odds-every">${escapeHtml(oddsEvery(safeInt(step.n), windowSec))}</b>`];
+  // a new server: a few weeks of history can't say how often anything turns up
+  const every = d.thin
+    ? `too soon to tell — Tracker has ${fmtNum(Math.max(1, Math.round(windowSec / 86400)))} days of history on this server`
+    : oddsEvery(safeInt(step.n), windowSec);
+  const bits = [`<b class="odds-every">${escapeHtml(every)}</b>`];
   if (safeInt(step.last)) {
     bits.push(`last one ${escapeHtml(oddsAgo(safeInt(step.last)))}${step.last_name
       ? ` (<a role="button" class="odds-last" data-oddsres="${escapeHtml(step.last_name)}" title="Open ${escapeHtml(step.last_name)}">${escapeHtml(step.last_name)}</a>)` : ''}`);

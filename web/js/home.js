@@ -30,7 +30,7 @@ const HOME_GLANCE = [
 // (other game servers have no cities, guilds, GCW or pulse feed — servers.js srvPageOn)
 const HOME_PAGE_OF = { city_mover: 'cities', city: 'cities', guild_mover: 'guilds', guild: 'guilds',
   gcw: 'gcw', pulse: 'pulse', class: 'professions',
-  hot: 'topspawns', hottest_resource: 'topspawns' };   // built on rankings
+  hot: 'topspawns', hottest_resource: 'topspawns', hottest_schematic: 'topspawns' };   // built on rankings
 function homeTileOn(key) {
   const p = HOME_PAGE_OF[key];
   return !p || typeof srvPageOn !== 'function' || srvPageOn(p);

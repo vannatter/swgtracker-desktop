@@ -3534,7 +3534,7 @@ body.dev-mode .scd-hiddenrow { display: block; opacity: .55; }
 /* shared confirm dialog */
 .confirm-card { width: min(420px, calc(100vw - 80px)); max-width: none; text-align: left; }
 .confirm-card h2 { margin: 0 0 8px; font-size: 17px; font-weight: 700; color: var(--text-hover); }
-.confirm-msg { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-primary); }
+.confirm-msg { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-primary); white-space: pre-line; }
 .confirm-card .stk-note-actions { margin-top: 18px; }
 
 /* macro history dialog */

@@ -1464,6 +1464,7 @@ function confirmDialog(opts = {}) {
   $('#confirm-ok').innerHTML = o.confirmLabel
     ? `<i class="fa-solid ${icon}"></i> ${escapeHtml(o.confirmLabel)}`
     : `<i class="fa-solid ${icon}"></i> Delete`;
+  $('#confirm-cancel').textContent = o.cancelLabel || 'Cancel';   // e.g. 'Later'; reset every call
   if (!_confirmWired) {
     _confirmWired = true;
     const close = (val) => { modal.hidden = true; const r = _confirmResolve; _confirmResolve = null; if (r) r(val); };

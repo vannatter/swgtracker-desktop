@@ -474,6 +474,23 @@ async function checkForUpdate() {
   return info;
 }
 let _shellUpdate = null;   // version.json says a newer app exists
+// Once per launch, a newer app gets a dialog, not just the green version number in the
+// header: people sat on 0.15.1 for two months without noticing it (Dustin, 2026-12-18).
+// Later just closes it; the green version number stays as the way back.
+async function offerShellUpdate(info) {
+  if (_updateGateUp || !info?.latest) return;            // the hard gate already says it
+  const open = $('#confirm-dialog');
+  if (open && !open.hidden) return;                      // never on top of another question
+  const cur = info.current || '';
+  const brief = info.notes ? relNotesBrief(info.notes) : '';
+  const go = await confirmDialog({
+    title: `Version ${info.latest} is available`,
+    message: `You're on v${cur}. Download the new version from swgtracker.com and install it `
+      + `over this one; your settings and data are kept.` + (brief ? `\n\nWhat's new:\n${brief}` : ''),
+    icon: 'fa-download', confirmLabel: 'Download', cancelLabel: 'Later',
+  });
+  if (go) { try { api().open_external(info.url || 'https://swgtracker.com/download.php'); } catch (_) { /* header link still works */ } }
+}
 let _bundlePending = null; // a downloaded UI bundle is waiting to apply
 // Header version numbers: plain click re-checks; when an update is waiting the
 // click takes it (download the app / apply the UI bundle without a restart).
@@ -1457,7 +1474,7 @@ function startData() {
   pinsSync(true); // pins follow the account (shared.js) — again when the window comes back, ≤ every 10 min
   window.addEventListener('focus', () => pinsSync());
   showBuildId();
-  checkForUpdate();
+  checkForUpdate().then((info) => { if (info) setTimeout(() => offerShellUpdate(info), 4000); });
   enforceMinShell();
   if (typeof tourAutoStart === 'function') tourAutoStart(); // first-run tour, new installs only (tour.js)
 }

@@ -1,0 +1,74 @@
+/* My Stockpile › Import / Export CSV (js/stockpile-import.js) — the desktop app and swgtracker.com
+   share this file verbatim (web/css/stockpile-import.css ↔ css/stockpile-import.css). App tokens only. */
+
+.key-gate-card.sti-dlg { width: min(860px, calc(100vw - 32px)); max-width: none; text-align: left;
+  max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+.sti-step { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow-y: auto; }
+.sti-step[hidden] { display: none; }
+.sti-sub { color: var(--text-muted); font-size: 13px; margin: 0 0 10px; }
+.sti-sub b { color: var(--text-hover); }
+.sti-hint { font-size: 12px; color: var(--text-muted); }
+.sti-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); font-weight: 600; margin: 10px 0 4px; }
+.sti-dim { color: var(--text-muted); }
+
+/* step 1: file + paste */
+.sti-drop { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px dashed var(--border);
+  border-radius: 8px; background: var(--bg-input); }
+.sti-drop.is-over { border-color: var(--accent); }
+.sti-drop > i { font-size: 26px; color: var(--text-muted); }
+.sti-drop .sti-hint { margin-left: 8px; }
+.sti-paste { width: 100%; max-width: none; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; resize: vertical; min-height: 110px; }
+.sti-step > .sti-hint { margin: 6px 0 0; }
+
+/* step 2: column mapping + options */
+.sti-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-primary); margin: 0 0 8px; cursor: pointer; }
+.sti-mapwrap, .sti-prevwrap { overflow: auto; border: 1px solid var(--border); border-radius: 8px; flex-shrink: 0; }
+.sti-mapwrap { max-height: 260px; }
+.sti-prevwrap { max-height: 46vh; flex-shrink: 1; min-height: 120px; }
+.sti-map th, .sti-map td { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+.sti-map .sti-colsel { min-width: 104px; width: 100%; height: 30px; padding-top: 2px; padding-bottom: 2px; font-size: 12.5px; }
+.sti-map .sti-colsel.is-set { border-color: var(--accent); color: var(--text-hover); font-weight: 600; }
+.sti-map .sti-headrow th { font-weight: 600; color: var(--text-muted); font-size: 11.5px; }
+.sti-form { display: grid; grid-template-columns: 170px 1fr; gap: 10px 12px; align-items: center; margin: 14px 0 2px; }
+.sti-form .sti-label { margin: 0; }
+.sti-seg { display: flex; gap: 6px 16px; flex-wrap: wrap; }
+.sti-seg-opt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-primary); cursor: pointer; margin: 0; }
+.sti-seg-opt b { color: var(--text-hover); }
+.sti-grouprow { display: flex; gap: 8px; flex-wrap: wrap; }
+.sti-grouprow .filter-select { width: auto; max-width: 260px; }
+.sti-grouprow .filter-input { max-width: 220px; }
+.sti-tagin { display: inline-block; width: 160px; max-width: none; margin-right: 8px; }
+
+/* step 3: preview */
+.sti-progress { height: 4px; border-radius: 2px; background: var(--bg-input); overflow: hidden; margin: 0 0 10px; flex-shrink: 0; }
+.sti-progress[hidden] { display: none; }
+#sti-progress-bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.sti-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; flex-shrink: 0; }
+.sti-chip { border: 1px solid var(--border); background: var(--bg-input); border-radius: 14px; padding: 3px 11px; font-size: 12.5px; cursor: pointer; }
+.sti-chip b { margin-left: 3px; color: var(--text-hover); }
+.sti-chip.active { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.sti-prev td { font-size: 12.5px; vertical-align: middle; }
+.sti-prev .sti-pick { height: 28px; padding-top: 1px; padding-bottom: 1px; font-size: 12px; max-width: 260px; }
+#sti-prev-more { margin-top: 6px; }
+.sti-st-add { color: var(--q-fair); }
+.sti-st-upd { color: #7fa6f2; }
+.sti-st-warn { color: var(--q-accept, #ff9f43); }
+.sti-st-bad { color: #e96b6b; }
+.sti-st-off { color: var(--text-muted); }
+
+/* footer: Export / Copy missing on the left, Cancel then the red action on the right */
+.sti-dlg .stk-note-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 16px; flex-shrink: 0; flex-wrap: wrap; }
+.sti-dlg .sti-left { margin-right: auto; }
+.sti-dlg .sti-left + .sti-left { margin-right: auto; margin-left: 0; }
+.sti-dlg .stk-note-actions [hidden] { display: none; }
+
+@media (max-width: 768px) {
+  .key-gate-card.sti-dlg { padding: 20px 16px; }
+  .sti-prev .sti-hide-phone, .sti-prev td .sti-hint { display: none; }
+  .sti-prev .sti-amt { white-space: nowrap; }
+  .sti-dlg .sti-left { flex-basis: 100%; margin-right: 0; }
+  .sti-form { grid-template-columns: 1fr; gap: 4px; }
+  .sti-form .sti-label { margin-top: 8px; }
+  .sti-drop { flex-wrap: wrap; }
+}
+.sti-help { font-size: 15px; color: var(--text-muted); cursor: pointer; margin-left: 4px; vertical-align: 2px; }

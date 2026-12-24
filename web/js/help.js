@@ -201,6 +201,58 @@ older shells the files are simply kept.
 Uploads happen first either way, so a failed upload never loses a file.
 `,
   },
+
+  'stockpile-import': {
+    title: 'Importing your stockpile from a CSV file',
+    summary: 'Bring a spreadsheet of what you hold into My Stockpile in one go.',
+    body: `
+If you already keep your stockpile in a spreadsheet, you don't have to scan it
+all again. Save the sheet as a **.csv** file (or copy the rows), then press
+**Import** on My Stockpile.
+
+## What the file needs
+
+One resource per row, with its **name** and how many units you have. A class,
+your cost per unit, notes and tags are picked up too if they're there. A header
+row is optional, and commas, semicolons or tabs all work:
+
+- \`Name, Class, Amount, My CPU\`
+- \`Elonaxi, Polymer, 250000, 3\`
+- \`Ostoriz, Corellian Steel, 1.2m,\`
+
+Amounts can be written as \`1,200,000\`, \`1.2m\` or \`300k\`. A resource that
+shows up twice in the file is added together.
+
+## Steps
+
+1. Choose the file or paste the rows.
+2. Check which column is which. The guesses come from the header row; change
+   any that are wrong. Name and Amount are required.
+3. Decide what happens to resources already in your stockpile: **Replace** the
+   amount (the file is what you hold now), **Add** to it, or **Leave** it alone.
+   You can also put the new rows in a group and tag them.
+4. Press **Preview**. Nothing is saved yet: every row shows whether it will be
+   added, updated or moved off your wishlist, and which names couldn't be found.
+5. Press **Import**.
+
+## Names that don't match
+
+Rows are matched by the resource's exact name. When two resources share a name,
+the class column picks the right one, or you pick it in the preview. Names that
+aren't on the site are skipped: **Copy missing names** puts them on the
+clipboard so you can add them with Add resource and import again.
+
+Every imported row gets the tag you chose (\`imported\` unless you changed it),
+so a whole import can be found with the tag filter, selected and deleted if it
+went wrong.
+
+## Exporting
+
+**Export my stockpile** in the same dialog saves My Stockpile as a CSV with the
+same columns, so it opens in any spreadsheet and can be imported back. Net Worth
+counts imported stock at eCPU, like anything else in My Stockpile.
+`,
+  },
 };
 
 /* Topics live in the help_topics table on swgtracker.com and are edited through

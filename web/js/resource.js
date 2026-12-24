@@ -184,6 +184,7 @@ function renderResourcePage(data) {
   const rating = safeInt(r.rating);
   if (rating > 0) cards.push(rdCardHtml(rating, 'Rating', rating / 10, qualityClass(rating / 10)));
   $('#rd-cards').innerHTML = cards.join('');
+  rdRenderIcpu(data.icpu);
 
   // Score rank context — compact, lives right under the gauge
   $('#rd-scoreline').textContent = safeInt(r.score_rank) > 0
@@ -229,6 +230,30 @@ function renderResourcePage(data) {
   // Value & Crafting Profile charts (lazy; own endpoint, so a slow/older server
   // just leaves the section hidden rather than blocking the page)
   rdLoadProfile(r.id);
+}
+
+// iCPU (beta): the site's second price estimate, sent with the resource by api/resources.php
+// (null on servers without it, and from a site that predates it, so the box stays hidden).
+// Members say what it's worth through api/icpu.php; the site enforces one vote per resource,
+// changeable every 7 days (10 minutes to fix a typo).
+function rdRenderIcpu(icpu) {
+  const box = $('#rd-icpu');
+  if (!box) return;
+  if (!icpu || typeof icpu !== 'object') { box.hidden = true; box.innerHTML = ''; return; }
+  const votes = safeInt(icpu.votes);
+  const mine = icpu.my_vote === null || icpu.my_vote === undefined ? '' : String(icpu.my_vote);
+  const after = safeInt(icpu.vote_after);
+  const day = after ? new Date(after * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  box.innerHTML = `<span><b>iCPU</b> <span class="rd-icpu-beta" data-icpu-about title="How iCPU works, and how to give feedback (swgtracker.com)">beta</span></span>
+    <span class="rd-icpu-price" id="rd-icpu-price">${safeInt(icpu.price)}</span>
+    <span class="rd-icpu-why">${escapeHtml(icpu.reason || '')} · <span id="rd-icpu-votes">${votes} vote${votes === 1 ? '' : 's'}</span></span>
+    <form class="rd-icpu-form" id="rd-icpu-form"${after ? ' hidden' : ''}>
+      <label for="rd-icpu-value">Worth</label>
+      <input id="rd-icpu-value" type="number" inputmode="decimal" min="1" max="10000" step="any" required value="${escapeHtml(mine)}">
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Save</button>
+    </form>
+    <span class="rd-icpu-wait"${after ? '' : ' hidden'}>${after ? `You said ${escapeHtml(mine)}. Change it from ${escapeHtml(day)}` : ''}</span>`;
+  box.hidden = false;
 }
 
 // Extraction Calculator — rpm = 1.5 · BER · (conc%), scaled by harvesters (site formula).
@@ -811,6 +836,7 @@ async function openResourcePage(name) {
   showPage('resource');
   $('#rd-crumbs').innerHTML = '<a role="button" data-nav="resources">Resources</a>';
   $('#rd-meta').textContent = '';
+  $('#rd-icpu').hidden = true;
   $('#rd-add').hidden = true;
   $('#rd-wish').hidden = true;
   $('#rd-edit').hidden = true;
@@ -942,6 +968,28 @@ function initResourcePage() {
   // rpm = 1.5 · BER · (conc%), scaled by harvesters (site formula).
   ['#rd-calc-conc', '#rd-calc-harv', '#rd-calc-ber'].forEach((sel) =>
     $(sel).addEventListener('input', runExtractionCalc));
+  // iCPU (beta): the beta tag opens the site's explainer + feedback; Save sends the member's price
+  $('#rd-icpu').addEventListener('click', async (e) => {
+    if (!e.target.closest('[data-icpu-about]')) return;
+    try { await api().open_external('https://swgtracker.com/icpu.php'); } catch (_) { /* ignore */ }
+  });
+  $('#rd-icpu').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target.closest('#rd-icpu-form');
+    if (!form) return;
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+    const res = await apiFetch('POST', 'api/icpu.php', {
+      data: { action: 'vote', id: safeInt(rdState.id), value: Number($('#rd-icpu-value').value) },
+    }).catch((err) => ({ ok: false, error: String(err) }));
+    btn.disabled = false;
+    if (!res.ok) { toast(res.error || 'Could not save your price', false); return; }
+    const icpu = res.data && res.data.icpu;
+    if (!icpu) return;
+    $('#rd-icpu-price').textContent = safeInt(icpu.price);
+    $('#rd-icpu-votes').textContent = `${safeInt(icpu.votes)} vote${safeInt(icpu.votes) === 1 ? '' : 's'}`;
+    toast(`Saved. iCPU is now ${safeInt(icpu.price)}`);
+  });
   // eCPU voting — the site's up/down arrows, ±0.6 with the in-spawn clamp
   $('#rd-cards').addEventListener('click', async (e) => {
     const v = e.target.closest('[data-cpuvote]');

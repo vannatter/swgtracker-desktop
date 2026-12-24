@@ -1456,6 +1456,20 @@ tr.grp-row .grp-count { margin-left: 10px; }
 .rd-gauge-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .08em; margin-top: -4px; }
 .rd-rankline { font-size: 11.5px; color: var(--text-muted); text-align: center; line-height: 1.4; }
 .rd-hero-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+/* iCPU (beta) — the site's second price, beside eCPU (website includes/icpu.php, css/icpu.css) */
+.rd-icpu { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px;
+  background: rgba(0, 0, 0, .28); border-radius: 6px; font-size: 13px; }
+.rd-icpu[hidden] { display: none; }
+.rd-icpu-beta { display: inline-block; vertical-align: middle; font-size: 10px; font-weight: 700; line-height: 1;
+  letter-spacing: .04em; text-transform: uppercase; padding: 3px 6px; border-radius: 10px;
+  background: var(--accent); color: #fff; cursor: pointer; }
+.rd-icpu-price { font-size: 20px; font-weight: 700; }
+.rd-icpu-why { flex: 1 1 220px; min-width: 0; color: var(--text-muted); }
+.rd-icpu-form { display: flex; align-items: center; gap: 6px; margin: 0 0 0 auto; }
+.rd-icpu-form[hidden], .rd-icpu-wait[hidden] { display: none; }
+.rd-icpu-form input { width: 84px; height: 30px; padding: 2px 8px; font-size: 13px; color: var(--text-primary);
+  background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px; }
+.rd-icpu-wait { color: var(--text-muted); margin-left: auto; }
 .rd-herofoot { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
   margin-top: auto; padding-top: 4px; } /* no divider — the left column's rule is enough */
 .ins-gauge.q-great .ins-gauge-fill { stroke: var(--q-great); }

@@ -207,6 +207,7 @@ const harvState = {
   grpCollapsed: new Set(), // collapsed section keys, session-only
   tagFilter: null,       // active tag-cloud filter, session-only
   checked: new Set(), lastSel: null, // grid-view selection (bulk tags)
+  cost: null,            // harvest cost setting (api/prefs.php ui.harvest_cost), loaded on first use
 };
 
 // the header toggle: icon shows the view you'd SWITCH TO
@@ -1148,18 +1149,267 @@ function harvSetPool(h, which) {
 
 async function harvEmptyHopper(h) {
   const hopper = harvHopper(h);
+  const cost = harvBatchCost(h, hopper, await harvCostSettings()); // before the clock resets
   const res = await apiFetch('PUT', 'api/harvesters.php', { data: { id: h.id, hopper_emptied_at: harvNow() } });
   if (!res.ok) { toast(res.error || 'Update failed', false); return; }
   await apiFetch('POST', 'api/harvesters.php?action=event', { data: {
     harvester_id: h.id, kind: 'hopper',
-    detail: `Emptied hopper${hopper ? ` (~${fmtShort(hopper.units)} units)` : ''}`,
+    detail: harvEmptyDetail(hopper, cost),
     amount: hopper ? Math.round(hopper.units) : null,
   } });
   harvState.events = {};
   loadHarvesters();
   if (hopper && hopper.units > 0 && h.resource_name) {
-    await harvOfferStockpile(h.resource_name, hopper.units);
+    await harvOfferStockpile(h.resource_name, hopper.units, cost);
   }
+}
+
+// ---- harvest cost (Ideas #89) ----
+// What a harvested unit really cost: the maintenance and power spent since the
+// hopper was last emptied, spread over the units pulled. Emptying a hopper
+// blends that into the resource's My CPU, so factory run costs and profit stop
+// counting harvested stock as free. The setting is account-synced
+// (api/prefs.php ui.harvest_cost), and the website's js/portal-harvesters.js
+// carries this same math — keep the two matching.
+//   upkeep (default): maintenance at the harvester's own rate (Master Merchant
+//          discount included) + power drawn × what a unit of power costs you
+//   fixed:  one price per harvested unit
+//   free:   harvested stock adds no cost (My CPU left alone, the old behaviour)
+const HARV_COST_MODES = ['upkeep', 'fixed', 'free'];
+
+function harvCostNormalize(v) {
+  const o = (v && typeof v === 'object') ? v : {};
+  const num = (x) => {
+    if (x === null || x === undefined || x === '') return null;
+    const n = Number(x);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  return {
+    mode: HARV_COST_MODES.includes(o.mode) ? o.mode : 'upkeep',
+    power_cpu: num(o.power_cpu) || 0,
+    fixed_cpu: num(o.fixed_cpu),
+  };
+}
+
+// the account's setting, fetched once per session (Costs → Save refreshes it)
+async function harvCostSettings() {
+  if (harvState.cost) return harvState.cost;
+  try {
+    const r = await apiGetShared('api/prefs.php');
+    if (r && r.ok && r.data) {
+      harvState.cost = harvCostNormalize(r.data.ui ? r.data.ui.harvest_cost : null);
+      return harvState.cost;
+    }
+  } catch (_) { /* offline — the default this time, the account copy next time */ }
+  return harvCostNormalize(null);
+}
+
+// one harvester's batch → { units, total, maint, power, powerUnits, hours, n, fixed }
+// or null when it carries no cost (Free mode, no fixed price set, no clock)
+function harvBatchCost(h, hop, s) {
+  if (!hop || !(hop.units > 0) || !s || s.mode === 'free') return null;
+  const units = hop.units;
+  if (s.mode === 'fixed') {
+    if (s.fixed_cpu === null) return null;
+    return { units, total: s.fixed_cpu * units, maint: 0, power: 0, powerUnits: 0, hours: 0, n: 1, fixed: true };
+  }
+  const since = Number(h.hopper_emptied_at);
+  const now = harvNow();
+  if (!since || since >= now) return null;
+  // maintenance burns whether or not it extracts: from the last empty until now,
+  // or until the maintenance pool ran dry
+  const rate = harvEffMaintRate(h);
+  const pool = harvDrain(h.maint_amount, rate, h.maint_set_at);
+  const maintEnd = pool && pool.depletesAt ? Math.max(since, Math.min(now, pool.depletesAt)) : now;
+  const hours = (maintEnd - since) / 3600;
+  const maint = rate * hours;
+  // power is drawn only while extracting — the units pulled ÷ the extraction
+  // rate is exactly that time (it stops at power death, despawn or a full hopper)
+  const ext = Number(h.extraction_rate);
+  const powerUnits = ext > 0 ? (Number(h.power_rate) || 0) * (units / ext) : 0;
+  const power = powerUnits * (s.power_cpu || 0);
+  return { units, total: maint + power, maint, power, powerUnits, hours, n: 1, fixed: false };
+}
+
+// Empty All / Pack All: one resource from several harvesters — sum, then divide
+function harvCostAdd(a, b) {
+  if (!a) return b ? { ...b } : null;
+  if (!b) return a;
+  return {
+    units: a.units + b.units, total: a.total + b.total, maint: a.maint + b.maint,
+    power: a.power + b.power, powerUnits: a.powerUnits + b.powerUnits,
+    hours: a.hours + b.hours, n: a.n + b.n, fixed: a.fixed && b.fixed,
+  };
+}
+
+// a cost per unit for display — small numbers keep a third decimal
+function harvFmtCpu(v) {
+  const n = Number(v) || 0;
+  return n.toLocaleString(undefined, { maximumFractionDigits: n > 0 && n < 1 ? 3 : 2 });
+}
+const harvRound2 = (v) => Math.round((Number(v) || 0) * 100) / 100; // My CPU keeps 2 decimals
+
+function harvFmtHours(hours) {
+  return hours >= 48 ? `${Math.round(hours / 24)} days` : `${Math.max(1, Math.round(hours))} h`;
+}
+
+// "maintenance 1,104 cr over 23 h + power 2,600 × 0.4 cr ≈ 0.9 cr each"
+function harvCostLine(c, s) {
+  if (!c || !(c.units > 0)) return '';
+  const each = c.total / c.units;
+  if (c.fixed) return `Fixed price — ${harvFmtCpu(each)} cr each (Costs).`;
+  const over = c.n > 1 ? `from ${c.n} harvesters` : `over ${harvFmtHours(c.hours)}`;
+  const bits = [`maintenance ${fmtNum(Math.round(c.maint))} cr ${over}`];
+  if (c.powerUnits > 0) {
+    bits.push(s && s.power_cpu > 0
+      ? `power ${fmtNum(Math.round(c.powerUnits))} × ${harvFmtCpu(s.power_cpu)} cr`
+      : `power ${fmtNum(Math.round(c.powerUnits))} units at 0 cr (set a power price in Costs)`);
+  }
+  return `${bits.join(' + ')} ≈ <b>${harvFmtCpu(each)} cr each</b>`;
+}
+
+function harvEmptyDetail(hop, cost) {
+  if (!hop) return 'Emptied hopper';
+  const each = cost && cost.units > 0 ? `, ~${harvFmtCpu(cost.total / cost.units)} cr each` : '';
+  return `Emptied hopper (~${fmtShort(hop.units)} units${each})`;
+}
+
+// My CPU after adding `add` units at `cpu` each: a weighted average with what's
+// already in stock. undefined = leave My CPU alone (no cost given)
+function harvBlendCpu(oldStock, oldCpu, add, cpu) {
+  if (cpu === null || cpu === undefined || !Number.isFinite(cpu)) return undefined;
+  const has = oldCpu !== null && oldCpu !== undefined && oldCpu !== '' && Number.isFinite(Number(oldCpu));
+  const s = Math.max(0, Number(oldStock) || 0);
+  if (!has || s <= 0 || !(add > 0)) return harvRound2(cpu);
+  return harvRound2((s * Number(oldCpu) + add * cpu) / (s + add));
+}
+
+// the Costs dialog (key-gate): mode + power price or fixed price, saved to the account
+async function harvOpenCosts() {
+  const s = await harvCostSettings();
+  const modal = $('#harv-cost-modal');
+  const mode = $('#harv-cost-mode');
+  const power = $('#harv-cost-power');
+  const fixed = $('#harv-cost-fixed');
+  mode.value = s.mode;
+  power.value = s.power_cpu ? String(s.power_cpu) : '';
+  fixed.value = s.fixed_cpu !== null ? String(s.fixed_cpu) : '';
+  const sync = () => {
+    $('#harv-cost-powerwrap').hidden = mode.value !== 'upkeep';
+    $('#harv-cost-fixedwrap').hidden = mode.value !== 'fixed';
+  };
+  sync();
+  modal.hidden = false;
+  (mode.value === 'fixed' ? fixed : mode.value === 'upkeep' ? power : mode).focus();
+  const readNum = (el) => {
+    const raw = el.value.trim();
+    if (raw === '') return { ok: true, v: null };
+    const n = Number(raw.replace(/,/g, ''));
+    return Number.isFinite(n) && n >= 0 ? { ok: true, v: n } : { ok: false };
+  };
+  const close = () => { modal.hidden = true; cleanup(); };
+  async function save() {
+    const p = readNum(power), f = readNum(fixed);
+    if (!p.ok) { toast(`"${power.value}" isn't a price — use a number like 0.4`, false); return; }
+    if (!f.ok) { toast(`"${fixed.value}" isn't a price — use a number like 2 or 4.5`, false); return; }
+    if (mode.value === 'fixed' && f.v === null) { toast('Enter the price per harvested unit', false); fixed.focus(); return; }
+    const value = { mode: mode.value, power_cpu: p.v || 0, fixed_cpu: f.v };
+    let res;
+    try { res = await apiFetch('PUT', 'api/prefs.php', { data: { ui: { harvest_cost: value } } }); }
+    catch (e) { res = { ok: false, error: String(e) }; }
+    if (!res || !res.ok) { toast((res && res.error) || 'Couldn\'t save the harvest cost', false); return; }
+    harvState.cost = harvCostNormalize(value);
+    close();
+    toast(value.mode === 'free' ? 'Harvested stock stays free'
+      : value.mode === 'fixed' ? `Harvested units now cost ${harvFmtCpu(value.fixed_cpu)} cr each`
+        : 'Harvested units now carry their maintenance and power');
+  }
+  function onKey(e) {
+    if (e.key === 'Escape') close();
+    if (e.key === 'Enter' && e.target.tagName !== 'SELECT') save();
+  }
+  function onBackdrop(e) { if (e.target === modal) close(); }
+  function cleanup() {
+    modal.removeEventListener('keydown', onKey);
+    modal.removeEventListener('click', onBackdrop);
+    mode.removeEventListener('change', sync);
+    $('#harv-cost-save').removeEventListener('click', save);
+    $('#harv-cost-cancel').removeEventListener('click', close);
+  }
+  modal.addEventListener('keydown', onKey);
+  modal.addEventListener('click', onBackdrop);
+  mode.addEventListener('change', sync);
+  $('#harv-cost-save').addEventListener('click', save);
+  $('#harv-cost-cancel').addEventListener('click', close);
+}
+
+// "Add to My Stockpile?" with the batch's cost each (prefilled, editable) and
+// the My CPU it blends to. Resolves { add, cpu } (cpu null = leave My CPU) or null.
+function harvStockpileDialog({ name, units, cost, settings, item }) {
+  return new Promise((resolve) => {
+    const modal = $('#harv-stk-modal');
+    const unitsIn = $('#harv-stk-units');
+    const cpuIn = $('#harv-stk-cpu');
+    const free = !settings || settings.mode === 'free';
+    $('#harv-stk-hint').innerHTML = `Emptied ≈ <b>${fmtNum(Math.floor(units))}</b> units of <b>${escapeHtml(name)}</b> — save them to your stockpile, or cancel to skip.`;
+    $('#harv-stk-units-label').textContent = `${name} units`;
+    unitsIn.value = String(Math.floor(units));
+    $('#harv-stk-cpuwrap').hidden = free;
+    cpuIn.value = cost && cost.units > 0 ? String(harvRound2(cost.total / cost.units)) : '';
+    const line = free ? '' : (cost ? harvCostLine(cost, settings)
+      : 'No cost worked out for this batch — type one, or leave it blank to keep My CPU as it is.');
+    $('#harv-stk-breakdown').innerHTML = line;
+    $('#harv-stk-breakdown').hidden = !line;
+    const blendEl = $('#harv-stk-blend');
+    const readCpu = () => {
+      const raw = cpuIn.value.trim();
+      if (free || raw === '') return null;
+      const n = Number(raw.replace(/,/g, ''));
+      return Number.isFinite(n) && n >= 0 ? n : NaN;
+    };
+    const paint = () => {
+      const add = Math.round(parseAmount(unitsIn.value));
+      const cpu = readCpu();
+      if (free || cpu === null || Number.isNaN(cpu) || !(add > 0)) { blendEl.hidden = true; return; }
+      const oldCpu = item ? item.my_cpu : null;
+      const has = oldCpu !== null && oldCpu !== undefined && oldCpu !== '';
+      const next = harvBlendCpu(item ? item.stock : 0, oldCpu, add, cpu);
+      blendEl.innerHTML = has && Number(item.stock) > 0
+        ? `My CPU ${harvFmtCpu(oldCpu)} → <b>${harvFmtCpu(next)}</b> cr, averaged with the ${fmtNum(item.stock)} you have.`
+        : `My CPU becomes <b>${harvFmtCpu(next)}</b> cr.`;
+      blendEl.hidden = false;
+    };
+    paint();
+    modal.hidden = false;
+    unitsIn.focus();
+    unitsIn.select();
+    function close(v) {
+      modal.hidden = true;
+      modal.removeEventListener('keydown', onKey);
+      modal.removeEventListener('click', onBackdrop);
+      unitsIn.removeEventListener('input', paint);
+      cpuIn.removeEventListener('input', paint);
+      $('#harv-stk-ok').removeEventListener('click', onOk);
+      $('#harv-stk-cancel').removeEventListener('click', onCancel);
+      resolve(v);
+    }
+    function onOk() {
+      const add = Math.round(parseAmount(unitsIn.value));
+      if (Number.isNaN(add) || add <= 0) { toast(`"${unitsIn.value}" isn't an amount — try 12000 or 12k`, false); return; }
+      const cpu = readCpu();
+      if (Number.isNaN(cpu)) { toast(`"${cpuIn.value}" isn't a cost — use a number like 0.5`, false); return; }
+      close({ add, cpu });
+    }
+    function onCancel() { close(null); }
+    function onKey(e) { if (e.key === 'Escape') onCancel(); if (e.key === 'Enter') onOk(); }
+    function onBackdrop(e) { if (e.target === modal) onCancel(); }
+    modal.addEventListener('keydown', onKey);
+    modal.addEventListener('click', onBackdrop);
+    unitsIn.addEventListener('input', paint);
+    cpuIn.addEventListener('input', paint);
+    $('#harv-stk-ok').addEventListener('click', onOk);
+    $('#harv-stk-cancel').addEventListener('click', onCancel);
+  });
 }
 
 // resource name → site id (exact match) for the stockpile hand-off
@@ -1173,24 +1423,21 @@ async function harvResourceId(name) {
 }
 
 // "you just pulled ~N units of X — stockpile them?" — create-or-increment
-async function harvOfferStockpile(name, units) {
+// cost = harvBatchCost (or harvCostAdd'ed) for the batch, or null — it prefills
+// the dialog's Cost each, which blends into My CPU (Ideas #89)
+async function harvOfferStockpile(name, units, cost = null) {
   if (!name || !(units > 0)) return;
-  const raw = await charDialog({
-    title: 'Add to My Stockpile?',
-    label: `${name} units`,
-    hint: `Emptied ≈ <b>${fmtNum(Math.floor(units))}</b> units of <b>${escapeHtml(name)}</b> — save them to your stockpile, or cancel to skip.`,
-    value: String(Math.floor(units)),
-    confirm: 'Add to Stockpile',
-    icon: 'fa-cubes',
-  });
-  if (raw === null) return;
-  const add = Math.round(parseAmount(raw));
-  if (Number.isNaN(add) || add <= 0) return;
+  const settings = await harvCostSettings();
+  // look the row up first so the dialog can show the My CPU it blends to
+  if (typeof stkState !== 'undefined' && !stkState.items.length) {
+    try { await syncStockpile(); } catch (_) { /* lookup below still tries */ }
+  }
+  const findRow = () => stkState.items.find((i) => String(i.name).toLowerCase() === name.toLowerCase());
+  const got = await harvStockpileDialog({ name, units, cost, settings, item: findRow() || null });
+  if (!got) return;
+  const { add, cpu } = got;
   try {
-    if (typeof stkState !== 'undefined' && !stkState.items.length) {
-      try { await syncStockpile(); } catch (_) { /* lookup below still tries */ }
-    }
-    let item = stkState.items.find((i) => String(i.name).toLowerCase() === name.toLowerCase());
+    let item = findRow();
     if (!item) {
       const rid = await harvResourceId(name);
       if (!rid) { toast(`Couldn't find ${name} on the site — add it to your stockpile manually`, false); return; }
@@ -1203,9 +1450,14 @@ async function harvOfferStockpile(name, units) {
     }
     if (!item) { toast('Stockpile row not found after adding — check My Stockpile', false); return; }
     const newStock = (Number(item.stock) || 0) + add;
-    const res = await api().update_stockpile(item.stockpile_id, newStock);
-    if (res.ok) { toast(`${name}: stockpile → ${fmtNum(newStock)}`); syncStockpile(); }
-    else toast(res.error || 'Stockpile update failed', false);
+    const newCpu = harvBlendCpu(item.stock, item.my_cpu, add, cpu);
+    const res = newCpu === undefined
+      ? await api().update_stockpile(item.stockpile_id, newStock)
+      : await api().update_stockpile(item.stockpile_id, newStock, newCpu);
+    if (res.ok) {
+      toast(`${name}: stockpile → ${fmtNum(newStock)}${newCpu === undefined ? '' : `, My CPU ${harvFmtCpu(newCpu)} cr`}`);
+      syncStockpile();
+    } else toast(res.error || 'Stockpile update failed', false);
   } catch (e) { toast(String(e), false); }
 }
 
@@ -1215,11 +1467,15 @@ async function harvBulk(packUp) {
   const items = harvFilteredItems();
   if (!items.length) { toast('No harvesters in view', false); return; }
   const totals = {};
+  const costs = {}; // per resource, summed over its harvesters
+  const settings = await harvCostSettings();
   const now = harvNow();
   for (const h of items) {
     const hop = harvHopper(h);
+    const cost = harvBatchCost(h, hop, settings);
     if (hop && hop.units > 0 && h.resource_name) {
       totals[h.resource_name] = (totals[h.resource_name] || 0) + hop.units;
+      costs[h.resource_name] = harvCostAdd(costs[h.resource_name] || null, cost);
     }
     if (packUp) {
       await apiFetch('DELETE', 'api/harvesters.php', { data: { id: h.id } });
@@ -1227,7 +1483,7 @@ async function harvBulk(packUp) {
       await apiFetch('PUT', 'api/harvesters.php', { data: { id: h.id, hopper_emptied_at: now } });
       await apiFetch('POST', 'api/harvesters.php?action=event', { data: {
         harvester_id: h.id, kind: 'hopper',
-        detail: `Emptied hopper${hop ? ` (~${fmtShort(hop.units)} units)` : ''}`,
+        detail: harvEmptyDetail(hop, cost),
         amount: hop ? Math.round(hop.units) : null,
       } });
     }
@@ -1237,7 +1493,7 @@ async function harvBulk(packUp) {
     : `Emptied ${items.length} hopper${items.length === 1 ? '' : 's'}`);
   loadHarvesters();
   for (const [name, units] of Object.entries(totals)) {
-    await harvOfferStockpile(name, units); // one ask per distinct resource
+    await harvOfferStockpile(name, units, costs[name]); // one ask per distinct resource
   }
 }
 
@@ -1287,13 +1543,14 @@ async function harvClone(h) {
 
 async function harvDelete(h) {
   const hopper = harvHopper(h); // capture before it's gone
+  const cost = harvBatchCost(h, hopper, await harvCostSettings());
   const res = await apiFetch('DELETE', 'api/harvesters.php', { data: { id: h.id } });
   if (!res.ok) { toast(res.error || 'Delete failed', false); return; }
   toast(`Removed ${h.name || h.harvester_type}`);
   loadHarvesters();
   // reclaiming dumps the hopper into your inventory — offer it to the stockpile
   if (hopper && hopper.units > 0 && h.resource_name) {
-    await harvOfferStockpile(h.resource_name, hopper.units);
+    await harvOfferStockpile(h.resource_name, hopper.units, cost);
   }
 }
 
@@ -1537,6 +1794,7 @@ function initHarvesters() {
     harvState.query = $('#harv-search').value.trim();
     renderHarvesters();
   });
+  $('#harv-costs').addEventListener('click', () => harvOpenCosts());
   $('#harv-emptyall').addEventListener('click', (e) => {
     if (!confirmArm(e.currentTarget, 'Click again to empty ALL in view')) return;
     harvBulk(false);

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
   <link rel="stylesheet" href="css/contracts.css?v=20261224ct">
+  <link rel="stylesheet" href="css/stockpile-import.css?v=20261224idea102">
 </head>
 <body>
   <div id="holiday-bar" class="holiday-bar" hidden></div>
@@ -563,6 +564,7 @@
              title="Click a stock number to edit it. Changes push to swgtracker.com immediately."></i>
           <input id="stk-search" type="text" class="form-control filter-input head-search" placeholder="Search stockpile...">
           <button id="stk-min-btn" class="btn btn-sm btn-outline-secondary" title="Get told when your stockpile of a class drops below the least you want to keep"><i class="fa-regular fa-bell"></i> Alerts <span id="stk-min-pill" class="stk-min-pill" hidden></span></button>
+          <button id="stk-import" data-sti="import" class="btn btn-sm btn-outline-secondary" title="Import your stockpile from a CSV file or a pasted list — or export it as CSV"><i class="fa-solid fa-file-import"></i> Import</button>
           <button id="stk-new-bucket" class="btn btn-sm btn-outline-secondary" title="Create a group — then drag resources into it to organize your stockpile"><i class="fa-solid fa-folder-plus"></i> New Group</button>
           <button class="btn btn-icon" data-refresh="stockpile" title="Sync with server"><i class="fa-solid fa-rotate-right"></i></button>
         </div>
@@ -5173,7 +5175,8 @@
   <script src="js/resource.js?v=20261224merge"></script>
   <script src="js/spawn-odds.js?v=20261218rg"></script>
   <script src="js/schematics.js?v=20261217caps"></script>
-  <script src="js/stockpile.js?v=20261214ideas"></script>
+  <script src="js/stockpile.js?v=20261224idea102"></script>
+  <script src="js/stockpile-import.js?v=20261224idea102"></script>
   <script src="js/stockpile-summary.js?v=20261214ideas"></script>
   <script src="js/stockpile-min.js?v=20261214ideas"></script>
   <script src="js/wishlist.js?v=20261214ideas"></script>

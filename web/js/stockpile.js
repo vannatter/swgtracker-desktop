@@ -732,6 +732,13 @@ function initStockpile() {
   $('#stk-search').addEventListener('input', () => renderStockpile());
   $('[data-refresh="stockpile"]').addEventListener('click', () => syncStockpile());
   $('#stk-new-bucket')?.addEventListener('click', () => stkNewBucket());
+  // Import CSV (js/stockpile-import.js): reload once an import has saved anything
+  document.addEventListener('stockpile-imported', (e) => {
+    stkPage1 = null;
+    syncStockpile();
+    // rows that came off the wishlist
+    if (e.detail && e.detail.promoted && typeof syncWishlist === 'function') syncWishlist();
+  });
 
   // Column sort (+ select-all lives in the header when buckets are on)
   $('#stk-head').addEventListener('click', (e) => {

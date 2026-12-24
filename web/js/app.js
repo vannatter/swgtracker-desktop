@@ -115,6 +115,7 @@ const PAGE_LOADERS = {
   ideas: () => loadIdeas(),
   prices: () => loadPriceGuide(),
   trade: () => loadTradePage(),
+  contracts: () => loadContractsPage(),
   about: () => loadAbout(),
 };
 const loadedPages = new Set();
@@ -1568,6 +1569,7 @@ async function boot() {
   initIdeas();
   initPriceGuide();
   initTradeBoard();
+  if (typeof initContracts === 'function') initContracts();
   initMacros();
   initAliases();
   initCommunityMacros();

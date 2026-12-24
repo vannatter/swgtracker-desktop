@@ -215,6 +215,12 @@ function renderResourcePage(data) {
     : (data.related_schematics || []).length ? 'related'
     : (data.used_ins || []).length ? 'used' : 'top';
   rdTabState.sortField = ''; // fresh resource, natural order
+  rdState.ctCount = 0;
+  if (typeof ctResourceCount === 'function') {
+    // the Contracts tab's count arrives on its own — repaint the tabs when it does
+    const rid = r.id;
+    ctResourceCount(rid).then((n) => { if (rdState.res && rdState.res.id === rid) { rdState.ctCount = n; renderRdTabs(); } }).catch(() => {});
+  }
   renderRdTabs();
   renderRdTable();
   rdSyncNotesTab();
@@ -623,6 +629,9 @@ function renderRdTabs() {
     ['related', `Related Schematics (${(d.related_schematics || []).length})`],
     ['used', `Used In (${(d.used_ins || []).length})`],
     ['calc', '<i class="fa-solid fa-calculator"></i> Extraction Calculator'],
+    // Contracts (js/contracts.js): a spawn that's in, or one with contracts still taking offers
+    ...(typeof ctResourceTabWanted === 'function' && ctResourceTabWanted(r, rdState.ctCount)
+      ? [['contracts', `<i class="fa-solid fa-file-contract"></i> Contracts${safeInt(rdState.ctCount) ? ` (${safeInt(rdState.ctCount)})` : ''}`]] : []),
     // ['locations', '<i class="fa-solid fa-map-location-dot"></i> Locations'], // built, parked for now (Dustin) — the pane + planetmap.js wiring stay in place
     ['notes', '<i class="fa-solid fa-comment"></i> Notes'],
   ];
@@ -637,12 +646,18 @@ function rdSyncNotesTab() {
   const notes = rdTabState.tab === 'notes';
   const calc = rdTabState.tab === 'calc';
   const loc = rdTabState.tab === 'locations';
-  const pane = notes || calc || loc;
+  const ct = rdTabState.tab === 'contracts';
+  const pane = notes || calc || loc || ct;
   document.querySelector('.rd-table-wrap').hidden = pane;
   if (pane) $('#rd-tabnote').hidden = true; // the rank explainer belongs to the data tabs
   $('#rd-comments').hidden = !notes;
   $('#rd-calc').hidden = !calc;
   $('#rd-locations').hidden = !loc;
+  const ctPane = $('#rd-contracts');
+  if (ctPane) {
+    ctPane.hidden = !ct;
+    if (ct && typeof ctMountResource === 'function' && rdState.res) ctMountResource(ctPane, rdState.res);
+  }
   if (loc) rdInitLocations(); // Leaflet needs a visible container — build/re-measure now
 }
 
@@ -1065,6 +1080,14 @@ function initResourcePage() {
     if (link) showPage(link.dataset.nav);
   });
 
+  // the Contracts tab's count changes when a contract is posted or closed (js/contracts.js)
+  document.addEventListener('ct:rescount', (e) => {
+    const d = e.detail || {};
+    if (!rdState.res || safeInt(rdState.res.id) !== d.rid || safeInt(rdState.ctCount) === d.n) return;
+    rdState.ctCount = d.n;
+    renderRdTabs();
+  });
+
   // Tab switching (each tab starts back in its natural order)
   $('#rd-tabs').addEventListener('click', (e) => {
     const tab = e.target.closest('[data-rdtab]');
@@ -1074,7 +1097,7 @@ function initResourcePage() {
     document.querySelectorAll('#rd-tabs [data-rdtab]').forEach((t) =>
       t.classList.toggle('active', t === tab));
     rdSyncNotesTab();
-    if (!['notes', 'calc', 'locations'].includes(rdTabState.tab)) renderRdTable();
+    if (!['notes', 'calc', 'locations', 'contracts'].includes(rdTabState.tab)) renderRdTable();
   });
 
   // Column sorting within a tab

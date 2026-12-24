@@ -16,7 +16,7 @@ let SRV_CONTROLLED = new Set(['resources', 'shop', 'schematics', 'topspawns', 'a
   'restree', 'stables', 'pets', 'creatures', 'specials', 'hydro', 'incubator', 'mutation',
   'myschematics', 'stockpile', 'components', 'cgroups', 'wishlist', 'networth',
   'sales', 'insights', 'customers', 'commissions', 'purchases', 'inventory', 'restock', 'expired',
-  'upkeep', 'prices', 'trade', 'harvesters', 'factories', 'signs',
+  'upkeep', 'prices', 'trade', 'contracts', 'harvesters', 'factories', 'signs',
   'characters', 'monitor', 'notes', 'macros', 'aliases', 'scanner', 'wardrobe', 'isd', 'home', 'ideas']);
 // what a new server starts with — only used before the site has ever answered
 // no 'topspawns': a new server has rankings off until an admin turns Top Spawns on (Admin › Servers)

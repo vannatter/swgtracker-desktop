@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
+  <link rel="stylesheet" href="css/contracts.css?v=20261224ct">
 </head>
 <body>
   <div id="holiday-bar" class="holiday-bar" hidden></div>
@@ -101,6 +102,8 @@
         <li class="nav-item nav-group-item" data-page="prices" data-group="vendors" title="Going rates from everyone's tracked sales"><i class="fa-solid fa-scale-balanced"></i> Price Guide</li>
         <li class="nav-item nav-group-item" data-page="trade" data-group="vendors" title="Resources players want to buy and have for sale"><i class="fa-solid fa-handshake"></i> Trade Board
           <span id="nav-trade-pill" class="nav-pill" title="New Trade Board matches" hidden></span></li>
+        <li class="nav-item nav-group-item" data-page="contracts" data-group="vendors" title="Buy resources at your price — post a contract, sellers offer or bid"><i class="fa-solid fa-file-contract"></i> Contracts
+          <span id="nav-contracts-pill" class="nav-pill" title="New on Contracts" hidden></span></li>
         <li class="nav-group-head" data-navgroup="structures"><i class="fa-solid fa-building"></i> Structures <i class="fa-solid fa-caret-down nav-group-caret"></i><span class="nav-group-dot" hidden></span></li>
         <li class="nav-item nav-group-item" data-page="harvesters" data-group="structures"><i class="fa-solid fa-tractor"></i> Harvesters
           <span id="nav-harv-pill" class="nav-pill" title="Full hoppers waiting to be emptied" hidden></span></li>
@@ -417,6 +420,8 @@
           </div>
         </div>
         <div id="rd-comments" class="cmt-section" hidden></div>
+        <!-- Contracts pane (the 'contracts' tab): this spawn's contracts taking offers (js/contracts.js ctMountResource) -->
+        <div id="rd-contracts" class="rd-contracts" hidden></div>
       </section>
 
       <!-- Shortlist: compare / shop mode — resources grouped by class, side by side -->
@@ -1603,6 +1608,25 @@
             <div id="tb-match-empty" class="empty-state" hidden>No matches yet — when someone wants what you're selling, or sells what you want, they show up here.</div>
           </div>
         </div>
+      </section>
+
+      <!-- Resource contracts (Ideas #104): buyers post, sellers offer or bid — js/contracts.js fills #ct-root; site /contracts.php mirrors -->
+      <section id="page-contracts" class="page">
+        <div class="page-head">
+          <h1>Contracts</h1>
+          <i class="fa-solid fa-circle-info info-tip"
+             title="Buy resources at your price. Post a contract for a spawn — price per unit, how many, and a deadline some days after it despawns — and sellers offer at your price or bid their own. Open contracts take any amount from anyone; closed ones want one seller for the whole lot. Accept or decline each offer, trade in game, then mark it received to add it to My Stockpile. Both sides rate each trade privately: nobody sees ratings, but a player several traders rated badly comes with a warning."></i>
+          <input id="ct-search" type="text" class="form-control filter-input head-search ct-board-only" placeholder="Search resources or buyers...">
+          <select id="ct-kind" class="form-select filter-select ct-board-only" title="Open or closed contracts">
+            <option value="">Open and closed</option><option value="open">Open — any amount</option><option value="closed">Closed — one seller</option>
+          </select>
+          <select id="ct-sort" class="form-select filter-select ct-board-only" title="Order">
+            <option value="newest">Newest</option><option value="cpu">Best price</option><option value="ending">Ending soonest</option>
+          </select>
+          <button id="ct-new" class="btn btn-sm btn-accent" title="Ask sellers for a resource at your price"><i class="fa-solid fa-file-contract"></i> New contract</button>
+          <button class="btn btn-icon" data-refresh="contracts" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
+        </div>
+        <div id="ct-root"></div>
       </section>
 
       <section id="page-ideas" class="page">
@@ -5138,14 +5162,14 @@
   <!-- Classic scripts sharing one top-level scope; app.js boots last. -->
   <script src="js/class_caps.js?v=20261012a"></script>
   <script src="js/shared.js?v=20261218up"></script>
-  <script src="js/servers.js?v=20261218rk"></script>
+  <script src="js/servers.js?v=20261224ct"></script>
   <script src="js/report.js?v=20261119"></script>
   <script src="js/shop.js?v=20261207ld"></script>
   <script src="js/help.js?v=20261217srv"></script>
   <script src="js/resources.js?v=20261218rk"></script>
   <script src="js/share-card.js?v=20261022y"></script>
   <script src="js/share-wizard.js?v=20261213b"></script>
-  <script src="js/resource.js?v=20261224icpu"></script>
+  <script src="js/resource.js?v=20261224merge"></script>
   <script src="js/spawn-odds.js?v=20261218rg"></script>
   <script src="js/schematics.js?v=20261217caps"></script>
   <script src="js/stockpile.js?v=20261214ideas"></script>
@@ -5223,12 +5247,13 @@
   <script src="js/priceguide.js?v=20261117ux3"></script>
   <script src="js/vendor-upkeep.js?v=20261214ideas"></script>
   <script src="js/cgroups.js?v=20261214ideas"></script>
-  <script src="js/navbadges.js?v=20261224nav"></script>
+  <script src="js/navbadges.js?v=20261224merge"></script>
   <script src="js/tour.js?v=20261214ideas"></script>
   <script src="js/beastshare.js?v=20261214ideas"></script>
   <script src="js/trade.js?v=20261215a"></script>
+  <script src="js/contracts.js?v=20261224ct"></script>
   <script src="js/shops.js?v=20261217b"></script>
-  <script src="js/app.js?v=20261224nav"></script>
+  <script src="js/app.js?v=20261224merge"></script>
   <script src="js/restock.js?v=20261214rq1"></script>
   <script src="js/commissions.js?v=20261214rq1"></script>
   <script src="js/expired.js?v=20261214rq1"></script>

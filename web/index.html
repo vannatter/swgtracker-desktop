@@ -1132,6 +1132,7 @@
           <input id="harv-search" type="text" class="form-control filter-input head-search" placeholder="Search..."
                  title="Searches nickname, type, resource, planet, and character" autocomplete="off">
           <button id="harv-service" class="btn btn-sm btn-outline-secondary" title="Which harvesters need power, maintenance or emptying soon — grouped by planet, with what to bring"><i class="fa-solid fa-route"></i> Service run</button>
+          <button id="harv-costs" class="btn btn-sm btn-outline-secondary" title="What a harvested unit costs you — emptying a hopper adds its maintenance and power to that resource's My CPU"><i class="fa-solid fa-coins"></i> Costs</button>
           <button id="harv-emptyall" class="btn btn-sm btn-outline-secondary" title="Mark every hopper in view emptied — the pulled units get offered to your stockpile"><i class="fa-solid fa-box-open"></i> Empty All</button>
           <button id="harv-packall" class="btn btn-sm btn-outline-secondary" title="Pack up (redeed) every harvester in view — hopper contents offered to your stockpile first"><i class="fa-solid fa-box-archive"></i> Pack All</button>
           <button id="harv-newgroup" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-folder-plus"></i> New Group</button>
@@ -4134,6 +4135,57 @@
     </div>
   </div>
 
+  <!-- harvest costs (Ideas #89): how an emptied hopper prices into My CPU -->
+  <div id="harv-cost-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card inv-add-card harv-cost-card">
+      <h2>Harvest costs</h2>
+      <div class="settings-hint">What a harvested unit costs you. When you empty a hopper, the cost each blends into that resource's My CPU on My Stockpile, so factory run costs and profit count it.</div>
+      <div class="inv-add-field">
+        <label class="sp-field-label" for="harv-cost-mode">Price harvested units by</label>
+        <select id="harv-cost-mode" class="form-select filter-select">
+          <option value="upkeep">Upkeep — the maintenance and power spent</option>
+          <option value="fixed">A fixed price per unit</option>
+          <option value="free">Free — leave My CPU alone</option>
+        </select>
+      </div>
+      <div class="inv-add-field" id="harv-cost-powerwrap">
+        <label class="sp-field-label" for="harv-cost-power">A unit of power costs me <span class="settings-sub">cr</span></label>
+        <input id="harv-cost-power" type="text" inputmode="decimal" class="form-control filter-input" placeholder="0" autocomplete="off">
+        <div class="settings-hint">Use what you pay for energy, or your generators' maintenance per unit of power. Blank = 0, so only maintenance counts. Maintenance always uses each harvester's own rate, with the Master Merchant discount.</div>
+      </div>
+      <div class="inv-add-field" id="harv-cost-fixedwrap" hidden>
+        <label class="sp-field-label" for="harv-cost-fixed">Cost per unit harvested <span class="settings-sub">cr</span></label>
+        <input id="harv-cost-fixed" type="text" inputmode="decimal" class="form-control filter-input" placeholder="e.g. 2" autocomplete="off">
+      </div>
+      <div class="inv-add-actions">
+        <button id="harv-cost-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="harv-cost-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-check"></i> Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- "Add to My Stockpile?" after emptying a hopper: units + cost each (blends into My CPU) -->
+  <div id="harv-stk-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card inv-add-card harv-stk-card">
+      <h2>Add to My Stockpile?</h2>
+      <div id="harv-stk-hint" class="settings-hint"></div>
+      <div class="inv-add-field">
+        <label id="harv-stk-units-label" class="sp-field-label" for="harv-stk-units">Units</label>
+        <input id="harv-stk-units" type="text" inputmode="decimal" class="form-control filter-input" autocomplete="off">
+      </div>
+      <div class="inv-add-field" id="harv-stk-cpuwrap">
+        <label class="sp-field-label" for="harv-stk-cpu">Cost each <span class="settings-sub">cr — blank keeps My CPU as it is</span></label>
+        <input id="harv-stk-cpu" type="text" inputmode="decimal" class="form-control filter-input" autocomplete="off">
+        <div id="harv-stk-breakdown" class="settings-hint harv-stk-line"></div>
+        <div id="harv-stk-blend" class="settings-hint harv-stk-line" hidden></div>
+      </div>
+      <div class="inv-add-actions">
+        <button id="harv-stk-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="harv-stk-ok" class="btn btn-sm btn-accent"><i class="fa-solid fa-cubes"></i> Add to Stockpile</button>
+      </div>
+    </div>
+  </div>
+
   <div id="harv-modal" class="key-gate" hidden>
     <div class="key-gate-card sp-card harv-form-card">
       <h2 id="harv-form-title">Add Harvester</h2>
@@ -5173,7 +5225,7 @@
   <script src="js/resource.js?v=20261224merge"></script>
   <script src="js/spawn-odds.js?v=20261218rg"></script>
   <script src="js/schematics.js?v=20261217caps"></script>
-  <script src="js/stockpile.js?v=20261214ideas"></script>
+  <script src="js/stockpile.js?v=20261224idea89"></script>
   <script src="js/stockpile-summary.js?v=20261214ideas"></script>
   <script src="js/stockpile-min.js?v=20261214ideas"></script>
   <script src="js/wishlist.js?v=20261214ideas"></script>
@@ -5193,7 +5245,7 @@
   <script src="js/insights-outlook.js?v=20261117ux3"></script>
   <script src="js/insights-profit.js?v=20261207run"></script>
   <script src="js/purchases.js?v=20261031b"></script>
-  <script src="js/harvesters.js?v=20261215c"></script>
+  <script src="js/harvesters.js?v=20261224idea89"></script>
   <script src="js/harvesters-service.js?v=20261203svc"></script>
   <script src="js/factories.js?v=20261215c"></script>
   <script src="js/factories-ready.js?v=20261103dh"></script>

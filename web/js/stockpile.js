@@ -16,7 +16,7 @@ const STK_COLUMNS = [
   ['SR', 'sr', 'stat'], ['UT', 'ut', 'stat'], ['FL', 'fl', 'stat'],
   ['PE', 'pe', 'stat'],
   ['Amount', 'stock', 'stat', 'Click a value to edit — supports shorthand like 300k / 4.5m'],
-  ['My CPU', 'my_cpu', 'stat', 'Your cost per unit — what you paid (0 = mined it yourself). Click to edit; the Lab uses this for cost math.'],
+  ['My CPU', 'my_cpu', 'stat', 'Your cost per unit — what you paid. Harvested stock picks up its upkeep cost when you empty a hopper (Harvesters › Costs). Click to edit; the Lab, run costs and profit use this.'],
   ['Schem', 'schem_count', 'stat', 'How many of your crafting-list schematics use this resource — hover a count for the names'],
   ['Added', 'date_added', 'col-text', 'When you stockpiled it — click the header to sort newest first'],
 ];
@@ -106,9 +106,9 @@ function stkRowHtml(item, idx) {
     if (field === 'date_added') return `<td class="col-text">${fmtAgoTip(item.date_added)}</td>`;
     if (field === 'my_cpu') {
       const has = item.my_cpu !== null && item.my_cpu !== undefined && item.my_cpu !== '';
-      if (has) return `<td class="stat stk-stock" data-mycpu="${idx}" title="Your cost per unit — what you paid (0 = mined it yourself)">${Number(item.my_cpu)}</td>`;
+      if (has) return `<td class="stat stk-stock" data-mycpu="${idx}" title="Your cost per unit — what you paid. Harvested stock picks up its upkeep cost when you empty a hopper (Harvesters › Costs)">${Number(item.my_cpu)}</td>`;
       const e = stkEcpu(item);
-      return `<td class="stat stk-stock" data-mycpu="${idx}" title="${e ? `Not set — the site's eCPU for this resource is ${e} cr, which the Lab uses until you set yours. Click to set what you paid` : 'Your cost per unit — what you paid (0 = mined it yourself)'}">${stkMyCpuEmpty(item)}</td>`;
+      return `<td class="stat stk-stock" data-mycpu="${idx}" title="${e ? `Not set — the site's eCPU for this resource is ${e} cr, which the Lab uses until you set yours. Click to set what you paid` : 'Your cost per unit — what you paid. Harvested stock picks up its upkeep cost when you empty a hopper (Harvesters › Costs)'}">${stkMyCpuEmpty(item)}</td>`;
     }
     if (field === 'score') {
       const v = safeInt(item.score); // 0–100, already a percent
@@ -501,7 +501,7 @@ function openMyCpuEditor(cell) {
   const current = has ? Number(item.my_cpu) : '';
   const e = stkEcpu(item);
   cell.innerHTML = `<input type="text" inputmode="decimal" class="stock-input" value="${current}"${!has && e ? ` placeholder="~${e}"` : ''}
-    title="Cost per unit — 0 = self-mined, blank clears">`;
+    title="Cost per unit — 0 = free, blank clears">`;
   const input = cell.querySelector('input');
   input.focus();
   input.select();

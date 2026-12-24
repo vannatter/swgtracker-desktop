@@ -33,6 +33,8 @@ const RES_COLUMNS = [
   ['Name', 'name', 'col-name'],
   ['Type', 'type_name', 'col-text'],
   ['<i class="fa-solid fa-circle-half-stroke" title="In spawn (active) / despawned (inactive)"></i>', 'status', 'col-status'],
+  // Fit = your own stat weights (Ideas #91); only while weights are on (resWeightsOn)
+  ['<span title="How well each spawn fits your stat weights, 0–1000">Fit</span>', 'fit', 'stat'],
   ['Score', 'score', 'stat'],
   ['OQ', 'oq', 'stat'], ['CR', 'cr', 'stat'], ['CD', 'cd', 'stat'],
   ['DR', 'dr', 'stat'], ['HR', 'hr', 'stat'], ['MA', 'ma', 'stat'],
@@ -56,13 +58,16 @@ const resState = {
   sortField: '', sortOrder: 'DESC', filters: [], savedSearches: [],
   statusFilter: null, // null = auto (active, or all when filtering); or 'active'/'inactive'/'all'
   colOrder: null, colHidden: new Set(), // user column layout (persisted to localStorage)
+  weights: {}, // your own stat weights, {cd: 66, oq: 33} — ranks by Fit while set (Ideas #91)
+  weightsMeta: null, // what the last load scored against: {caps: 'class'|'own', class, active_only, local}
+  weightSets: [], weightSetsLoaded: false, // named sets, synced through api/prefs.php ui.res_weight_sets
 };
 
 // --- column layout (show/hide + reorder, saved per machine) ---
 // 'name' is locked visible; everything else is user-toggleable. A plain-English
 // label for the stat codes so the column picker reads clearly.
 const RES_COL_LABELS = {
-  name: 'Name', type_name: 'Type', status: 'In spawn', timestamp: 'Spawned', score: 'Score',
+  name: 'Name', type_name: 'Type', status: 'In spawn', timestamp: 'Spawned', score: 'Score', fit: 'Fit (your weights)',
   oq: 'Overall Quality (OQ)', cr: 'Cold Resist (CR)', cd: 'Conductivity (CD)',
   dr: 'Decay Resist (DR)', hr: 'Heat Resist (HR)', ma: 'Malleability (MA)',
   sr: 'Shock Resist (SR)', ut: 'Unit Toughness (UT)', fl: 'Flavor (FL)',
@@ -94,8 +99,15 @@ function resSaveColPref() {
 
 // Effective column tuples [label, field, cls] in the user's order, hidden ones
 // dropped. New columns added to RES_COLUMNS later still appear, beside their default neighbour.
-function resCols() {
-  return resColsAll().filter((c) => RES_COL_LOCKED.has(c[1]) || !resState.colHidden.has(c[1]));
+// The Fit column only shows for rows ranked by your weights (withFit) — Home's
+// Recent Spawns reuses these renderers with rows that have no Fit.
+function resCols(withFit = false) {
+  return resColsAll().filter((c) => (c[1] !== 'fit' || withFit)
+    && (RES_COL_LOCKED.has(c[1]) || !resState.colHidden.has(c[1])));
+}
+// does this row carry a Fit to show? (rows from a weighted load always do, even if null)
+function resRowHasFit(r) {
+  return resWeightsOn() && !!r && Object.prototype.hasOwnProperty.call(r, 'fit');
 }
 
 // the full column list in the user's current order (hidden ones included) —
@@ -166,21 +178,24 @@ function resCardDays(res) {
 function resCardHtml(res) {
   const id = res.id ?? '';
   const isActive = String(res.status ?? res.active ?? res.is_active ?? '0') === '1';
-  const cols = resCols().map((c) => c[1]);
+  const withFit = resRowHasFit(res);
+  const cols = resCols(withFit).map((c) => c[1]);
   const show = (f) => cols.includes(f);
   // mini quality bars for visible score+stat columns; zeros/blanks hidden
+  // (while ranking by your weights, Fit takes Score's place)
   const bars = [];
-  for (const [, f] of resCols()) {
-    if (f !== 'score' && !STAT_FIELDS.has(f)) continue;
+  for (const [, f] of resCols(withFit)) {
+    if (f !== 'score' && f !== 'fit' && !STAT_FIELDS.has(f)) continue;
+    if (f === 'score' && withFit) continue;
     const raw = f === 'score' ? res.score : res[f];
     const v = safeInt(raw);
     if (raw == null || v <= 0) continue; // hide anything that's 0 or blank
-    // quality is value vs the stat's CAP (score is already a 0–100 overall score)
-    const pctQ = f === 'score' ? v : (v / (safeInt(res[`${f}_max`]) || 1000)) * 100;
+    // quality is value vs the stat's CAP (score is already a 0–100 overall score, Fit 0–1000)
+    const pctQ = f === 'score' ? v : f === 'fit' ? v / 10 : (v / (safeInt(res[`${f}_max`]) || 1000)) * 100;
     const q = qualityClass(pctQ);
     const width = Math.max(3, Math.min(100, Math.round(pctQ)));
     bars.push(`<div class="res-cbar">
-      <span class="res-cbar-l">${f === 'score' ? 'Score' : f.toUpperCase()}</span>
+      <span class="res-cbar-l">${f === 'score' ? 'Score' : f === 'fit' ? 'Fit' : f.toUpperCase()}</span>
       <span class="res-cbar-track" title="${pctQ.toFixed(0)}% of cap"><span class="res-cbar-fill ${q}" style="width:${width}%"></span></span>
       <span class="res-cbar-v ${q}">${v}</span>
     </div>`);
@@ -272,27 +287,27 @@ async function resEnsureCatTree() {
 
 // the score + stat columns currently visible (user's column order), for the
 // tree's fixed stat columns — stats matter more than planets, so planets trails
-function resTreeStatCols() {
-  return resCols().filter(([, f]) => f === 'score' || STAT_FIELDS.has(f));
+function resTreeStatCols(withFit = false) {
+  return resCols(withFit).filter(([, f]) => (f === 'score' && !withFit) || f === 'fit' || STAT_FIELDS.has(f));
 }
 function resTreeShowPlanets() { return resCols().some(([, f]) => f === 'planets'); }
 function resTreeColLabel(f) { return f === 'score' ? 'SC' : f.toUpperCase(); }
 
-function resTreeHeaderHtml() {
-  const cells = resTreeStatCols().map(([, f]) => `<span class="res-tree-cell">${resTreeColLabel(f)}</span>`).join('');
+function resTreeHeaderHtml(withFit = false) {
+  const cells = resTreeStatCols(withFit).map(([, f]) => `<span class="res-tree-cell">${resTreeColLabel(f)}</span>`).join('');
   return `<div class="res-tree-header">
     <span class="res-tree-h-name">Resource</span>
     <span class="res-tree-cells">${cells}${resTreeShowPlanets() ? '<span class="res-tree-planetscell">Planets</span>' : ''}</span>
   </div>`;
 }
 
-function resTreeItemHtml(r, depth) {
+function resTreeItemHtml(r, depth, withFit = false) {
   const isActive = String(r.status ?? r.active ?? r.is_active ?? '0') === '1';
-  const cells = resTreeStatCols().map(([, f]) => {
+  const cells = resTreeStatCols(withFit).map(([, f]) => {
     const raw = f === 'score' ? r.score : r[f];
     const v = safeInt(raw);
     if (raw == null || v <= 0) return '<span class="res-tree-cell stat_off">—</span>';
-    const pctQ = f === 'score' ? v : (v / (safeInt(r[`${f}_max`]) || 1000)) * 100;
+    const pctQ = f === 'score' ? v : f === 'fit' ? v / 10 : (v / (safeInt(r[`${f}_max`]) || 1000)) * 100;
     return `<span class="res-tree-cell ${qualityClass(pctQ)}">${v}</span>`;
   }).join('');
   const planets = resTreeShowPlanets() ? `<span class="res-tree-planetscell">${planetsHtml(r)}</span>` : '';
@@ -313,6 +328,8 @@ async function renderResTree(container, rows, opts = {}) {
   if (resState.view !== 'tree' && !opts.force) return; // navigated away while fetching (Home forces its own tree)
   container.classList.add('res-treewrap');
   const { nodes, roots } = tree;
+  const withFit = rows.some(resRowHasFit); // ranked by your weights: Fit in Score's place, best fit first
+  const rank = withFit ? (a, b) => safeInt(b.fit) - safeInt(a.fit) : (a, b) => safeInt(b.score) - safeInt(a.score);
   const byNode = new Map(); const unmatched = new Map();
   for (const r of rows) {
     const code = r.type_code;
@@ -349,18 +366,18 @@ async function renderResTree(container, rows, opts = {}) {
       <span class="res-tree-count">${cnt}</span></div>`;
     if (isCol) return head;
     const kids = liveKids(cur).map((ch) => renderNode(ch, depth + 1)).join('');
-    const own = (byNode.get(cur) || []).slice().sort((a, b) => safeInt(b.score) - safeInt(a.score))
-      .map((r) => resTreeItemHtml(r, depth + 1)).join('');
+    const own = (byNode.get(cur) || []).slice().sort(rank)
+      .map((r) => resTreeItemHtml(r, depth + 1, withFit)).join('');
     return head + kids + own;
   };
   let body = roots.slice().sort(byDesc).map((c) => renderNode(c, 0)).join('');
   for (const [name, items] of unmatched) {
     body += `<div class="res-tree-node res-tree-unmatched" style="padding-left:8px">
       <span class="res-tree-name">${escapeHtml(name)}</span><span class="res-tree-count">${items.length}</span></div>`;
-    body += items.slice().sort((a, b) => safeInt(b.score) - safeInt(a.score)).map((r) => resTreeItemHtml(r, 1)).join('');
+    body += items.slice().sort(rank).map((r) => resTreeItemHtml(r, 1, withFit)).join('');
   }
   container.innerHTML = body
-    ? resTreeHeaderHtml() + body
+    ? resTreeHeaderHtml(withFit) + body
     : '<div class="empty-state">Nothing matches these filters.</div>';
 }
 
@@ -371,8 +388,9 @@ const RES_SORT_LABELS = { timestamp: 'Spawn date' };
 function resPopulateSort() {
   const sel = $('#res-sort');
   if (!sel) return;
-  sel.innerHTML = '<option value="">Default order</option>'
-    + RES_SORT_FIELDS.map((f) => `<option value="${f}">${escapeHtml(RES_SORT_LABELS[f] || resColLabel(f))}</option>`).join('');
+  // ranking by your weights: the default order IS best fit, and Fit is a sort of its own
+  sel.innerHTML = `<option value="">${resWeightsOn() ? 'Best fit (your weights)' : 'Default order'}</option>`
+    + (resWeightsOn() ? ['fit', ...RES_SORT_FIELDS] : RES_SORT_FIELDS).map((f) => `<option value="${f}">${escapeHtml(RES_SORT_LABELS[f] || resColLabel(f))}</option>`).join('');
 }
 function resSyncSort() {
   const sel = $('#res-sort');
@@ -463,7 +481,7 @@ function initResViews() {
 function resRenderColsList() {
   const host = $('#res-cols-list');
   if (!host) return;
-  host.innerHTML = resColsAll().map(([, field]) => {
+  host.innerHTML = resColsAll().filter(([, f]) => f !== 'fit' || resWeightsOn()).map(([, field]) => {
     const locked = RES_COL_LOCKED.has(field);
     const visible = locked || !resState.colHidden.has(field);
     return `<div class="rescol-row" draggable="true" data-colfield="${escapeHtml(field)}">
@@ -538,6 +556,8 @@ function initResCols() {
 // active/inactive/all: an explicit user choice wins; otherwise any active filter
 // widens to 'all' (despawned bests matter), plain browsing stays 'active'.
 function effectiveStatus() {
+  // weights with no class rank the spawns in now only (the server does the same)
+  if (resWeightsForcesActive()) return 'active';
   if (resState.statusFilter) return resState.statusFilter;
   const hasFilters = resNameTerm() || resState.filters.length || $('#res-category').value;
   return hasFilters ? 'all' : 'active';
@@ -597,18 +617,19 @@ function resNameTerm(text) {
 }
 
 // the list header — Home's Recent Spawns reuses it (sort arrows stay the page's)
-function resHeaderHtml() {
+function resHeaderHtml(withFit = false) {
   return `<th class="pin-cell pin-reset ${resState.sortField ? '' : 'active'}" data-pinsort
        title="Pinned first (default order) — click to reset sort"><i class="fa-solid fa-thumbtack"></i></th>` +
     '<th class="pin-cell"></th><th class="pin-cell"></th><th class="pin-cell"></th>' +
-    resCols().map(([label, field, cls]) => {
+    resCols(withFit).map(([label, field, cls]) => {
       const sortable = field !== 'planets' && field !== 'status'; // no server sort column for these
-      const arrow = field === resState.sortField ? (resState.sortOrder === 'ASC' ? ' ▲' : ' ▼') : '';
+      const arrow = field === resState.sortField ? (resState.sortOrder === 'ASC' ? ' ▲' : ' ▼')
+        : (field === 'fit' && !resState.sortField ? ' ▼' : ''); // default order while weighted = best fit
       return `<th class="${cls}"${sortable ? ` data-sort="${field}"` : ''}>${label}${arrow}</th>`;
     }).join('');
 }
 function buildResHeader() {
-  $('#res-head').innerHTML = resHeaderHtml();
+  $('#res-head').innerHTML = resHeaderHtml(resWeightsOn());
 }
 
 function populateFilters() {
@@ -711,7 +732,7 @@ function resRowHtml(res) {
   // '1' = currently in spawn; the live-API list rows carry `status` (active/is_active are fallbacks)
   const isActive = String(res.status ?? res.active ?? res.is_active ?? '0') === '1';
 
-  const cells = resCols().map(([, field]) => {
+  const cells = resCols(resRowHasFit(res)).map(([, field]) => {
     // superscript top-count matches the website: how many schematic formulas
     // rank this spawn top-5 right now — requested by Philosophy/Eponine.
     // data-resname carries the clean name: the cell's TEXT now ends with the
@@ -731,6 +752,11 @@ function resRowHtml(res) {
       const v = res.score; // 0–100, null when unscored
       return v == null ? '<td class="stat stat_off">—</td>'
         : `<td class="stat ${qualityClass(safeInt(v))}">${safeInt(v)}</td>`;
+    }
+    if (field === 'fit') {
+      const v = res.fit; // 0–1000, null when the spawn has none of your weighted stats
+      return v == null ? '<td class="stat stat_off">—</td>'
+        : `<td class="stat res-fit ${qualityClass(safeInt(v) / 10)}">${safeInt(v)}</td>`;
     }
     if (STAT_FIELDS.has(field)) return statCell(res[field], res[`${field}_max`]);
     return `<td>${escapeHtml(String(res[field] ?? ''))}</td>`;
@@ -786,7 +812,8 @@ async function loadResources() {
   // Default order (no column chosen) while showing every status: the server would
   // sort by rating and bury low-quality *active* spawns pages deep. Sort active-first
   // so currently-harvestable resources surface instead of only historical bests.
-  if (!resState.sortField && status === 'all') { sort = 'status'; order = 'DESC'; }
+  // (ranking by your weights: the server's default order is best fit instead)
+  if (!resState.sortField && status === 'all' && !resWeightsOn()) { sort = 'status'; order = 'DESC'; }
   const params = {
     search,
     status,
@@ -811,6 +838,16 @@ async function loadResources() {
   } else if (onlyIds) {
     try { res = await apiFetch('GET', 'api/resources.php', { params: { ids: onlyIds.join(',') } }); }
     catch (e) { res = { ok: false, error: String(e) }; }
+  } else if (resWeightsOn()) {
+    // ranked by your weights: straight to the site (the shell's search bridge has
+    // fixed params). Offline, the bridge's local copy still answers — that page
+    // then gets its Fit worked out here (resFillFit), ranked within the page only.
+    try { res = await apiFetch('GET', 'api/resources.php', { params: { ...params, weights: resWeightsParam() } }); }
+    catch (e) { res = { ok: false, error: String(e) }; }
+    if (!res.ok) {
+      try { const off = await api().search_resources(params); if (off && off.ok) res = off; }
+      catch (_) { /* keep the first error */ }
+    }
   } else {
     try { res = await api().search_resources(params); }
     catch (e) { res = { ok: false, error: String(e) }; }
@@ -850,6 +887,12 @@ async function loadResources() {
     }
   }
 
+  // your weights: the server scores each row (data.weights says against which caps);
+  // an older site, the offline copy or the pinned/stockpiled id fetch don't, so
+  // the Fit for those rows is worked out here with the same math
+  resState.weightsMeta = null;
+  if (resWeightsOn()) resFillFit(rows, data.weights, !!onlyIds);
+
   // Pinned rows float to the top only in the DEFAULT order — an explicit
   // column sort means exactly that sort, pins land wherever they land.
   if (!resState.sortField) {
@@ -873,10 +916,12 @@ async function loadResources() {
     rows = rows.filter((r) => !RES_RECYCLED_CODES.has(String(r.type_code)));
   }
   resState.lastRows = rows; // the waypoints→note export scopes to what's on screen
+  buildResHeader(); // the Fit column comes and goes with your weights
   $('#res-body').innerHTML = rows.map(resRowHtml).join('');
   resWpCounts().then(resAnnotateWaypoints); // waypoint badges land when the (cached) pool answers
   $('#res-status').textContent = `Page ${page} — showing ${rows.length}${fetched === rows.length ? '' : ` of ${fetched}`} resources`
-    + (data.offline ? ' · offline data' : '');
+    + (data.offline ? ' · offline data' : '')
+    + (resState.weightsMeta && resState.weightsMeta.local && !onlyIds && resState.sortField === '' ? ' · ranked by Fit within this page' : '');
   if (data.offline) setOffline(true); // don't wait for the next pulse poll
   updateResPager(page);
   resApplyView(); // reflect the chosen view (cards/grouped) on every load
@@ -914,6 +959,7 @@ function renderResPills() {
     pills.push(resPillHtml(catSel.options[catSel.selectedIndex]?.text?.trim() || catSel.value, 'category'));
   }
   resState.filters.forEach((f, i) => pills.push(resPillHtml(filterLabel(f), 'filter', i)));
+  if (resWeightsOn()) pills.push(resPillHtml(`Weights: ${resWeightsLabel(resState.weights)}`, 'weights').replace('class="res-pill"', 'class="res-pill res-pill-weights" title="Change your weights"'));
   // The status pill is always shown (reflects the effective active/inactive/all);
   // the save/clear controls only appear when there's something real to act on.
   const hasReal = pills.length > 0 || !!resState.statusFilter;
@@ -953,6 +999,7 @@ function applyCategoryFilter(code, label) {
 document.addEventListener('page:again', (e) => {
   if (e.detail?.key !== 'resources') return;
   const dirty = $('#res-search').value || $('#res-planet').value || $('#res-category').value || resState.filters.length || resState.statusFilter || resState.page > 1
+    || resWeightsOn()
     || resOnlySets().length || resState.sortField || resState.sortOrder !== 'DESC';
   if (!dirty) return;
   RES_ONLY.forEach((o) => { $(o.sel).checked = false; });
@@ -968,9 +1015,11 @@ function clearResFilter(kind, i) {
   else if (kind === 'category') $('#res-category').value = '';
   else if (kind === 'status') resState.statusFilter = null;
   else if (kind === 'filter') resState.filters.splice(i, 1);
+  else if (kind === 'weights') resSetWeights({});
   else if (kind === 'all') {
     $('#res-search').value = ''; $('#res-planet').value = ''; $('#res-category').value = '';
     resState.filters = []; resState.statusFilter = null;
+    resSetWeights({});
   }
   resState.page = 1;
   loadResources();
@@ -987,6 +1036,7 @@ function renderFilterMenu() {
   menu.innerHTML = `
     <div class="rfm-sec-label">Status</div>
     <div class="rfm-presets">${statusBtn('active', 'Active')}${statusBtn('inactive', 'Inactive')}${statusBtn('all', 'All')}</div>
+    ${resWeightsForcesActive() ? '<div class="rfm-note">Ranking by your weights with no class picked covers spawns in now only. Pick a class to include despawned ones.</div>' : ''}
     <div class="rfm-sep"></div>`;
   menu.innerHTML += `
     <div class="rfm-sec-label">Quick add</div>
@@ -1017,7 +1067,7 @@ function toggleFilterMenu(show) {
   const menu = $('#res-filter-menu');
   if (!menu) return;
   const willShow = show === undefined ? menu.hidden : show;
-  if (willShow) { toggleBookmarkMenu(false); renderFilterMenu(); menu.hidden = false; } else menu.hidden = true;
+  if (willShow) { toggleBookmarkMenu(false); toggleWeightsMenu(false); renderFilterMenu(); menu.hidden = false; } else menu.hidden = true;
 }
 
 // ---- Bookmark menu (browse/apply saved searches) — saving happens from the
@@ -1037,7 +1087,7 @@ function toggleBookmarkMenu(show) {
   const menu = $('#res-bookmark-menu');
   if (!menu) return;
   const willShow = show === undefined ? menu.hidden : show;
-  if (willShow) { toggleFilterMenu(false); renderBookmarkMenu(); menu.hidden = false; } else menu.hidden = true;
+  if (willShow) { toggleFilterMenu(false); toggleWeightsMenu(false); renderBookmarkMenu(); menu.hidden = false; } else menu.hidden = true;
 }
 
 // ---- Save-search dialog (named from the pills-row bookmark icon) ----
@@ -1077,6 +1127,7 @@ function saveCurrentSearch(name) {
     categoryLabel: catSel.value ? (catSel.options[catSel.selectedIndex]?.text || '') : '',
     statusFilter: resState.statusFilter,
     filters: JSON.parse(JSON.stringify(resState.filters)),
+    ...(resWeightsOn() ? { weights: { ...resState.weights } } : {}), // your stat weights ride along (#91)
   });
   persistSavedSearches();
   toast(`Saved “${name}”`, true);
@@ -1094,6 +1145,7 @@ function applySavedSearch(i) {
   catSel.value = s.category || '';
   resState.statusFilter = s.statusFilter || null;
   resState.filters = JSON.parse(JSON.stringify(s.filters || []));
+  resSetWeights(s.weights || {}); // a search saved without weights clears them
   resState.page = 1;
   loadResources();
 }
@@ -1105,6 +1157,252 @@ async function loadSavedSearches() {
       resState.savedSearches = res.data.resource_saved_searches;
     }
   } catch (_) { /* offline / no config — leave empty */ }
+}
+
+// ---- Rank by your own stat weights (Ideas #91) ----
+// Type the weights you care about (CD 66, OQ 33) and every spawn gets a Fit,
+// 0–1000, with the game's math (weightedQuality in shared.js): each stat over a
+// cap, missing stats dropped and their weight shared out, weights as shares of
+// their sum. The cap is the picked class's (how a schematic slot of that class
+// scores it) or, with no class, each spawn's own. The site does the ranking
+// (api/resources.php weights=cd:66,oq:33); named sets follow the account
+// (api/prefs.php ui.res_weight_sets) so the website shares them.
+const RES_W_STATS = ['oq', 'cr', 'cd', 'dr', 'hr', 'ma', 'sr', 'ut', 'fl', 'pe'];
+const RES_W_SETS_MAX = 30;
+
+// {cd: '66', OQ: 33, xx: 5} -> {oq: 33, cd: 66} in stat order, 1–999 integers only
+function resNormWeights(w) {
+  const out = {};
+  if (!w || typeof w !== 'object') return out;
+  for (const st of RES_W_STATS) {
+    const v = parseInt(w[st] ?? w[st.toUpperCase()], 10);
+    if (Number.isFinite(v) && v > 0) out[st] = Math.min(999, v);
+  }
+  return out;
+}
+function resWeightsOn() { return Object.keys(resState.weights || {}).length > 0; }
+// no class picked: the server ranks only the spawns in now (a sort over every spawn
+// ever is slow and says little)
+function resWeightsForcesActive() {
+  return resWeightsOn() && !$('#res-category').value && !resOnlySets().length;
+}
+function resWeightsParam(w = resState.weights) {
+  return Object.entries(resNormWeights(w)).map(([st, v]) => `${st}:${v}`).join(',');
+}
+function resWeightsLabel(w) {
+  return Object.entries(resNormWeights(w)).map(([st, v]) => `${st.toUpperCase()} ${v}`).join(' · ');
+}
+// "cd 66 oq 33", "CD:66, OQ:33", "cd66 oq33" -> {cd: 66, oq: 33}
+function resParseWeightsLine(text) {
+  const out = {};
+  const re = /\b(oq|cr|cd|dr|hr|ma|sr|ut|fl|pe)\s*[:=]?\s*(\d{1,3})\b/gi;
+  let m;
+  while ((m = re.exec(String(text || '')))) out[m[1].toLowerCase()] = parseInt(m[2], 10);
+  return resNormWeights(out);
+}
+// set (or clear, with {}) the weights; a Fit sort goes with them
+function resSetWeights(w) {
+  resState.weights = resNormWeights(w);
+  if (!resWeightsOn() && resState.sortField === 'fit') resState.sortField = '';
+  resPopulateSort();
+  resSyncSort();
+  const btn = $('#res-weights-btn');
+  if (btn) btn.classList.toggle('on', resWeightsOn());
+}
+
+// Give every row its Fit. Rows the site scored keep theirs; the rest (an older
+// site, the offline copy, the pinned/stockpiled id fetch) are scored here and,
+// in the default order, ranked within the page.
+function resFillFit(rows, meta, idFetch) {
+  const code = $('#res-category').value;
+  const scored = !!meta && !idFetch;
+  if (scored) {
+    resState.weightsMeta = { caps: meta.caps, class: meta.class || '', active_only: !!meta.active_only, local: false };
+    rows.forEach((r) => { if (!Object.prototype.hasOwnProperty.call(r, 'fit')) r.fit = null; });
+    return;
+  }
+  const clsCaps = code && typeof classCaps === 'function' ? classCaps(code) : null;
+  const w = [resState.weights];
+  for (const r of rows) {
+    const caps = clsCaps || Object.fromEntries(RES_W_STATS.map((st) => [st, safeInt(r[`${st}_max`]) || 1000]));
+    const q = weightedQuality(r, w, caps);
+    r.fit = q ? Math.round(q) : null;
+  }
+  if (!resState.sortField && !idFetch) rows.sort((a, b) => safeInt(b.fit) - safeInt(a.fit));
+  else if (resState.sortField === 'fit') rows.sort((a, b) => (resState.sortOrder === 'ASC' ? 1 : -1) * (safeInt(a.fit) - safeInt(b.fit)));
+  resState.weightsMeta = { caps: clsCaps ? 'class' : 'own', class: clsCaps ? code : '', active_only: resWeightsForcesActive(), local: true };
+}
+
+// which caps the Fit is scored against, in words (the popover's note)
+function resWeightsCapsNote() {
+  const sel = $('#res-category');
+  const code = sel.value;
+  const label = code ? (sel.options[sel.selectedIndex]?.text || code).trim() : '';
+  if (code && typeof classCaps === 'function' && classCaps(code)) {
+    return `Each spawn is scored against <b>${escapeHtml(label)}</b> caps — the way a schematic slot of that class would score it.`;
+  }
+  return 'No class picked, so each spawn is scored against its own class caps, and only spawns in now are ranked. '
+    + 'Pick a class in the filter to compare spawns the way a schematic slot would.';
+}
+
+function resWeightsGridHtml(w) {
+  return RES_W_STATS.map((st) => `<label class="rwm-stat"><span>${st.toUpperCase()}</span>
+      <input type="number" class="form-control form-control-sm" data-wstat="${st}" min="0" max="999" step="1"
+             value="${w[st] ? w[st] : ''}" placeholder="0"></label>`).join('');
+}
+function resWeightSetsHtml() {
+  if (!resState.weightSets.length) return '<div class="empty-state is-compact">No saved weight sets yet — type some weights, then <b>Save as</b>.</div>';
+  return resState.weightSets.map((ws, i) => `<div class="rfm-saved-row">
+      <button type="button" class="rfm-saved" data-wset="${i}" title="${escapeHtml(resWeightsLabel(ws.weights))}">${escapeHtml(ws.name)}
+        <span class="rwm-set-w">${escapeHtml(resWeightsLabel(ws.weights))}</span></button>
+      <button type="button" class="rfm-saved-del" data-wsetdel="${i}" title="Delete"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
+}
+function renderWeightsMenu(draft) {
+  const menu = $('#res-weights-menu');
+  if (!menu) return;
+  const w = resNormWeights(draft || resState.weights);
+  menu.innerHTML = `
+    <div class="rfm-sec-label">Rank by your stat weights</div>
+    <input id="rwm-line" type="text" class="form-control form-control-sm rwm-line" autocomplete="off" spellcheck="false"
+           placeholder="Type e.g. cd 66 oq 33" value="${escapeHtml(resWeightsParam(w).replace(/:/g, ' ').replace(/,/g, ' '))}">
+    <div class="rwm-grid">${resWeightsGridHtml(w)}</div>
+    <div class="rfm-note rwm-caps">${resWeightsCapsNote()}</div>
+    <div class="rfm-sep"></div>
+    <div class="rfm-sec-label">Saved weight sets</div>
+    <div class="rfm-saved-list rwm-sets">${resWeightSetsHtml()}</div>
+    <div class="rwm-actions">
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="rwm-clear">Clear</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="rwm-saveas"><i class="fa-solid fa-floppy-disk"></i> Save as…</button>
+      <button type="button" class="btn btn-sm btn-accent" id="rwm-rank"><i class="fa-solid fa-ranking-star"></i> Rank</button>
+    </div>`;
+}
+// the weights typed in the popover right now
+function resWeightsDraft() {
+  const out = {};
+  document.querySelectorAll('#res-weights-menu [data-wstat]').forEach((el) => { out[el.dataset.wstat] = el.value; });
+  return resNormWeights(out);
+}
+function toggleWeightsMenu(show) {
+  const menu = $('#res-weights-menu');
+  if (!menu) return;
+  const willShow = show === undefined ? menu.hidden : show;
+  if (willShow) {
+    toggleFilterMenu(false); toggleBookmarkMenu(false);
+    renderWeightsMenu();
+    menu.hidden = false;
+    resLoadWeightSets().then((changed) => { if (changed && !menu.hidden) { const box = menu.querySelector('.rwm-sets'); if (box) box.innerHTML = resWeightSetsHtml(); } });
+    const first = menu.querySelector('#rwm-line');
+    if (first) first.focus();
+  } else menu.hidden = true;
+}
+function resApplyWeights(w) {
+  resSetWeights(w);
+  resState.sortField = ''; // the point of weights: best fit first
+  resState.page = 1;
+  toggleWeightsMenu(false);
+  loadResources();
+}
+
+// named sets: the account's copy (shared with the website)
+async function resLoadWeightSets(force = false) {
+  if (resState.weightSetsLoaded && !force) return false;
+  try {
+    const r = await apiGetShared('api/prefs.php', null, 5000);
+    if (!r.ok || !r.data) return false;
+    const list = (r.data.ui || {}).res_weight_sets;
+    resState.weightSets = Array.isArray(list)
+      ? list.filter((x) => x && typeof x.name === 'string').map((x) => ({ name: x.name.slice(0, 40), weights: resNormWeights(x.weights) }))
+        .filter((x) => Object.keys(x.weights).length)
+      : [];
+    resState.weightSetsLoaded = true;
+    return true;
+  } catch (_) { return false; }
+}
+async function resPushWeightSets() {
+  try {
+    const r = await apiFetch('PUT', 'api/prefs.php', { data: { ui: { res_weight_sets: resState.weightSets } } });
+    if (!r.ok) toast(`Couldn't save your weight sets: ${r.error || 'failed'}`, false);
+    return !!r.ok;
+  } catch (_) { toast("Couldn't save your weight sets", false); return false; }
+}
+
+// ---- "Save weights as" dialog ----
+function openWeightsSaveDialog(draft) {
+  const w = resNormWeights(draft);
+  if (!Object.keys(w).length) { toast('Type at least one weight first', false); return; }
+  resState.weightsDraft = w;
+  $('#res-wsave-weights').textContent = resWeightsLabel(w);
+  $('#res-wsave-name').value = '';
+  toggleWeightsMenu(false);
+  $('#res-wsave-modal').hidden = false;
+  $('#res-wsave-name').focus();
+}
+function closeWeightsSaveDialog() { $('#res-wsave-modal').hidden = true; }
+async function confirmWeightsSaveDialog() {
+  const name = $('#res-wsave-name').value.trim().slice(0, 40);
+  if (!name) { $('#res-wsave-name').focus(); return; }
+  const w = resState.weightsDraft || {};
+  await resLoadWeightSets(); // never overwrite sets saved elsewhere with a stale empty list
+  const at = resState.weightSets.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (at >= 0) resState.weightSets[at] = { name, weights: w };
+  else {
+    if (resState.weightSets.length >= RES_W_SETS_MAX) { toast(`You can keep up to ${RES_W_SETS_MAX} weight sets — delete one first`, false); return; }
+    resState.weightSets.push({ name, weights: w });
+  }
+  closeWeightsSaveDialog();
+  if (await resPushWeightSets()) toast(`Saved “${name}”`, true);
+  resApplyWeights(w);
+}
+
+function initResWeights() {
+  resLoadWeightSets(); // quietly, so the popover opens with them
+  $('#res-weights-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleWeightsMenu(); });
+  const menu = $('#res-weights-menu');
+  // the one-line box fills the grid, and the grid rewrites the line
+  menu.addEventListener('input', (e) => {
+    if (e.target.id === 'rwm-line') {
+      const w = resParseWeightsLine(e.target.value);
+      menu.querySelectorAll('[data-wstat]').forEach((el) => { el.value = w[el.dataset.wstat] || ''; });
+    } else if (e.target.dataset.wstat) {
+      $('#rwm-line').value = resWeightsParam(resWeightsDraft()).replace(/:/g, ' ').replace(/,/g, ' ');
+    }
+  });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.closest('input')) { e.preventDefault(); resApplyWeights(resWeightsDraft()); }
+    else if (e.key === 'Escape') toggleWeightsMenu(false);
+  });
+  menu.addEventListener('click', async (e) => {
+    if (e.target.closest('#rwm-rank')) { resApplyWeights(resWeightsDraft()); return; }
+    if (e.target.closest('#rwm-clear')) {
+      const had = resWeightsOn();
+      resSetWeights({});
+      toggleWeightsMenu(false);
+      if (had) { resState.page = 1; loadResources(); }
+      return;
+    }
+    if (e.target.closest('#rwm-saveas')) { openWeightsSaveDialog(resWeightsDraft()); return; }
+    const use = e.target.closest('[data-wset]');
+    if (use) { const ws = resState.weightSets[parseInt(use.dataset.wset, 10)]; if (ws) resApplyWeights(ws.weights); return; }
+    const del = e.target.closest('[data-wsetdel]');
+    if (del) {
+      const i = parseInt(del.dataset.wsetdel, 10);
+      if (!resState.weightSets[i]) return;
+      resState.weightSets.splice(i, 1);
+      menu.querySelector('.rwm-sets').innerHTML = resWeightSetsHtml();
+      resPushWeightSets();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!menu.hidden && !e.target.closest('#res-weights-wrap')) toggleWeightsMenu(false);
+  });
+  const modal = $('#res-wsave-modal');
+  $('#res-wsave-cancel').addEventListener('click', closeWeightsSaveDialog);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeWeightsSaveDialog(); });
+  $('#res-wsave-confirm').addEventListener('click', confirmWeightsSaveDialog);
+  $('#res-wsave-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') confirmWeightsSaveDialog();
+    else if (e.key === 'Escape') closeWeightsSaveDialog();
+  });
 }
 
 // community waypoint counts (resource_id -> n), cached a few minutes — one
@@ -1200,6 +1498,7 @@ function initResources() {
   initResViews();
   populateFilters();
   loadSavedSearches();
+  initResWeights();
 
   // community waypoints for the on-screen resources -> one note, /wp per line
   $('#res-wp-note').addEventListener('click', async () => {
@@ -1283,7 +1582,9 @@ function initResources() {
     if (e.target.closest('.res-pill-status')) {
       e.stopPropagation(); // the document click-away would close the menu this same click just opened
       toggleFilterMenu(true); // jump to the status controls
+      return;
     }
+    if (e.target.closest('.res-pill-weights')) { e.stopPropagation(); toggleWeightsMenu(true); }
   });
 
   // Save-search dialog
@@ -1311,7 +1612,11 @@ function initResources() {
     if (!th) return;
     const field = th.dataset.sort;
     const firstOrder = field === 'name' || field === 'type_name' ? 'ASC' : 'DESC';
-    if (resState.sortField !== field) {
+    if (field === 'fit' && !resState.sortField) {
+      // the default order already is best fit first: the first click flips it
+      resState.sortField = 'fit';
+      resState.sortOrder = 'ASC';
+    } else if (resState.sortField !== field) {
       resState.sortField = field;
       resState.sortOrder = firstOrder;
     } else if (resState.sortOrder === firstOrder) {

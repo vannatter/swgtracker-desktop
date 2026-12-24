@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261224tabs">
+  <link rel="stylesheet" href="css/app.css?v=20261224idea91">
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -278,6 +278,12 @@
               <i class="fa-solid fa-bookmark"></i>
             </button>
             <div id="res-bookmark-menu" class="res-filter-menu res-bookmark-menu" hidden></div>
+          </div>
+          <div id="res-weights-wrap" class="res-filter-wrap">
+            <button id="res-weights-btn" type="button" class="btn btn-outline-secondary res-filter-btn res-weights-btn" title="Rank by your own stat weights (e.g. CD 66, OQ 33)">
+              <i class="fa-solid fa-weight-hanging"></i>
+            </button>
+            <div id="res-weights-menu" class="res-filter-menu res-weights-menu" hidden></div>
           </div>
           <select id="res-planet" class="form-select filter-select"></select>
           <select id="res-category" class="form-select filter-select"></select>
@@ -4093,6 +4099,21 @@
     </div>
   </div>
 
+  <!-- name a set of stat weights (Resources › weights button); synced to the account -->
+  <div id="res-wsave-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card inv-add-card">
+      <h2>Save weights as</h2>
+      <p class="settings-sub">Weights: <b id="res-wsave-weights"></b> — saved to your account, so the website has them too.</p>
+      <label class="sp-field-label">Name</label>
+      <input id="res-wsave-name" type="text" class="form-control filter-input settings-input-wide"
+             placeholder="e.g. Pistol barrel CD/OQ" maxlength="40" autocomplete="off">
+      <div class="inv-add-actions">
+        <button id="res-wsave-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="res-wsave-confirm" class="btn btn-sm btn-accent"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Add-to-stockpile dialog: optional amount (300k / 4.5m) + optional CPU.
        Cancelling or leaving both blank still stockpiles the resource. -->
   <!-- compact power/maintenance refill dialog: estimate + slider + quick-add pills -->
@@ -5166,7 +5187,7 @@
   <script src="js/report.js?v=20261119"></script>
   <script src="js/shop.js?v=20261207ld"></script>
   <script src="js/help.js?v=20261217srv"></script>
-  <script src="js/resources.js?v=20261218rk"></script>
+  <script src="js/resources.js?v=20261224idea91"></script>
   <script src="js/share-card.js?v=20261022y"></script>
   <script src="js/share-wizard.js?v=20261213b"></script>
   <script src="js/resource.js?v=20261224merge"></script>

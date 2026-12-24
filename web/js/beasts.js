@@ -215,7 +215,10 @@ function openPetsFiltered(field, value) {
 
 // ===================== Creatures =====================
 const creaturesState = { items: [], options: {}, loaded: false, loading: false, sortField: 'name', sortOrder: 'ASC',
-  planet: '', difficulty: '', petType: '', damage: '', dna: '', pinnedOnly: false, page: 1, sig: '' };
+  planet: '', difficulty: '', petType: '', damage: '', dna: '', harvest: '', pinnedOnly: false, page: 1, sig: '' };
+// Harvest filter values are "meat:Carnivore" (api/creatures.php options.harvests)
+const beastHarvestLabel = (v) => { const [k, t] = String(v).split(':'); return `${k.charAt(0).toUpperCase()}${k.slice(1)}: ${t || ''}`; };
+const beastHarvestMatch = (c, v) => { const [k, t] = String(v).split(':'); return !!k && c[`${k}_type`] === t; };
 const CREATURES_COLUMNS = [
   ['Creature', 'name', 'col-name'], ['Pet Type', 'pet_type', 'col-text'], ['Planets', 'planets', 'col-text'],
   ['Difficulty', 'difficulty', 'col-text'], ['Damage', 'damage_type', 'col-text'], ['DNA', 'extractable_dna', 'col-num'],
@@ -240,6 +243,18 @@ async function loadCreatures(force = false) {
   beastFillSelect($('#creatures-difficulty'), o.difficulties, 'Any difficulty', creaturesState.difficulty);
   beastFillSelect($('#creatures-pettype'), o.pet_types, 'All pet types', creaturesState.petType);
   beastFillSelect($('#creatures-damage'), o.damage_types, 'Any damage', creaturesState.damage);
+  // an older site sends no harvests list — build it from the rows
+  let harvests = o.harvests;
+  if (!Array.isArray(harvests)) {
+    const seen = new Set();
+    creaturesState.items.forEach((c) => ['meat', 'hide', 'bone', 'milk'].forEach((k) => {
+      const t = c[`${k}_type`];
+      if (t && t !== 'Unknown') seen.add(`${k}:${t}`);
+    }));
+    const order = { meat: 0, hide: 1, bone: 2, milk: 3 };
+    harvests = [...seen].sort((a, b) => (order[a.split(':')[0]] - order[b.split(':')[0]]) || a.localeCompare(b));
+  }
+  beastFillSelect($('#creatures-harvest'), harvests, 'Any resource', creaturesState.harvest, beastHarvestLabel);
   renderCreatures();
 }
 
@@ -254,9 +269,10 @@ function renderCreatures() {
   if (s.damage) rows = rows.filter((c) => c.damage_type === s.damage);
   if (s.dna === 'yes') rows = rows.filter((c) => safeInt(c.extractable_dna) === 1);
   if (s.dna === 'no') rows = rows.filter((c) => safeInt(c.extractable_dna) === 0);
+  if (s.harvest) rows = rows.filter((c) => beastHarvestMatch(c, s.harvest));
   if (q) rows = rows.filter((c) => [c.name, c.pet_type, c.location].some((v) => String(v || '').toLowerCase().includes(q)));
   rows = gxSortRows(rows, s.sortField, s.sortOrder, CREATURES_NUM);
-  rows = beastPage('creatures', s, rows, 'creatures', JSON.stringify([q, s.planet, s.difficulty, s.petType, s.damage, s.dna, s.pinnedOnly, s.sortField, s.sortOrder]), 'creatures');
+  rows = beastPage('creatures', s, rows, 'creatures', JSON.stringify([q, s.planet, s.difficulty, s.petType, s.damage, s.dna, s.harvest, s.pinnedOnly, s.sortField, s.sortOrder]), 'creatures');
   const body = $('#creatures-body');
   const cards = beastApplyView('creatures', 'creatures');
   if (!rows.length) { body.innerHTML = ''; $('#creatures-cards').innerHTML = ''; beastSetEmpty('creatures', s.loaded ? (s.pinnedOnly && !beastPins.creatures.size ? 'Nothing pinned yet — click a pin to keep a creature at the top.' : 'Nothing matches these filters.') : ''); return; }
@@ -278,13 +294,23 @@ function renderCreatures() {
     </tr>`).join('');
 }
 
-function openCreaturesFiltered(field, value) {
-  creaturesState.planet = creaturesState.difficulty = creaturesState.petType = creaturesState.damage = creaturesState.dna = '';
+// `more` sets further filters at once, e.g. { planet: 'Tatooine' } (the resource page's Creatures tab)
+function openCreaturesFiltered(field, value, more = {}) {
+  creaturesState.planet = creaturesState.difficulty = creaturesState.petType = creaturesState.damage = creaturesState.dna = creaturesState.harvest = '';
   creaturesState.pinnedOnly = false;
   const cpo = $('#creatures-pinned-only'); if (cpo) cpo.checked = false;
   if (field in creaturesState) creaturesState[field] = value || '';
-  const sel = { planet: '#creatures-planet', difficulty: '#creatures-difficulty', petType: '#creatures-pettype', damage: '#creatures-damage', dna: '#creatures-dna' };
-  Object.entries(sel).forEach(([k, id]) => { const el = $(id); if (el) el.value = creaturesState[k] || ''; });
+  Object.entries(more || {}).forEach(([k, v]) => { if (k in creaturesState) creaturesState[k] = v || ''; });
+  const sel = { planet: '#creatures-planet', difficulty: '#creatures-difficulty', petType: '#creatures-pettype', damage: '#creatures-damage', dna: '#creatures-dna', harvest: '#creatures-harvest' };
+  Object.entries(sel).forEach(([k, id]) => {
+    const el = $(id);
+    if (!el) return;
+    // the list may not have loaded its options yet: keep the value selectable
+    if (creaturesState[k] && ![...el.options].some((o) => o.value === creaturesState[k])) {
+      el.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(creaturesState[k])}">${escapeHtml(k === 'harvest' ? beastHarvestLabel(creaturesState[k]) : creaturesState[k])}</option>`);
+    }
+    el.value = creaturesState[k] || '';
+  });
   showPage('creatures');
   if (creaturesState.loaded) renderCreatures();
 }
@@ -547,9 +573,13 @@ function renderCreaturePage(d) {
     ${c.waypoint ? `<span class="rd-wp-chip" data-wpcopy="${escapeHtml(c.waypoint)}" title="Click to copy"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(c.waypoint)}</span>` : ''}
     <div class="settings-sub beast-meta">${escapeHtml(meta.join('  ·  '))}</div></div>`;
 
+  // each known type opens the Creatures list of everything that gives it
   const res = [];
   [['bone', 'Bone'], ['hide', 'Hide'], ['meat', 'Meat'], ['milk', 'Milk']].forEach(([k, lab]) => {
-    if (c[`${k}_type`]) res.push(`<b>${lab}:</b> ${escapeHtml(c[`${k}_type`])}`);
+    const t = c[`${k}_type`];
+    if (!t) return;
+    res.push(t === 'Unknown' ? `<b>${lab}:</b> ${escapeHtml(t)}`
+      : `<b>${lab}:</b> <a role="button" class="beast-harvest-link" data-creaturefilter="harvest" data-val="${escapeHtml(`${k}:${t}`)}" title="Show every creature that gives ${escapeHtml(`${t} ${lab.toLowerCase()}`)}">${escapeHtml(t)}</a>`);
   });
   const specials = d.specials || [];
   const resCard = `<div class="scd-card beast-card">${beastH6('Harvestable Resources')}
@@ -738,7 +768,7 @@ function initBeasts() {
   $('#creatures-search').addEventListener('input', renderCreatures);
   $('#creatures-reload').addEventListener('click', () => loadCreatures(true));
   gxSortClick(creaturesState, '#creatures-head', renderCreatures);
-  [['#creatures-planet', 'planet'], ['#creatures-difficulty', 'difficulty'], ['#creatures-pettype', 'petType'], ['#creatures-damage', 'damage'], ['#creatures-dna', 'dna']]
+  [['#creatures-planet', 'planet'], ['#creatures-difficulty', 'difficulty'], ['#creatures-pettype', 'petType'], ['#creatures-damage', 'damage'], ['#creatures-dna', 'dna'], ['#creatures-harvest', 'harvest']]
     .forEach(([id, key]) => $(id).addEventListener('change', () => { creaturesState[key] = $(id).value; renderCreatures(); }));
   $('#creatures-pinned-only').addEventListener('change', () => { creaturesState.pinnedOnly = $('#creatures-pinned-only').checked; renderCreatures(); });
   $('#creatures-prev').addEventListener('click', () => { if (creaturesState.page > 1) { creaturesState.page--; renderCreatures(); } });

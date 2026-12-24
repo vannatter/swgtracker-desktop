@@ -101,6 +101,18 @@ read, the stats it parsed, and the closest matches from the resource database �
 stats are matched exactly, so even a mangled name usually finds the right
 resource. Pick the match, press **Add to stockpile**, done.
 
+## A spawn that isn't on the site yet
+
+When nothing matches, it's probably a fresh spawn. Press **New spawn** on the
+capture: the Add resource dialog opens with the name, class, planet and stats
+filled in from the scan. Check them, tick the planet(s) if needed, and press
+**Add resource** — it goes on swgtracker for everyone right away, and the
+capture closes. Cancel keeps the capture where it was.
+
+Use SWGAide too? Tick **Also queue for SWGAide** in that dialog (it remembers
+the setting). The spawn lands on the **New spawn worklist** (top right), where
+**Copy SWGAide lines** gives you paste-ready lines for your SWGAide submit file.
+
 ## If a scan fails
 
 - **No text found** — the Examine window probably wasn't inside the outline.

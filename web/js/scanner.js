@@ -359,7 +359,7 @@ function scanItemHtml(item, parsed, matches) {
         : '<div class="scan-warn">No match found in the resource mirror.</div>'}
       <div class="scan-actions">
         <button class="btn btn-sm btn-outline-secondary" data-newspawn="${item.id}"
-          title="Not in the system yet (a fresh spawn)? Queue it for an SWGAide submit — the worklist below">
+          title="Not in the system yet? Add it to swgtracker from this scan">
           <i class="fa-solid fa-seedling"></i> New spawn</button>
         <button class="btn btn-sm btn-outline-secondary" data-editcap="${item.id}"
           title="OCR misread something? Correct the name, stats or quantity by hand">
@@ -402,11 +402,14 @@ async function renderScanQueue() {
 
 // ---- new-spawn worklist ---------------------------------------------------
 
-/* Fresh spawns aren't in the mirror yet, so they can't be stockpiled. They
-   go BOTH ways now: Add to swgtracker puts them straight on the site (so spawn
-   data never hangs on SWGAide alone — addres.js / api/submit_resource.php), and
-   the SWGAide lines still go to Aide so its users get them too; when the feed
-   lists them they fold into the same rows (never twice). The worklist
+/* Fresh spawns aren't in the mirror yet, so they can't be stockpiled. New
+   spawn on a capture opens Add resource (addres.js / api/submit_resource.php)
+   filled in from the scan — stats matched by code, so nothing has to line up —
+   and puts it straight on the site, so spawn data never hangs on SWGAide alone.
+   Its "Also queue for SWGAide" box (or the fallback when Add resource isn't
+   loaded) puts the capture here too: the worklist is for SWGAide lines, and
+   when the feed lists them they fold into the same rows (never twice). The
+   worklist's Add to swgtracker still posts any rows not sent yet. It
    collects scanned new spawns — batch up ten, fill in the class each one
    belongs to, and copy paste-ready lines for the SWGAide submit file:
      [planet(s), ]Name , Resource Class, stat1 stat2 ...
@@ -449,6 +452,65 @@ async function wlLoad() {
 
 async function wlSave() {
   try { await api().set_config('scan_worklist', scanState.worklist); } catch (_) {}
+}
+
+// a capture → a worklist row (its SWGAide line). The capture IMAGE moves onto
+// the row (zoomable there), so the scan isn't lost when the queue card resolves.
+// extra = {sent, sentOk, sentMsg} when it's already been added to swgtracker.
+function wlQueueCapture(item, parsed, extra = {}) {
+  if (scanState.worklist.length >= 30) {
+    toast('Worklist is full (30) — copy the SWGAide lines and clear it first', false);
+    return false;
+  }
+  // scanned class snaps to the official tree entry when it resolves, and a
+  // planetary class (Corellian/Rori/...) preselects its planet
+  const klass = scanCanonicalClass(parsed.klass) || parsed.klass;
+  const impliedPlanet = scanClassPlanet(klass);
+  scanState.worklist.push({
+    id: Date.now(),
+    name: parsed.name, klass, planets: impliedPlanet ? [impliedPlanet] : [],
+    stats: parsed.statsOrder.map(([, v]) => v).join(' '),
+    order: parsed.statsOrder.map(([k]) => k.toUpperCase()).join(' '),
+    image: item.image,
+    ...extra,
+  });
+  wlSave();
+  renderWorklist();
+  return true;
+}
+
+// New spawn: Add resource filled in from the scan. Adding closes the capture
+// (the mirror won't have it until the next sync, so it can't be stockpiled yet —
+// the toast's View link opens it); cancelling leaves the card where it was.
+function scanAddNewSpawn(item) {
+  const parsed = scanParsed(item);
+  if (typeof arOpen !== 'function') {
+    // Add resource not loaded — queue it for the worklist, as before
+    if (wlQueueCapture(item, parsed)) {
+      toast(`${parsed.name || 'Capture'} queued — open the New spawn worklist (top right) to finish it`);
+      finishScan(item.id);
+    }
+    return;
+  }
+  const klass = scanCanonicalClass(parsed.klass) || parsed.klass || '';
+  const planet = scanClassPlanet(klass);
+  const stats = {};
+  for (const k of SCAN_MATCH_STATS) if (parsed.stats[k] != null) stats[k] = parsed.stats[k];
+  arOpen({
+    name: parsed.name || '', klass, planets: planet ? [planet] : [], stats, aideBox: true,
+    onDone: (r, { aide, body }) => {
+      if (aide && body) {
+        // its SWGAide line from what was actually added — fixes made in the dialog
+        // win — with the stats kept in scanned (in-game display) order
+        const order = parsed.statsOrder.map(([k, v]) => [k, body.stats[k] ?? v]);
+        for (const [k, v] of Object.entries(body.stats)) if (!order.some(([sk]) => sk === k)) order.push([k, v]);
+        const planets = body.planets.map((k) => SCAN_PLANETS.find((p) => scanPlanetToken(p) === k)).filter(Boolean);
+        wlQueueCapture(item, { name: body.name, klass: body.class, statsOrder: order }, {
+          planets, sent: true, sentOk: !!AR_STATUS_OK[r.status], sentMsg: r.message || '' });
+      }
+      finishScan(item.id);
+    },
+  });
 }
 
 // ---- SWGAide stat-less file (the power-user flow) --------------------------
@@ -920,29 +982,7 @@ function initScanner() {
     if (ns) {
       const id = safeInt(ns.dataset.newspawn);
       const item = scanState.queue.find((q) => q.id === id);
-      if (!item) return;
-      if (scanState.worklist.length >= 30) {
-        toast('Worklist is full (30) — copy the SWGAide lines and clear it first', false);
-        return;
-      }
-      const parsed = scanParsed(item);
-      // The capture IMAGE moves onto the worklist row (zoomable there), so
-      // the scan isn't lost when the queue card resolves.
-      // scanned class snaps to the official tree entry when it resolves, and a
-      // planetary class (Corellian/Rori/...) preselects its planet
-      const klass = scanCanonicalClass(parsed.klass) || parsed.klass;
-      const impliedPlanet = scanClassPlanet(klass);
-      scanState.worklist.push({
-        id: Date.now(),
-        name: parsed.name, klass, planets: impliedPlanet ? [impliedPlanet] : [],
-        stats: parsed.statsOrder.map(([, v]) => v).join(' '),
-        order: parsed.statsOrder.map(([k]) => k.toUpperCase()).join(' '),
-        image: item.image,
-      });
-      wlSave();
-      renderWorklist();
-      toast(`${parsed.name || 'Capture'} queued — open the New spawn worklist (top right) to finish it`);
-      finishScan(id);
+      if (item) scanAddNewSpawn(item);
       return;
     }
     const editBtn = e.target.closest('[data-editcap]');

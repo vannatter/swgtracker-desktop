@@ -2020,6 +2020,7 @@ td.col-actions .btn-icon.sales-notinv:hover { color: var(--accent); }
 .key-gate-card.help-card { max-width: 560px; }
 .help-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .help-head h2 { font-size: 16px; margin: 0; text-align: left; }
+.help-head #help-tour { margin-left: auto; margin-right: 8px; } /* Ideas #96: sits beside the close button */
 .help-body {
   font-size: 13px; line-height: 1.6; color: var(--text-primary);
   max-height: 60vh; overflow-y: auto; text-align: left;
@@ -2296,9 +2297,9 @@ tr.row-detail > td { background: var(--bg-tertiary); padding: 0; }
 .scan-wl-statwrap { position: relative; }
 .scan-wl-order { position: absolute; top: 100%; left: 2px; margin-top: 3px;
                  font-size: 10px; color: var(--text-muted); letter-spacing: .06em; }
-/* the worklist button carries .head-right (margin-left:auto); when it's hidden
-   the next button must inherit the right-docking or the group hugs the title */
-#scan-wl-open[hidden] + #scan-now { margin-left: auto; }
+/* Scanner head: How it works (#scan-tour, always shown) carries .head-right, so
+   the hidden worklist button no longer needs a right-docking stand-in — a second
+   margin-left:auto would split the free space and strand buttons mid-row */
 .scan-shot { cursor: zoom-in; }
 /* capture edit mode — correct OCR misreads by hand */
 .scan-editrow { display: flex; gap: 8px; margin-bottom: 8px; }

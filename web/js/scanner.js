@@ -375,7 +375,7 @@ function scanItemHtml(item, parsed, matches) {
 async function renderScanQueue() {
   const host = $('#scan-queue');
   if (!scanState.queue.length) {
-    const hk = escapeHtml((scanState.cfg && scanState.cfg.hotkey) || 'the hotkey');
+    const hk = escapeHtml(scanHotkeyLabel(scanState.cfg && scanState.cfg.hotkey, 'the hotkey'));
     host.innerHTML = `<div class="scan-empty">
       <i class="fa-solid fa-expand"></i>
       <h2>Nothing scanned yet</h2>
@@ -385,6 +385,8 @@ async function renderScanQueue() {
         <li>In game, examine a resource.</li>
         <li>Press <b>${hk}</b> (or <b>Scan now</b> above). Captures land here, ready to add to your stockpile.</li>
       </ol>
+      <p class="scan-empty-more"><button type="button" class="btn btn-sm btn-outline-secondary" data-scan-tour>
+        <i class="fa-solid fa-route"></i> Take the walkthrough</button></p>
       <p class="scan-empty-more">The <b>?</b> next to the page title has the full guide.</p>
     </div>`;
     return;
@@ -782,6 +784,87 @@ async function wlSubmitAll() {
   toast(`${ok} added to swgtracker${bad ? ` — ${bad} not added (hover the row's mark for why)` : ''}`, !bad);
 }
 
+// ---- walkthrough ----------------------------------------------------------
+
+/* Scanner walkthrough (Ideas #96): the first-run tour engine (tour.js) walked
+   over the Scanner page — positioning, the hotkeys, the review queue, new
+   spawns, SWGAide files, and where the settings live. It runs once on its own
+   the first time someone opens the Scanner (on a machine that can scan), and
+   any time from How it works, the empty queue, or the Scanner help guide.
+   Everyone sees it once, existing users included — they're the ones who got
+   stuck. Seen-state: config scan_tour_seen, with a localStorage copy. */
+
+// pynput format ("<ctrl>+<shift>+x") → what people read ("ctrl+shift+x")
+function scanHotkeyLabel(hk, fallback) {
+  const s = String(hk || '').replace(/[<>]/g, '').trim();
+  return s || fallback;
+}
+
+// built at start time so the cards name the user's own hotkeys
+function scanTourSteps() {
+  const c = scanState.cfg || {};
+  const hk = scanHotkeyLabel(c.hotkey, 'ctrl+shift+x');
+  const fhk = scanHotkeyLabel(c.frame_hotkey, 'ctrl+shift+a');
+  return [
+    { target: ['#scan-frame'], side: 'below',
+      title: 'Position the scan area',
+      body: "Press Position scan area and a dashed outline appears on top of everything. In game, examine a resource, then fit the outline snugly around the Examine window's name and stats. Test scan checks the fit, and Done keeps that spot. This also switches the scan hotkey on." },
+    { target: ['#scan-now'], side: 'below',
+      title: 'Scan a resource',
+      body: `Examine a resource in game and press ${hk} — it works while the game has focus. Scan now does the same from here. ${fhk} shows or hides the outline if you need to move it. A sound tells you each scan landed, and a low tone means it didn't.` },
+    { target: ['#scan-queue .scan-item', '#scan-queue .scan-empty', '#scan-queue'], side: 'below',
+      title: 'Check what was read',
+      body: 'Each capture lands here with its picture, the name, stats and quantity that were read, and the closest matches. Matching goes by the stats, so a misread name still finds the right resource. Pick the match and press Add to stockpile — the scanned quantity is filled in for you. If a digit was misread, Edit fixes it first.' },
+    { target: ['#scan-wl-open'], side: 'below',
+      title: "A spawn that isn't listed yet",
+      body: "A fresh spawn isn't in the tracker yet, so there's nothing to match it to. Press New spawn on the capture and it goes to the New spawn worklist (its button shows up here once there's something in it). Pick each one's class there, and Add to swgtracker puts it on the site for everyone." },
+    { target: ['#scan-aide-open'], side: 'below',
+      title: 'Filling in a SWGAide file',
+      body: 'Got a SWGAide file with the stats missing? Press Aide file and paste it in. Then, in game, select each resource from your Veteran Reward crate and scan the confirmation window — the stats fill themselves in. Copy completed file gives you the finished file.' },
+    { target: ['.nav-item[data-page="settings"]'], side: 'right',
+      title: 'Hotkeys and sounds',
+      body: `Change the hotkeys and sounds in Settings › Scanner. If pressing ${hk} does nothing, check that Enable the in-game hotkey is on there. The scanner reads resources only for now, not vendor or item screens. The ? next to the page title has the full guide.` },
+  ];
+}
+
+function scanTourMarkSeen() {
+  try { localStorage.setItem('scanTourSeen', '1'); } catch (_) { /* config below is the authority */ }
+  try { api().set_config('scan_tour_seen', true); } catch (_) { /* best effort */ }
+}
+
+// any route in (How it works, empty queue, help guide, the first visit) — the
+// cards point at Scanner page controls, so go there first
+function scanTourStart() {
+  if (typeof tourStart !== 'function') return;
+  const go = () => tourStart(scanTourSteps(), scanTourMarkSeen);
+  if (!$('#page-scanner').classList.contains('active')) {
+    showPage('scanner');
+    setTimeout(go, 350); // let the page lay out so the spotlight lands on real boxes
+  } else go();
+}
+
+// Called once per session from loadScanner (first visit). Only on a machine
+// that can scan, only once ever, and never over the key gate, What's new or
+// any other dialog that's up.
+async function scanTourMaybeAuto() {
+  if (!scanState.cfg || scanState.cfg.available === false) return;
+  try { if (localStorage.getItem('scanTourSeen') === '1') return; } catch (_) { /* check config */ }
+  let cfg = null;
+  try { const r = await api().get_config(); cfg = r.ok ? r.data : null; } catch (_) { cfg = null; }
+  if (!cfg) return; // can't tell — don't risk popping it twice
+  if (cfg.scan_tour_seen) { try { localStorage.setItem('scanTourSeen', '1'); } catch (_) { /* fine */ } return; }
+  let tries = 0;
+  const go = () => {
+    if (!$('#page-scanner').classList.contains('active')) return; // they moved on — next time
+    if (document.querySelector('.key-gate:not([hidden]), .tour-root:not([hidden])')) {
+      if (tries++ < 20) setTimeout(go, 1500);
+      return;
+    }
+    scanTourStart();
+  };
+  setTimeout(go, 800);
+}
+
 // ---- config row -----------------------------------------------------------
 
 /* Config lives in its Settings section (#set-scan-section); the Scanner page
@@ -839,6 +922,7 @@ async function loadScanner() {
     fetchCategoryNodes(true).then((nodes) => { if (nodes) scanState.classNodes = nodes; });
   }
   await refreshScanQueue(true);
+  scanTourMaybeAuto(); // first visit only — not awaited
   // poll while the page is open — captures land from the hotkey at any time
   clearInterval(scanState.timer);
   scanState.timer = setInterval(() => {
@@ -908,7 +992,7 @@ function initScanner() {
     // why the hotkey was dead (the toggle lives two pages away in Settings).
     if (scanState.cfg && scanState.cfg.available !== false && !scanState.cfg.enabled) {
       await scanPushConfig({ enabled: true });
-      const hk = (scanState.cfg && scanState.cfg.hotkey) || 'the scan hotkey';
+      const hk = scanHotkeyLabel(scanState.cfg && scanState.cfg.hotkey, 'the scan hotkey');
       toast(`Scanning enabled — ${hk} is now armed`);
     }
     try { api().scan_show_frame(); } catch (_) { /* shell too old */ }
@@ -916,6 +1000,12 @@ function initScanner() {
   $('#scan-now').addEventListener('click', async () => {
     try { await api().scan_capture_now(); } catch (_) {}
     refreshScanQueue();
+  });
+  // How it works (page head) + the empty queue's Take the walkthrough
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-scan-tour]')) return;
+    e.preventDefault();
+    scanTourStart();
   });
 
   $('#scan-queue').addEventListener('click', async (e) => {

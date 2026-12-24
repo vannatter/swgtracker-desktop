@@ -1545,8 +1545,11 @@ tr.grp-row .grp-count { margin-left: 10px; }
 .scd-formula .form-check-input:disabled { opacity: .8; }
 .scd-formula .form-check-label { font-size: 13px; }
 
-/* Tabs — identical box in every state (only the background changes), flush with the grid */
-.scd-tabs { display: flex; list-style: none; margin: 0; padding: 0; }
+/* Tabs — identical box in every state (only the background changes), flush with the grid.
+   The strip stands on a baseline in the active tab's colour, so the active tab joins it like a
+   folder tab and the tabs never float — over a grid it's the grid's top edge, over cards, notes
+   or an empty state it's the ground they stand on (Dustin, 2026-12-24) */
+.scd-tabs { display: flex; list-style: none; margin: 0; padding: 0; border-bottom: 2px solid var(--bg-secondary); }
 .scd-tab {
   border: 0; background: transparent; color: var(--text-muted);
   font-size: 13px; font-weight: 600; padding: 9px 18px;
@@ -1708,7 +1711,7 @@ body.dev-mode .dev-pill { display: inline-flex; }
 .invlog-bar .filter-input { flex: 1; }
 .invlog-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .invlog-foot #invlog-keep { margin-right: auto; }
-.invlog-tabs { margin: -4px 0 10px; border-bottom: 1px solid var(--bg-secondary); }
+.invlog-tabs { margin: -4px 0 10px; }
 .inv-sales-card:has(.invlog-tabs:not([hidden])) { max-width: 760px; }
 .invlog-table td { vertical-align: top; }
 .invlog-when { white-space: nowrap; }
@@ -3061,7 +3064,7 @@ tr.row-detail > td { background: var(--bg-tertiary); padding: 0; }
 .al-comm-opt { display: flex; align-items: center; gap: 5px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
 .al-comm-num { width: 70px; font-size: 12px; padding: 3px 6px; }
 .al-comm-rank { width: auto; font-size: 12px; padding: 3px 24px 3px 6px; }
-.al-tabs { margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.al-tabs { margin-bottom: 14px; border-bottom-color: var(--bg-card); } /* its active tab is card-coloured */
 .al-tabs .scd-tab { border-radius: 8px 8px 0 0; }
 .al-tabs .scd-tab.active { background: var(--bg-card); }
 .al-pane[hidden] { display: none; }
@@ -4178,7 +4181,7 @@ tr.gx-rowlink:hover .gx-detail-link { color: var(--text-hover); } /* hover brigh
 /* ===== My Schematics — detail tabs + Cost Calculator ===== */
 /* anchor the tab bar on a baseline so it doesn't float loose (the active tab sits on the line) */
 #mysd-tabs { border-bottom: 1px solid var(--border); margin: 8px 0 14px; gap: 2px; }
-#mysd-tabs .scd-tab { margin-bottom: -1px; }
+#mysd-tabs .scd-tab { margin-bottom: -2px; } /* the accent underline covers the strip's baseline */
 #mysd-tabs .scd-tab.active { border-bottom: 2px solid var(--accent); border-radius: 8px 8px 0 0; }
 .mysd-calc { margin-top: 4px; }
 .mysd-calc-note { font-size: 12px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.5; }

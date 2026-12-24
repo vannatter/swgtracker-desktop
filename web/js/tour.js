@@ -17,7 +17,11 @@
    backdrop swallows clicks rather than letting them hit the page underneath,
    and a step whose target is hidden (a folded sidebar folder, a page moved by a
    custom menu layout, a narrow window) falls back to the folder heading, then to
-   a centred card. */
+   a centred card.
+
+   The engine is shared: tourStart(steps, onEnd) walks any list of cards, so a
+   page can bring its own walkthrough (the Scanner's, Ideas #96 — scanner.js)
+   with its own seen-state. With no arguments it's this first-run tour. */
 
 const TOUR_STEPS = [
   { title: 'Welcome to SWG Tracker Desktop',
@@ -45,7 +49,10 @@ const TOUR_STEPS = [
     body: "Your swgtracker.com key, notifications, mail folders and more. You'll find Take the tour there too if you ever want this again. Happy crafting!" },
 ];
 
-const tour = { i: 0, root: null, onKey: null, onResize: null };
+// steps/onEnd: the walk that's running. The first-run tour is the default; a
+// page can bring its own steps (Scanner walkthrough, scanner.js) and its own
+// "seen" bookkeeping.
+const tour = { i: 0, root: null, onKey: null, onResize: null, steps: TOUR_STEPS, onEnd: null };
 
 // visible = actually laid out on screen (display:none / folded folders give an empty rect)
 function tourVisible(el) {
@@ -91,14 +98,14 @@ function tourMount() {
   $('#tour-x').addEventListener('click', tourEnd);
   $('#tour-skip').addEventListener('click', tourEnd);
   $('#tour-back').addEventListener('click', () => tourGo(tour.i - 1));
-  $('#tour-next').addEventListener('click', () => (tour.i >= TOUR_STEPS.length - 1 ? tourEnd() : tourGo(tour.i + 1)));
+  $('#tour-next').addEventListener('click', () => (tour.i >= tour.steps.length - 1 ? tourEnd() : tourGo(tour.i + 1)));
   return tour.root;
 }
 
 function tourPlace() {
   const root = tour.root;
   if (!root) return;
-  const step = TOUR_STEPS[tour.i];
+  const step = tour.steps[tour.i];
   const card = root.querySelector('.tour-card');
   const spot = root.querySelector('.tour-spot');
   const veil = root.querySelector('.tour-veil');
@@ -135,22 +142,27 @@ function tourPlace() {
 }
 
 function tourGo(i) {
-  tour.i = Math.min(Math.max(0, i), TOUR_STEPS.length - 1);
-  const step = TOUR_STEPS[tour.i];
-  const last = tour.i === TOUR_STEPS.length - 1;
-  $('#tour-count').textContent = `${tour.i + 1} of ${TOUR_STEPS.length}`;
+  tour.i = Math.min(Math.max(0, i), tour.steps.length - 1);
+  const step = tour.steps[tour.i];
+  const last = tour.i === tour.steps.length - 1;
+  $('#tour-count').textContent = `${tour.i + 1} of ${tour.steps.length}`;
   $('#tour-title').textContent = step.title;
   $('#tour-body').textContent = step.body;
   $('#tour-back').hidden = tour.i === 0;
   $('#tour-skip').hidden = last;
   $('#tour-next').innerHTML = last ? '<i class="fa-solid fa-check"></i> Done'
-    : (tour.i === 0 ? "Let's go <i class=\"fa-solid fa-arrow-right\"></i>" : 'Next <i class="fa-solid fa-arrow-right"></i>');
+    : (tour.i === 0 && !step.target ? "Let's go <i class=\"fa-solid fa-arrow-right\"></i>" : 'Next <i class="fa-solid fa-arrow-right"></i>');
   tourPlace();
   $('#tour-next').focus({ preventScroll: true });
 }
 
-function tourStart() {
+// steps: the cards to walk (default: the first-run tour). onEnd: called once
+// when it closes by any route (Done, Skip, ✕, Esc) — the first-run tour marks
+// itself seen; another walk passes its own.
+function tourStart(steps = TOUR_STEPS, onEnd = tourMarkSeen) {
   if (tour.root && !tour.root.hidden) return;
+  tour.steps = (Array.isArray(steps) && steps.length) ? steps : TOUR_STEPS;
+  tour.onEnd = typeof onEnd === 'function' ? onEnd : null;
   tourMount().hidden = false;
   // the tour owns the keyboard while it's up — page shortcuts (S, arrows) must not fire underneath
   tour.onKey = (e) => {
@@ -172,7 +184,9 @@ function tourEnd() {
   tour.root.hidden = true;
   window.removeEventListener('keydown', tour.onKey, true);
   window.removeEventListener('resize', tour.onResize);
-  tourMarkSeen();
+  const done = tour.onEnd;
+  tour.onEnd = null;
+  if (done) { try { done(); } catch (_) { /* bookkeeping only — never block closing */ } }
 }
 
 function tourMarkSeen() {
@@ -215,6 +229,6 @@ function initTour() {
     const b = e.target.closest('[data-take-tour]');
     if (!b) return;
     e.preventDefault();
-    tourStart();
+    tourStart(); // the first-run tour — the Scanner walkthrough has its own buttons
   });
 }

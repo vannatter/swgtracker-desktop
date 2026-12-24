@@ -76,39 +76,80 @@ to type them in. You line up a scan area over the game's **Examine** window
 once, and from then on a single hotkey grabs whatever is inside it, reads the
 text, and queues it here for review — even while the game has focus.
 
+It reads **resources only** for now: the Examine window, and the Veteran Reward
+crate's confirmation window. Vendor and item screens aren't read yet.
+
+Prefer to be shown round? Press **How it works** on the Scanner page for a
+short walkthrough.
+
 ## One-time setup
 
 1. Open the Scanner page and press **Position scan area**. A dashed outline
-   appears that always stays on top.
+   appears that always stays on top. This also switches the scan hotkey on.
 2. In game, examine a resource so its stats window is open.
 3. Drag the outline over the Examine window (or move the game window under it),
    and resize it to fit snugly around the name and stats.
 4. Press **Test scan** to check the fit — a capture should land in the queue
    with the stats read out.
-5. Press **Save**. The scanner reads that exact spot from now on.
+5. Press **Done**. The scanner reads that exact spot from now on.
 
 ## Day-to-day use
 
 Examine a resource, press the scan hotkey (**ctrl+shift+x** unless you changed
-it), and keep playing — each press captures one resource. A second hotkey
+it), and keep playing — each press captures one resource. **Scan now** on the
+Scanner page does the same thing from inside the app. A second hotkey
 (**ctrl+shift+a**) shows or hides the scan-area outline if you need to reposition
 it. You'll hear a sound when a scan lands: the chosen success sound when text
 was read, and a low error sound when something went wrong. Both can be changed
-or turned off in Settings.
+or turned off in Settings, under Scanner.
 
-Captures pile up in the queue on the Scanner page. Each one shows what was
-read, the stats it parsed, and the closest matches from the resource database —
-stats are matched exactly, so even a mangled name usually finds the right
-resource. Pick the match, press **Add to stockpile**, done.
+## Reviewing a capture
+
+Captures pile up in the queue on the Scanner page. Each one shows the picture
+the scanner took, the name, stats and quantity it read, and the closest matches
+from the resource database — stats are matched exactly, so even a mangled name
+usually finds the right resource.
+
+- **Add to stockpile** — pick the match and press it. The scanned quantity is
+  filled in for you, and you can change it. If the resource is already in your
+  stockpile, it asks whether to add the scanned amount to what you have.
+- **Edit** — OCR misread a digit or the name? Correct the name, stats or
+  quantity by hand, then add it.
+- **New spawn** — a fresh spawn isn't in the tracker yet, so there's nothing to
+  match. This sends the capture to the **New spawn worklist**.
+- **Discard** — drop the capture.
+
+## New spawns
+
+Open the **New spawn worklist** from the Scanner page (the button shows up once
+something is in it). Pick each spawn's resource class and planets, then press
+**Add to swgtracker** — it goes on the site for everyone straight away, marked
+unverified until it's confirmed. **Copy SWGAide lines** gives you the same
+spawns ready to paste into a SWGAide submit file.
+
+## Filling in a SWGAide file
+
+If SWGAide gives you a file with names and classes but no stats, press **Aide
+file** and paste it in. Then, in game, select each resource from your Veteran
+Reward crate and scan the confirmation window. Each scan fills in the matching
+row by name, with no clicking. When the rows are filled, **Copy completed file**
+gives you the whole file back with the stats in.
 
 ## If a scan fails
 
+- **The hotkey does nothing** — check **Enable the in-game hotkey** is on in
+  Settings, under Scanner (positioning the scan area turns it on, but older
+  setups may have it off). On Windows, if the game runs as administrator and the
+  app doesn't, Windows can keep the key press from reaching the app — run them
+  the same way, or use **Scan now**.
 - **No text found** — the Examine window probably wasn't inside the outline.
   Show the outline and check the fit.
 - **Capture blocked** — on a Mac, screen capture needs permission the first
   time: allow it under Privacy & Security, Screen Recording, then relaunch.
 - **Wrong numbers** — OCR can misread a digit. The capture image is shown next
-  to what was read, so a quick glance catches it before it goes anywhere.
+  to what was read, so a quick glance catches it, and **Edit** fixes it.
+- **No match found** — it may be a new spawn the tracker hasn't seen yet. Use
+  **New spawn**.
 
 Scanning needs the built-in text recognition of Windows 10 or newer (or macOS).
 Nothing extra to install.
@@ -159,6 +200,12 @@ Uploads happen first either way, so a failed upload never loses a file.
    Remote bodies go through the same escape-first rendering as local ones. Whoever
    edited the row is untrusted input as far as this renderer is concerned. */
 let helpRemote = null;
+
+/* Topics with a guided walkthrough get a button for it in the help dialog. The
+   tour itself lives with its page (scanner.js) — this only maps topic → start. */
+const HELP_TOURS = {
+  scanner: () => (typeof scanTourStart === 'function' ? scanTourStart() : null),
+};
 
 function helpTopic(id) {
   return (helpRemote && helpRemote[id]) || HELP[id] || null;
@@ -258,6 +305,9 @@ function openHelp(id) {
   $('#help-title').textContent = topic.title;
   $('#help-body').innerHTML = renderHelpBody(topic.body);
   $('#help-body').scrollTop = 0;
+  const tourBtn = $('#help-tour');
+  const startTour = HELP_TOURS[id];
+  if (tourBtn) tourBtn.hidden = !startTour;
   modal.hidden = false;
   $('#help-body').focus(); // the scroll region, not the ✕ — see index.html
 
@@ -266,12 +316,15 @@ function openHelp(id) {
     modal.removeEventListener('keydown', onKey);
     modal.removeEventListener('click', onBackdrop);
     $('#help-close').removeEventListener('click', close);
+    if (tourBtn) tourBtn.removeEventListener('click', onTour);
   };
+  const onTour = () => { close(); if (startTour) startTour(); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   const onBackdrop = (e) => { if (e.target === modal) close(); };
   modal.addEventListener('keydown', onKey);
   modal.addEventListener('click', onBackdrop);
   $('#help-close').addEventListener('click', close);
+  if (tourBtn && startTour) tourBtn.addEventListener('click', onTour);
 }
 
 /* One delegated listener for every help icon in the app, present or future — a

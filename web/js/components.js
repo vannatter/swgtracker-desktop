@@ -726,6 +726,8 @@ const cmpSlotLabel = (c) => String(c.desc || '').replace(/\s*\(optional\)\s*$/i,
 // is that schematic (Synthetic Cloth); names come from ?slot_names, cached
 const cmpSlotNames = new Map();
 async function cmpEnsureSlotNames(comps) {
+  // recipes carry the part name (partName); ?slot_names covers older payloads
+  comps.forEach((c) => { if (c.type === 'schematic' && c.partName && !cmpSlotNames.has(String(c.id))) cmpSlotNames.set(String(c.id), String(c.partName)); });
   const need = comps.filter((c) => c.type === 'schematic' && !cmpSlotNames.has(String(c.id)))
     .map((c) => safeInt(c.id)).filter(Boolean);
   if (!need.length) return;

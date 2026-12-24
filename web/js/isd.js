@@ -256,8 +256,7 @@ async function isdViewStats(name) {
     .map((k) => k.slice(7)).map((k) => ({ yavin4: 'Yavin 4' }[k] || k.charAt(0).toUpperCase() + k.slice(1))));
   $('#isd-stats-what').innerHTML = `<b>${escapeHtml(r.type_name || '')}</b>${planets.length ? ` · ${escapeHtml(planets.join(', '))}` : ''}
     <br>Spotted a slip? Open its page and use <b>Edit stats</b> under ⋯ — the SWGAide feed's stats also replace these once it lists ${escapeHtml(name)}.`;
-  const order = ['er', 'cr', 'cd', 'dr', 'fl', 'hr', 'ma', 'pe', 'oq', 'sr', 'ut'];
-  $('#isd-stats-fields').innerHTML = order.filter((k) => safeInt(r[k]) > 0).map((k) => `
+  $('#isd-stats-fields').innerHTML = GAME_STAT_ORDER.filter((k) => safeInt(r[k]) > 0).map((k) => `
     <div class="inv-add-field isd-view-stat">
       <span class="sp-field-label">${k.toUpperCase()}</span>
       <span class="isd-view-val">${safeInt(r[k])}</span>

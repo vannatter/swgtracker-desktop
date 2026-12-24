@@ -728,6 +728,12 @@ function wirePlanetEdit(containerSel, rows) {
 // Resource stat fields (shared by the resources + stockpile grids)
 const STAT_FIELDS = new Set(['oq', 'cr', 'cd', 'dr', 'hr', 'ma', 'sr', 'ut', 'fl', 'pe', 'rating']);
 
+// The order the in-game examine window lists a resource's stats (Entangle
+// Resistance leads on gemstones). Stat ENTRY dialogs follow it so a player can
+// read down the game window and type straight through; grids and cards keep
+// their OQ-first order. Mirrors the site's ISD_STAT_ORDER.
+const GAME_STAT_ORDER = ['er', 'cr', 'cd', 'dr', 'fl', 'hr', 'ma', 'pe', 'oq', 'sr', 'ut'];
+
 // "Condition OQ=50% SR=50%" -> {oq:50, sr:50}. Shared by the schematic page's
 // live formula toggles and My Schematics' upgrade analysis.
 function parseFormulaWeights(label) {

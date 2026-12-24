@@ -11,6 +11,8 @@ const SCAN_STATS = {
   'potential energy': 'pe', 'entangle resistance': 'er', // parsed, not matched — site tracks 10 stats
 };
 const SCAN_MATCH_STATS = ['oq', 'cd', 'cr', 'dr', 'hr', 'ma', 'sr', 'ut', 'fl', 'pe'];
+// the edit grid lists them as the game's examine window does, so corrections copy across
+const SCAN_EDIT_STATS = GAME_STAT_ORDER.filter((k) => SCAN_MATCH_STATS.includes(k));
 
 const scanState = { cfg: null, queue: [], matches: {}, pendingQty: {},
                     edits: {}, editing: null, worklist: [], timer: null,
@@ -325,7 +327,7 @@ function scanItemHtml(item, parsed, matches) {
                  value="${parsed.qty || ''}" placeholder="Qty" spellcheck="false">
         </div>
         <div class="scan-editstats">
-          ${SCAN_MATCH_STATS.map((k) => `<label class="scan-editstat">${k.toUpperCase()}
+          ${SCAN_EDIT_STATS.map((k) => `<label class="scan-editstat">${k.toUpperCase()}
             <input class="form-control filter-input" data-scaneditstat="${k}"
                    value="${parsed.stats[k] ?? ''}" spellcheck="false"></label>`).join('')}
         </div>

@@ -904,8 +904,9 @@ async function openResourcePage(name) {
 function openResEditDialog() {
   const r = (rdState.data || {}).resource;
   if (!r) return;
-  // one input per stat the class actually has (cap > 0), prefilled + capped
-  const fields = RD_STATS
+  // one input per stat the class actually has (cap > 0), prefilled + capped,
+  // in the game's examine-window order so values copy straight across
+  const fields = GAME_STAT_ORDER
     .map((f) => ({ f, cap: safeInt(r[`${f}_max`]), val: safeInt(r[f]) }))
     .filter((s) => s.cap > 0);
   if (!fields.length) { toast('This resource class has no editable stats', false); return; }

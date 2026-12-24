@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261218up">
+  <link rel="stylesheet" href="css/app.css?v=20261224nav">
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -123,12 +123,21 @@
 
       <div class="sidebar-spacer"></div>
 
+      <!-- one-time hint for anyone who never customized the menu (navlayout.js navHintCheck — Ideas #98) -->
+      <div id="nav-hint" class="nav-hint" hidden>
+        <button id="nav-hint-x" class="nav-hint-x" type="button" title="Got it — don't show this again"><i class="fa-solid fa-xmark"></i></button>
+        <div class="nav-hint-title"><i class="fa-solid fa-sliders"></i> Make this menu yours</div>
+        <div class="nav-hint-text">Hide the pages you never use: right-click any page, or tick the ones you want.</div>
+        <button id="nav-hint-go" class="btn btn-sm btn-accent" type="button"><i class="fa-solid fa-list-check"></i> Choose pages</button>
+      </div>
+
       <div class="side-foot">
         <div class="nav-search">
         <i class="fa-solid fa-magnifying-glass nav-search-ico"></i>
         <input id="nav-search" type="text" class="nav-search-input" placeholder="Find a page…" autocomplete="off" spellcheck="false">
         <button id="nav-search-x" class="nav-search-x" type="button" title="Clear" hidden><i class="fa-solid fa-xmark"></i></button>
         </div>
+        <button id="nav-custom" class="btn btn-icon side-collapse nav-custom-btn" type="button" title="Customize the menu — choose pages (or right-click any page)"><i class="fa-solid fa-sliders"></i></button>
         <button id="side-collapse" class="btn btn-icon side-collapse" title="Collapse menu"><i class="fa-solid fa-angles-left"></i></button>
       </div>
       <div id="nav-edit-bar" class="nav-edit-bar" hidden>
@@ -2916,9 +2925,10 @@
               <span class="settings-sub">For chasing drift — My Inventory gets an Activity log of every Stocked change and every sale, including the ones no item counted, and each item's Sales gets a History tab</span></label>
           </div>
           <div class="set-inline-pref">
-            <span>Menu layout <span class="settings-sub">the sidebar's folders and order — one layout, kept in your config</span></span>
+            <span>Menu layout <span class="settings-sub">which pages the menu shows, their folders and order — saved to your account, so swgtracker.com and your other computers get the same menu. Tip: right-click any page in the menu to hide it.</span></span>
             <div class="set-btnrow">
-              <button id="set-menu-edit" class="btn btn-sm btn-outline-secondary" type="button"><i class="fa-solid fa-pen"></i> Edit the menu</button>
+              <button id="set-menu-pick" class="btn btn-sm btn-outline-secondary" type="button"><i class="fa-solid fa-list-check"></i> Choose pages…</button>
+              <button id="set-menu-edit" class="btn btn-sm btn-outline-secondary" type="button"><i class="fa-solid fa-up-down-left-right"></i> Rearrange…</button>
               <button id="set-menu-reset" class="btn btn-sm btn-outline-secondary" type="button"><i class="fa-solid fa-rotate-left"></i> Reset to default</button>
             </div>
           </div>
@@ -4631,6 +4641,22 @@
     </div>
   </div>
 
+  <!-- Choose pages: the menu's pages as tick boxes by folder, presets, folder order, sidebar extras (navlayout.js — Ideas #98) -->
+  <div id="navpick-modal" class="key-gate" hidden>
+    <div class="key-gate-card sp-card navpick-card" role="dialog" aria-labelledby="navpick-title">
+      <h2 id="navpick-title">Choose your menu</h2>
+      <p class="key-gate-hint navpick-sub">Tick the pages you use. The rest leave the menu but still open from search (S) and your shortcuts. ↑↓ moves a folder; to move pages between folders, <a role="button" id="navpick-drag">rearrange the menu</a>.</p>
+      <div id="navpick-presets" class="navpick-presets"></div>
+      <div id="navpick-body" class="navpick-body"></div>
+      <div id="navpick-extras" class="navpick-extras"></div>
+      <div class="inv-add-actions">
+        <button id="navpick-reset" class="btn btn-sm btn-outline-secondary navpick-reset" type="button"><i class="fa-solid fa-rotate-left"></i> Reset to default</button>
+        <button id="navpick-cancel" class="btn btn-sm btn-outline-secondary" type="button">Cancel</button>
+        <button id="navpick-save" class="btn btn-sm btn-accent" type="button"><i class="fa-solid fa-check"></i> Save</button>
+      </div>
+    </div>
+  </div>
+
   <div id="navfolder-modal" class="key-gate" hidden>
     <div class="key-gate-card sp-card inv-add-card navfolder-card">
       <h2 id="navfolder-title">New folder</h2>
@@ -5178,7 +5204,7 @@
   <script src="js/planetmap.js?v=20261022es"></script>
   <script src="js/gsearch.js?v=20261217srv"></script>
   <script src="js/shortcuts.js?v=20261218mrg"></script>
-  <script src="js/navlayout.js?v=20261016a"></script>
+  <script src="js/navlayout.js?v=20261224nav"></script>
   <script src="js/beasts.js?v=20261022es"></script>
   <script src="js/stables.js?v=20261124wide"></script>
   <script src="js/quests.js?v=20261106map"></script>
@@ -5196,12 +5222,12 @@
   <script src="js/priceguide.js?v=20261117ux3"></script>
   <script src="js/vendor-upkeep.js?v=20261214ideas"></script>
   <script src="js/cgroups.js?v=20261214ideas"></script>
-  <script src="js/navbadges.js?v=20261217srv"></script>
+  <script src="js/navbadges.js?v=20261224nav"></script>
   <script src="js/tour.js?v=20261214ideas"></script>
   <script src="js/beastshare.js?v=20261214ideas"></script>
   <script src="js/trade.js?v=20261215a"></script>
   <script src="js/shops.js?v=20261217b"></script>
-  <script src="js/app.js?v=20261218up"></script>
+  <script src="js/app.js?v=20261224nav"></script>
   <script src="js/restock.js?v=20261214rq1"></script>
   <script src="js/commissions.js?v=20261214rq1"></script>
   <script src="js/expired.js?v=20261214rq1"></script>

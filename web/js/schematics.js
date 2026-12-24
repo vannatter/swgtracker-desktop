@@ -669,6 +669,14 @@ function renderScdTable() {
   $('#scd-body').innerHTML = groups.join('');
 }
 
+// a recipe names a component slot for its role ("Basic Logic Unit"); the server adds the name of
+// the part you craft for it (partName, "Component - Droid Brain"). Show it when it reads
+// differently: case, spacing, punctuation and a trailing "(optional)" don't count.
+function scdPartDiffers(label, name) {
+  const n = (x) => String(x || '').replace(/\s*\(optional\)\s*$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return n(name) !== '' && n(label) !== n(name);
+}
+
 function renderSchematicPage(s) {
   scdState.schematic = s;
   // the Lab only has something to do when there are resource slots to fill
@@ -732,7 +740,10 @@ function renderSchematicPage(s) {
         : '<span class="scd-match">identical</span> ';
     const items = Array.isArray(c.categoryItems) ? c.categoryItems : [];
     let name;
-    if (c.type === 'schematic') {
+    if (c.type === 'schematic' && scdPartDiffers(c.desc, c.partName)) {
+      // the slot label ("Basic Logic Unit") with the part you craft for it ("→ Component - Droid Brain")
+      name = `<span class="scd-cmplabel">${escapeHtml(c.desc || '')}</span> <span class="scd-partname" title="The part you craft for it">→ <a role="button" class="scd-complink" data-schem="${escapeHtml(String(c.id))}">${escapeHtml(c.partName)}</a></span>`;
+    } else if (c.type === 'schematic') {
       name = `<a role="button" class="scd-complink" data-schem="${escapeHtml(String(c.id))}">${escapeHtml(c.desc || '')}</a>`;
     } else if (items.length) {
       name = `<a role="button" class="scd-catlink" data-cattoggle="${i}"
@@ -838,7 +849,7 @@ async function scdShowFixDiff(origId, sid) {
       if (k) mark(k, kindOf(old) || 'required');
       else { line.classList.add('scd-chg-line'); line.insertAdjacentHTML('beforeend', was(kindOf(old) || 'required')); n++; }
     }
-    if (norm(old.desc) !== norm(c.desc)) mark(line.querySelector('.scd-complink, .scd-catlink') || line.lastElementChild, old.desc);
+    if (norm(old.desc) !== norm(c.desc)) mark(line.querySelector('.scd-cmplabel, .scd-complink, .scd-catlink') || line.lastElementChild, old.desc);
   });
   cp.gone.forEach((c) => {
     n++;

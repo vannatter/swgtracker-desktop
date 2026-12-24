@@ -1539,6 +1539,7 @@ tr.grp-row .grp-count { margin-left: 10px; }
 .scd-total { margin-top: 8px; color: var(--text-hover); font-weight: 600; }
 .scd-complink { color: var(--accent-hover); text-decoration: none; cursor: pointer; }
 .scd-complink:hover { color: var(--accent); text-decoration: underline; }
+.scd-partname { color: var(--text-muted); }
 
 .scd-formulas { display: flex; flex-wrap: wrap; gap: 6px 28px; margin-bottom: 12px; padding: 0 4px; }
 .scd-formula { margin-bottom: 0; }

@@ -209,8 +209,9 @@ function renderResourcePage(data) {
   // Bottom tabs: Top Uses / Other <type> / Related (>800) / Used In
   rdState.data = data;
   if (typeof rwSyncRdButton === 'function') rwSyncRdButton();
-  // land on the first tab that actually has rows (tab order: top, other, related, used)
+  // land on the first tab that actually has rows (tab order: top, creatures, other, related, used)
   rdTabState.tab = (data.top_uses || []).length ? 'top'
+    : (data.creatures && (data.creatures.rows || []).length) ? 'creatures'
     : (data.similar || []).length ? 'other'
     : (data.related_schematics || []).length ? 'related'
     : (data.used_ins || []).length ? 'used' : 'top';
@@ -617,6 +618,38 @@ const lc = (v) => String(v || '').toLowerCase();
 const rankClass = (rank) =>
   rank <= 1 ? 'q-great' : rank === 2 ? 'q-good' : rank === 3 ? 'q-fair' : rank <= 10 ? 'q-ok' : 'q-poor';
 
+// ---- Creatures tab (creature resources: meat, hide, bone, milk) ----
+// api/resources.php sends `creatures` for that family only (null otherwise): the
+// creatures that drop it, planet-matched when the class names a planet, else every
+// planet (planet_match false). There are no drop amounts in the data yet.
+const RD_DIFF_ORDER = { Normal: 1, Elite: 2, Boss: 3 };
+const RD_HARVEST_KINDS = [['meat', 'Meat'], ['hide', 'Hide'], ['bone', 'Bone'], ['milk', 'Milk']];
+const rdPlanetName = (p) => (String(p || '').toLowerCase() === 'yavin4' ? 'Yavin IV' : String(p || ''));
+const rdHarvestKnown = (v) => !!v && v !== 'Unknown';
+
+function rdCreaturesNote(c) {
+  if (!c || !(c.rows || []).length) return '';
+  const what = `<b>${escapeHtml(c.label || '')}</b>`;
+  const where = c.planet && c.planet_match ? `Creatures on ${escapeHtml(rdPlanetName(c.planet))} that give ${what}`
+    : c.planet ? `None recorded on ${escapeHtml(rdPlanetName(c.planet))}; these give ${what} elsewhere`
+      : `Creatures that give ${what}, by planet`;
+  const list = c.kind && c.type ? ' · <a role="button" data-rdcreaturelist>Open in Creatures</a>' : '';
+  return `${where}. Some creatures' resources aren't recorded yet, so the list may be missing a few.${list}`;
+}
+function rdCreaturesEmpty(c) {
+  if (!c) return '';
+  if (c.source === 'fishing') return 'Fish, crustacean and mollusk meat come from fishing, not hunting.';
+  if (c.source === 'eggs') return 'No creature is recorded as dropping eggs, so there is nothing to list.';
+  if (c.source === 'processed') return `${c.label || 'This'} is made from other resources, not hunted.`;
+  return 'No creatures recorded for this yet.';
+}
+// what else the creature gives — the row's matching resource in bold
+function rdCreatureGivesHtml(row, kind) {
+  return RD_HARVEST_KINDS.filter(([k]) => rdHarvestKnown(row[`${k}_type`]))
+    .map(([k, lab]) => `<span class="rd-give${k === kind ? ' rd-give-hit' : ''}">${lab}: ${escapeHtml(row[`${k}_type`])}</span>`)
+    .join('<span class="rd-give-sep"> · </span>');
+}
+
 function renderRdTabs() {
   const d = rdState.data || {};
   const r = d.resource || {};
@@ -625,6 +658,8 @@ function renderRdTabs() {
   if (!rankOn && rdTabState.tab === 'top') rdTabState.tab = 'used';
   const tabs = [
     ...(rankOn ? [['top', `Top Uses (${(d.top_uses || []).length})`]] : []),
+    // creature resources only (api/resources.php `creatures`)
+    ...(d.creatures ? [['creatures', `Creatures (${(d.creatures.rows || []).length})`]] : []),
     ['other', `Other ${escapeHtml(r.type_name || 'Spawns')} (${(d.similar || []).length})`],
     ['related', `Related Schematics (${(d.related_schematics || []).length})`],
     ['used', `Used In (${(d.used_ins || []).length})`],
@@ -693,6 +728,36 @@ function renderRdTable() {
     emptyMsg = rdIsActive(d.resource || {})
       ? 'No rankings yet — Top Uses for a new spawn can take a few hours to compute. For immediate notices, Spawn Alerts and My Schematics evaluate new spawns the moment they land.'
       : 'This resource is not a top-ranked spawn for any schematic formula.';
+
+  } else if (rdTabState.tab === 'creatures') {
+    // Who drops this meat / hide / bone / milk — click a row for the creature page
+    const c = d.creatures || {};
+    head = rdSortableTh('Creature', 'name', 'col-name')
+      + rdSortableTh('Planets', 'planets', 'col-text')
+      + rdSortableTh('Difficulty', 'difficulty', 'col-text')
+      + rdSortableTh('Location', 'location', 'col-text')
+      + '<th class="col-text">Gives</th>';
+    // a class with no planet in its name lists every planet's creatures — keep them grouped
+    const base = c.planet ? [...(c.rows || [])]
+      : [...(c.rows || [])].sort((a, b) => lc(a.planets).localeCompare(lc(b.planets)) || lc(a.name).localeCompare(lc(b.name)));
+    const rows = rdSorted(base, {
+      name: (x) => lc(x.name),
+      planets: (x) => lc(x.planets),
+      difficulty: (x) => RD_DIFF_ORDER[x.difficulty] || 0,
+      location: (x) => lc(x.location || x.waypoint),
+    });
+    body = rows.map((x) => `
+      <tr class="rd-creature-row" data-creature="${escapeHtml(x.slug || '')}" title="Open ${escapeHtml(x.name || '')}">
+        <td class="col-name res-name">${escapeHtml(x.name || '')}</td>
+        <td class="col-text beast-planets">${beastPlanetsHtml(x.planets)}</td>
+        <td class="col-text">${escapeHtml(x.difficulty || '')}</td>
+        <td class="col-text rd-creature-loc">${escapeHtml(x.location || '')}${x.waypoint ? ` <span class="rd-wp-chip" data-wpcopy="${escapeHtml(x.waypoint)}" title="Click to copy"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(x.waypoint)}</span>` : ''}</td>
+        <td class="col-text rd-creature-gives">${rdCreatureGivesHtml(x, c.kind)}</td>
+      </tr>`).join('');
+    const note = $('#rd-tabnote');
+    note.innerHTML = rdCreaturesNote(c);
+    note.hidden = !note.innerHTML;
+    emptyMsg = rdCreaturesEmpty(c);
 
   } else if (rdTabState.tab === 'other') {
     // Other spawns of the same resource type (API `similar`)
@@ -1100,6 +1165,14 @@ function initResourcePage() {
     if (!['notes', 'calc', 'locations', 'contracts'].includes(rdTabState.tab)) renderRdTable();
   });
 
+  // Creatures tab note: "Open in Creatures" = the Creatures list, filtered to this resource
+  $('#rd-tabnote').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-rdcreaturelist]')) return;
+    const c = (rdState.data || {}).creatures;
+    if (!c || !c.kind || !c.type) return;
+    openCreaturesFiltered('harvest', `${c.kind}:${c.type}`, c.planet && c.planet_match ? { planet: c.planet } : {});
+  });
+
   // Column sorting within a tab
   $('#rd-head').addEventListener('click', (e) => {
     const th = e.target.closest('th[data-sort]');
@@ -1112,7 +1185,7 @@ function initResourcePage() {
       // stats feel right starting high-to-low; text A-to-Z; ranks best-first
       rdTabState.sortOrder = ['schematic_name', 'section', 'formula_description', 'name',
         'schematicName', 'formulaExpDescription', 'resourceClass', 'resourceClassName',
-        'rank', 'ranking'].includes(field) ? 'ASC' : 'DESC';
+        'rank', 'ranking', 'planets', 'location'].includes(field) ? 'ASC' : 'DESC';
     }
     renderRdTable();
   });
@@ -1123,6 +1196,11 @@ function initResourcePage() {
     if (addCell) { handleAddCellClick(addCell, e); return; }
     const wishCell = e.target.closest('[data-wish]');
     if (wishCell) { handleWishCellClick(wishCell); return; }
+    // Creatures tab: the waypoint chip copies; the row opens the creature page (js/beasts.js)
+    const wp = e.target.closest('[data-wpcopy]');
+    if (wp) { copyTextToClipboard(wp.dataset.wpcopy, 'Waypoint copied'); return; }
+    const creRow = e.target.closest('tr[data-creature]');
+    if (creRow && creRow.dataset.creature) { openCreaturePage(creRow.dataset.creature); return; }
     const schemRow = e.target.closest('tr[data-schem]');
     if (schemRow && schemRow.dataset.schem) { openSchematicPage(schemRow.dataset.schem, schemRow.dataset.sname); return; }
     const nameCell = e.target.closest('[data-rname]');

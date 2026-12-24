@@ -249,7 +249,12 @@ function initStructMail() {
   bindBackdropClose(modal, smCloseMatch);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && smState.open) smCloseMatch(); });
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-smmatch]')) { smOpenMatch(); return; }
+    const mb = e.target.closest('[data-smmatch]');
+    if (mb) {   // both pages may have loaded — the dialog follows the strip you clicked
+      smState.page = mb.closest('#harv-mailstrip') ? 'harvesters' : 'factories';
+      smOpenMatch();
+      return;
+    }
     const st = e.target.closest('[data-smstarter]');
     if (!st) return;
     if (st.dataset.smstarter === 'add') { smAdoptAll(); return; }

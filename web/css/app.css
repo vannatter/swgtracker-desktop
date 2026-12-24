@@ -4020,6 +4020,14 @@ body.holiday-on .app-header::after { opacity: 1; }
   background: var(--bg-card); border: 1px solid var(--border); border-radius: 5px; padding: 1px 7px; cursor: pointer; }
 .rd-wp-chip:hover { border-color: var(--accent); color: var(--accent); }
 .rd-wp-conc { color: var(--text-muted); }
+/* resource page Creatures tab (creature resources): rows open the creature page */
+.rd-creature-row { cursor: pointer; }
+.rd-creature-loc .rd-wp-chip { margin-left: 4px; }
+.rd-creature-gives { font-size: 12px; color: var(--text-muted); }
+.rd-give { white-space: nowrap; }
+.rd-give-hit { color: var(--text-primary); font-weight: 700; }
+.beast-harvest-link { cursor: pointer; color: var(--accent-hover); }
+.beast-harvest-link:hover { color: var(--accent); text-decoration: underline; }
 
 /* Galaxy: pins + city/guild detail modal */
 .gx-pin { color: var(--text-muted); font-size: 11px; cursor: pointer; opacity: .4; }

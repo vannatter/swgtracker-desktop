@@ -5,8 +5,9 @@
      player enters the same stats or the SWGAide feed lists it (the feed's stats
      win, and it's never added twice — same name, or same class + stats under a
      misread name, both fold into the one row)
-   Doors in: Resources page header, the stale-feed bar, the Scanner's new-spawn
-   worklist (Add to swgtracker), and a survey-droid name waiting for stats.
+   Doors in: Resources page header, the stale-feed bar, the Scanner (New spawn on
+   a capture opens this dialog filled in from the scan; the worklist's Add to
+   swgtracker posts in bulk), and a survey-droid name waiting for stats.
    Unverified spawns get a small tag in the Resources views and on the
    resource page (arState.unverified, refreshed every 10 min). */
 
@@ -15,7 +16,8 @@ const AR_PLANETS = [['corellia', 'Corellia'], ['dantooine', 'Dantooine'], ['dath
   ['talus', 'Talus'], ['tatooine', 'Tatooine'], ['yavin4', 'Yavin IV']];
 const AR_STATUS_OK = { added: true, verified: true, confirmed: true, corrected: true };
 const arState = { admin: false, fields: [], klass: '', busy: false, lookupSeq: 0, classSeq: 0, prefillStats: null,
-  unverified: new Set(), unvAt: 0 };
+  onDone: null, unverified: new Set(), unvAt: 0 };
+const AR_AIDE_KEY = 'scanAlsoAide'; // "Also queue for SWGAide" remembers its last setting
 
 // spawnable classes: the tree's leaves (categories like "Steel" can't spawn)
 let arClassList = null;
@@ -57,6 +59,9 @@ function arModal() {
         <label class="ar-planet"><input type="checkbox" value="${k}"> ${n}</label>`).join('')}</div>
       <div class="isd-stats-grid" id="ar-fields"><div class="settings-hint">Pick the class to see its stats.</div></div>
       <div class="inv-add-actions">
+        <label class="ar-aide" id="ar-aide-wrap" hidden
+          title="Also put it on the Scanner's New spawn worklist, so you can copy its line into your SWGAide submit file">
+          <input type="checkbox" id="ar-aide"> Also queue for SWGAide</label>
         <span id="ar-status" class="key-gate-status"></span>
         <button id="ar-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
         <button id="ar-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-plus"></i> Add resource</button>
@@ -64,13 +69,17 @@ function arModal() {
     </div>
   </div>`);
   m = $('#ar-modal');
-  const close = () => { m.hidden = true; $('#ar-class-menu').hidden = true; };
+  // closing without adding drops the opener's callback (the Scanner keeps its capture)
+  const close = () => { m.hidden = true; $('#ar-class-menu').hidden = true; arState.onDone = null; };
   $('#ar-cancel').addEventListener('click', close);
   $('#ar-save').addEventListener('click', arSave);
   bindBackdropClose(m, close);
   m.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { if (!$('#ar-class-menu').hidden) $('#ar-class-menu').hidden = true; else close(); }
     else if (e.key === 'Enter' && !e.target.closest('#ar-class')) { e.preventDefault(); arSave(); }
+  });
+  $('#ar-aide').addEventListener('change', (e) => {
+    try { localStorage.setItem(AR_AIDE_KEY, e.target.checked ? '1' : '0'); } catch (_) {}
   });
   $('#ar-name').addEventListener('change', () => arLookup());
   $('#ar-name').addEventListener('blur', () => arLookup());
@@ -179,10 +188,18 @@ async function arLookup() {
   box.hidden = false;
 }
 
-/* Open the dialog. pre = {name, klass, planets: [names or keys], stats: {oq: 512, ...}} */
+/* Open the dialog. pre = {name, klass, planets: [names or keys], stats: {oq: 512, ...},
+   onDone(result, {aide, body}) — called after a successful add (not on cancel);
+     body is what was sent ({name, class, planets: [keys], stats}),
+   aideBox — show the "Also queue for SWGAide" checkbox (the Scanner) } */
 function arOpen(pre = {}) {
   const m = arModal();
   arState.prefillStats = pre.stats || null;
+  arState.onDone = typeof pre.onDone === 'function' ? pre.onDone : null;
+  $('#ar-aide-wrap').hidden = !pre.aideBox;
+  let aide = false;
+  try { aide = localStorage.getItem(AR_AIDE_KEY) === '1'; } catch (_) {}
+  $('#ar-aide').checked = aide;
   arState.klass = ''; arState.fields = [];
   $('#ar-name').value = pre.name || '';
   $('#ar-class').value = '';
@@ -192,9 +209,24 @@ function arOpen(pre = {}) {
   const keys = (pre.planets || []).map(arPlanetKey);
   document.querySelectorAll('#ar-planets input').forEach((b) => { b.checked = keys.includes(b.value); });
   m.hidden = false;
-  if (pre.klass) arPickClass(pre.klass);
   if (pre.name) arLookup();
-  (pre.name ? (pre.klass ? m.querySelector('#ar-fields input') || $('#ar-class') : $('#ar-class')) : $('#ar-name')).focus();
+  if (pre.name && pre.klass) {
+    // fully prefilled (a scan): once the class's stats load, land on the first
+    // empty one, or on Add when the scan filled them all
+    $('#ar-name').focus();
+    const seq = arState.classSeq + 1;
+    $('#ar-class').value = pre.klass; // kept as read if it isn't an exact class, to fix by hand
+    arPickClass(pre.klass).then(() => {
+      if (m.hidden) return;
+      if (!arState.klass) { $('#ar-class').focus(); return; } // opens the class list on what was read
+      if (seq !== arState.classSeq || !arState.fields.length) return;
+      const empty = [...m.querySelectorAll('#ar-fields input[data-code]')].find((el) => !el.value.trim());
+      (empty || $('#ar-save')).focus();
+    });
+    return;
+  }
+  if (pre.klass) arPickClass(pre.klass);
+  (pre.name ? $('#ar-class') : $('#ar-name')).focus();
 }
 
 async function arSave() {
@@ -215,11 +247,18 @@ async function arSave() {
     stats[f.code] = n;
   }
   arState.busy = true; $('#ar-save').disabled = true; status.textContent = 'Adding…';
-  const r = await arSubmit({ name, class: arState.klass, planets, stats });
+  const body = { name, class: arState.klass, planets, stats };
+  const r = await arSubmit(body);
   arState.busy = false; $('#ar-save').disabled = false;
   if (r.error) { status.textContent = r.error; return; }
   $('#ar-modal').hidden = true;
+  const done = arState.onDone;
+  arState.onDone = null;
   arToastResult(r);
+  if (done) {
+    const aide = !$('#ar-aide-wrap').hidden && $('#ar-aide').checked;
+    try { done(r, { aide, body }); } catch (e) { console.error('arOpen onDone', e); }
+  }
 }
 
 // POST one submission → {status, id, name, message} or {error}

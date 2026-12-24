@@ -6542,6 +6542,9 @@ body.inv-pdragging, body.inv-pdragging * { cursor: grabbing !important; user-sel
 .ar-planets { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .ar-planet { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; cursor: pointer; color: var(--text-muted); }
 .ar-planet input:checked + * , .ar-planet:has(input:checked) { color: var(--text-primary); }
+.ar-aide { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 12.5px; cursor: pointer; color: var(--text-muted); }
+.ar-aide input { accent-color: var(--accent); }
+.ar-aide:has(input:checked) { color: var(--text-primary); }
 .ar-known { margin-top: 10px; padding: 7px 10px; border-radius: 6px; font-size: 12px; line-height: 1.45; border: 1px solid var(--border); }
 .ar-known i { margin-right: 4px; }
 .ar-known-info i { color: var(--accent); }

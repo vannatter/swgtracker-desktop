@@ -89,6 +89,7 @@ function facCardHtml(f, embed = false) {
           title="${escapeHtml(loc)} — click to copy a /waypoint command"><i class="fa-solid fa-location-dot"></i></button>` : ''}
         ${pills ? `<span class="fac-sub">${pills}</span>` : ''}
         <span class="fac-badge">${running ? '<i class="fa-solid fa-gear fac-gear"></i> ' : ''}${st.toUpperCase()}</span>
+        ${typeof smChipHtml === 'function' ? smChipHtml(f) : ''}
         <button class="btn btn-icon fac-details${open ? ' open' : ''}" data-facdetails="${f.id}"
                 title="Details — group, owner, tags, location"><i class="fa-solid fa-sliders"></i></button>
         <button class="btn btn-icon" data-facclone="${f.id}" title="Duplicate — same product, time, quantity and spot, ready to start"><i class="fa-solid fa-clone"></i></button>
@@ -161,7 +162,8 @@ function facCardHtml(f, embed = false) {
           <div class="fac-track"><div class="fac-fill" style="width:${Math.min(100, facElapsed(f) / Math.max(1, dur) * 100).toFixed(1)}%"></div></div>
           <span class="fac-pct">${Math.min(100, Math.round(facElapsed(f) / Math.max(1, dur) * 100))}%</span>
         </div>` : ''}
-      ${done ? `<div class="fac-banner">✓ ${escapeHtml(f.name)} complete — ${fmtNum(f.quantity)} × ${escapeHtml(f.product || 'items')} ready to collect</div>` : ''}
+      ${typeof smFacBannerHtml === 'function' ? smFacBannerHtml(f) : ''}
+      ${done && f.mail_state !== 'done' ? `<div class="fac-banner">✓ ${escapeHtml(f.name)} complete — ${fmtNum(f.quantity)} × ${escapeHtml(f.product || 'items')} ready to collect</div>` : ''}
     </div>
     <div class="fac-foot">
       ${f.started_at
@@ -187,7 +189,7 @@ function facGridHtml(items) {
       <td class="pin-cell fac-sel-cell"><input type="checkbox" class="fac-sel" data-selid="${f.id}"${facState.checked.has(String(f.id)) ? ' checked' : ''}></td>
       <td class="col-name" title="${escapeHtml([facLoc(f), f.tags].filter(Boolean).join(' · '))}">${escapeHtml(f.name)}${typeof facUpGridFlag === 'function' ? facUpGridFlag(f) : ''}</td>
       <td class="col-text">${escapeHtml(f.owner || '—')}</td>
-      <td><span class="fac-badge">${st === 'running' ? '<i class="fa-solid fa-gear fac-gear"></i> ' : ''}${st.toUpperCase()}</span></td>
+      <td><span class="fac-badge">${st === 'running' ? '<i class="fa-solid fa-gear fac-gear"></i> ' : ''}${st.toUpperCase()}</span>${typeof smChipHtml === 'function' ? smChipHtml(f, true) : ''}</td>
       <td class="col-name">${escapeHtml(f.product || '—')}</td>
       <td class="col-num">${f.quantity ? fmtNum(f.quantity) : '—'}</td>
       <td class="col-num fac-units">${f.started_at ? fmtNum(facUnitsDone(f)) : '—'}</td>
@@ -456,6 +458,9 @@ async function loadFactories() {
   clearInterval(facState.timer);
   facState.timer = setInterval(facTick, 1000);
   navAttnSweep(); // clearing a run should drop the sidebar pill right away
+  // game mail (Ideas #85, structure-mail.js): unmatched strip, starter banner, mailed finishes
+  if (typeof smLoadUnmatched === 'function') smLoadUnmatched('factories');
+  if (typeof smNotify === 'function') smNotify(facState.items);
 }
 
 // "Primus layers" -> "Primus layers #2" (#3, #4 … skipping taken names) —

@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261224tabs">
+  <link rel="stylesheet" href="css/app.css?v=20261226idea85">
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -1112,6 +1112,9 @@
         <div id="fac-loading" class="grid-loading" hidden><span class="spinner"></span> Loading…</div>
         <div id="fac-empty" class="empty-state" hidden>No factories yet — <b>Add Factory</b> to start timing your runs.
           Factories aren't tied to a character, so friends' factories you're borrowing fit right in.</div>
+        <!-- game mail (Ideas #85, js/structure-mail.js): factories found in your mail / mail that matched nothing -->
+        <div id="fac-mailsuggest" class="harv-suggest" hidden></div>
+        <div id="fac-mailstrip" class="harv-suggest-row sm-strip" hidden></div>
         <div id="fac-tagbar" class="fac-tagbar" hidden></div>
         <div id="fac-selbar" class="inv-selbar" hidden
              title="Comma-separated — added to each selected factory's existing tags, never replacing them">
@@ -1141,6 +1144,7 @@
         </div>
 
         <div id="harv-suggest" class="harv-suggest"></div>
+        <div id="harv-mailstrip" class="harv-suggest-row sm-strip" hidden></div>
 
         <div id="harv-summary" class="harv-summary" hidden></div>
         <div id="harv-tagbar" class="fac-tagbar" hidden></div>
@@ -2800,6 +2804,12 @@
             <input class="form-check-input" type="checkbox" id="set-autostart">
             <label class="form-check-label" for="set-autostart">Auto-start mail monitoring on launch</label>
           </div>
+          <!-- Ideas #85: ui pref struct_mail (absent = on), read by the site as your mail uploads (js/structure-mail.js) -->
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="set-structmail" checked>
+            <label class="form-check-label" for="set-structmail">Let game mail update Factories and Harvesters
+              <span class="settings-sub">— finished runs, stations out of ingredients or power, empty maintenance pools and damage show up on their own</span></label>
+          </div>
           <div class="set-maildisp">
             <div class="set-maildisp-label">After a mail file is uploaded:
               <i class="fa-solid fa-circle-question info-tip" data-help="mail-handling"></i></div>
@@ -4257,6 +4267,21 @@
   </div>
 
   <!-- Set up sales tracking: the whole character → /mailsave → folder → monitor chain in one sectioned dialog (mailsetup.js) -->
+  <!-- Match game mail (Ideas #85, js/structure-mail.js): which factory or harvester an unmatched mail is about -->
+  <div id="sm-modal" class="key-gate" hidden>
+    <div class="key-gate-card sm-card">
+      <button id="sm-x" type="button" class="btn btn-icon ms-x" title="Close"><i class="fa-solid fa-xmark"></i></button>
+      <h2>Match game mail</h2>
+      <div class="settings-sub">These mails name a station or structure none of yours matched. Pick which one it is — the site remembers, so the next mails from it update it on their own.</div>
+      <div id="sm-list" class="sm-list"></div>
+      <div id="sm-err" class="sm-err"></div>
+      <div class="stk-note-actions">
+        <button id="sm-cancel" type="button" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="sm-save" type="button" class="btn btn-sm btn-accent">Save matches</button>
+      </div>
+    </div>
+  </div>
+
   <div id="ms-modal" class="key-gate" hidden>
     <div class="key-gate-card sp-card ms-card">
       <button id="ms-close" type="button" class="btn btn-icon ms-x" title="Close"><i class="fa-solid fa-xmark"></i></button>
@@ -5193,9 +5218,10 @@
   <script src="js/insights-outlook.js?v=20261117ux3"></script>
   <script src="js/insights-profit.js?v=20261207run"></script>
   <script src="js/purchases.js?v=20261031b"></script>
-  <script src="js/harvesters.js?v=20261215c"></script>
+  <script src="js/harvesters.js?v=20261226idea85"></script>
   <script src="js/harvesters-service.js?v=20261203svc"></script>
-  <script src="js/factories.js?v=20261215c"></script>
+  <script src="js/factories.js?v=20261226idea85"></script>
+  <script src="js/structure-mail.js?v=20261226idea85"></script>
   <script src="js/factories-ready.js?v=20261103dh"></script>
   <script src="js/factories-stock.js?v=20261214rq1"></script>
   <script src="js/factories-upkeep.js?v=20261207upk"></script>
@@ -5204,7 +5230,7 @@
   <script src="js/customers.js?v=20261117follow"></script>
   <script src="js/characters.js?v=20261022es"></script>
   <script src="js/wardrobe.js?v=20261215b"></script>
-  <script src="js/settings.js?v=20261217srv"></script>
+  <script src="js/settings.js?v=20261226idea85"></script>
   <script src="js/insight-alerts.js?v=20261214rq1"></script>
   <script src="js/alerts.js?v=20261218rk"></script>
   <script src="js/lab.js?v=20261214cap2"></script>
@@ -5254,7 +5280,7 @@
   <script src="js/trade.js?v=20261215a"></script>
   <script src="js/contracts.js?v=20261224ct"></script>
   <script src="js/shops.js?v=20261217b"></script>
-  <script src="js/app.js?v=20261224merge"></script>
+  <script src="js/app.js?v=20261226idea85"></script>
   <script src="js/restock.js?v=20261214rq1"></script>
   <script src="js/commissions.js?v=20261214rq1"></script>
   <script src="js/expired.js?v=20261214rq1"></script>

@@ -1512,10 +1512,17 @@ async function navAttnSweep(focus = false) {
       apiFetch('GET', 'api/factories.php', { params: { action: 'list' } }),
     ]);
   } catch (_) { return; }
-  const harvFull = ((hv.ok && hv.data && hv.data.harvesters) || [])
+  const harvList = (hv.ok && hv.data && hv.data.harvesters) || [];
+  const facList = (fc.ok && fc.data && fc.data.factories) || [];
+  const harvFull = harvList
     .filter((h) => { const hp = harvHopper(h); return hp && hp.pct >= 99.9; }).length;
-  const facDone = ((fc.ok && fc.data && fc.data.factories) || [])
-    .filter((f) => facStatus(f) === 'done').length;
+  // game mail (Ideas #85): a mailed finish counts as done; empty pools, damage and
+  // stalled stations count as needing you
+  const mailWarn = (r) => typeof smIsWarn === 'function' && smIsWarn(r);
+  const harvMail = harvList.filter((h) => mailWarn(h) && !((hp) => hp && hp.pct >= 99.9)(harvHopper(h))).length;
+  const facDone = facList.filter((f) => facStatus(f) === 'done' || f.mail_state === 'done').length;
+  const facMail = facList.filter((f) => mailWarn(f) && !(facStatus(f) === 'done' || f.mail_state === 'done')).length;
+  if (typeof smNotify === 'function') smNotify(facList);
   const set = (id, n, tip) => {
     const p = $(id);
     if (!p) return;
@@ -1524,10 +1531,12 @@ async function navAttnSweep(focus = false) {
     p.title = tip;
   };
   syncNavTips(); // collapsed-sidebar tooltips carry the count — "Factories (1)"
-  set('#nav-harv-pill', harvFull,
-    `${harvFull} full hopper${harvFull === 1 ? '' : 's'} — extraction is stopped until emptied`);
-  set('#nav-fac-pill', facDone,
-    `${facDone} finished run${facDone === 1 ? '' : 's'} ready to collect`);
+  set('#nav-harv-pill', harvFull + harvMail,
+    [harvFull ? `${harvFull} full hopper${harvFull === 1 ? '' : 's'} — extraction is stopped until emptied` : '',
+     harvMail ? `${harvMail} the game mailed about (maintenance empty or damaged)` : ''].filter(Boolean).join(' · '));
+  set('#nav-fac-pill', facDone + facMail,
+    [facDone ? `${facDone} finished run${facDone === 1 ? '' : 's'} ready to collect` : '',
+     facMail ? `${facMail} the game mailed about (out of ingredients or power, maintenance empty, damaged)` : ''].filter(Boolean).join(' · '));
 }
 
 async function boot() {
@@ -1598,6 +1607,7 @@ async function boot() {
   initHelp();     // delegated — every [data-help] icon, now and later
   if (typeof initTour === 'function') initTour(); // delegated [data-take-tour] buttons
   initMailSetup();
+  if (typeof initStructMail === 'function') initStructMail(); // game mail → Factories/Harvesters (structure-mail.js)
   // grid veils are inset-0 of the scroll content — follow the wrap's scroll
   // so a reload while scrolled down shows Loading… in view, not above the fold
   document.addEventListener('scroll', (e) => {

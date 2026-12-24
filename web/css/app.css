@@ -6215,6 +6215,19 @@ body.inv-pdragging, body.inv-pdragging * { cursor: grabbing !important; user-sel
 .key-gate-card.rw-card .rw-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .rw-actions .rw-remove { margin-right: auto; }
 
+/* ---- Report a spawn as gone + "May leave soon" (js/resource.js, Ideas #95) ---- */
+.rd-gone-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px;
+  background: color-mix(in srgb, var(--warning, #e0a040) 9%, var(--bg-card)); border: 1px solid color-mix(in srgb, var(--warning, #e0a040) 35%, var(--border));
+  border-radius: 8px; font-size: 13px; }
+.rd-gone-banner[hidden] { display: none; }
+.rd-gone-banner > i { color: var(--warning, #e0a040); }
+.rd-gone-msg { flex: 1 1 220px; min-width: 0; }
+.rd-gone-acts { display: inline-flex; gap: 8px; margin-left: auto; }
+.rd-soon { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px;
+  font-weight: 600; color: var(--warning, #e0a040); border: 1px solid color-mix(in srgb, var(--warning, #e0a040) 50%, transparent); cursor: default; }
+.rd-soon[hidden] { display: none; }
+.rd-soon-why { font-weight: 400; opacity: .8; }
+
 /* ---- My Stockpile → Summary (js/stockpile-summary.js) ---- */
 .stk-summary { margin: 0 0 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; }
 .stk-sum-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; user-select: none; }

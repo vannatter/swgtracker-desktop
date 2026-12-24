@@ -344,6 +344,8 @@
               <div id="rd-more-menu" class="rd-more-menu" role="menu" hidden>
                 <button id="rd-edit" class="btn btn-sm" hidden
                         title="Fix this resource's stats — community data, changes apply for everyone"><i class="fa-solid fa-pen"></i> Edit stats</button>
+                <button id="rd-gone" class="btn btn-sm rd-gone" hidden
+                        title="Seen it leave? Report it gone — when one more player agrees, it's taken out of spawn for everyone"><i class="fa-solid fa-person-walking-arrow-right"></i> Report gone</button>
                 <button id="rd-disable" class="btn btn-sm rd-disable" hidden
                         title="Disable a bad/bogus resource — hides it for everyone (recoverable, nothing is deleted)"><i class="fa-solid fa-ban"></i> Disable</button>
                 <button id="rd-delete" class="btn btn-sm rd-delete" hidden
@@ -355,6 +357,9 @@
           </span>
         </div>
 
+        <!-- Report a spawn as gone (Ideas #95): waiting reports / taken out by reports, with Still in spawn -->
+        <div id="rd-gone-banner" class="rd-gone-banner" hidden></div>
+
         <div class="rd-hero">
           <div class="rd-hero-left" title="Score — demand-weighted quality, 0–100">
             <div id="rd-gauge" class="rd-gauge"></div>
@@ -365,6 +370,7 @@
             <div class="rd-icpu" id="rd-icpu" hidden></div>
             <div class="rd-herofoot">
               <span id="rd-meta" class="rd-scoreline"></span>
+              <span id="rd-soon" class="rd-soon" hidden></span>
               <span class="rd-planets" id="rd-planets"></span>
               <span class="rd-planets" id="rd-waypoints"></span>
               <span class="rd-planets" id="rd-stktags"></span>
@@ -4728,6 +4734,18 @@
   </div>
 
   <div id="cust-tag-pop" class="stk-schem-pop cust-tag-pop" hidden></div>
+
+  <!-- Report a spawn as gone (js/resource.js → api/resource_gone.php, Ideas #95) -->
+  <div id="rd-gone-modal" class="key-gate" hidden>
+    <div class="key-gate-card hm-dlg-card rw-card rd-gone-card" role="dialog" aria-modal="true" aria-labelledby="rd-gone-title">
+      <h2 id="rd-gone-title"><i class="fa-solid fa-person-walking-arrow-right"></i> Report gone</h2>
+      <p class="settings-sub rw-sub" id="rd-gone-text"></p>
+      <div class="hm-dlg-actions rw-actions">
+        <button id="rd-gone-cancel" class="btn btn-sm btn-outline-secondary">Cancel</button>
+        <button id="rd-gone-save" class="btn btn-sm btn-accent"><i class="fa-solid fa-person-walking-arrow-right"></i> Report gone</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Community resource editing: fix stats reported wrong; applies for everyone -->
   <div id="res-edit-modal" class="key-gate" hidden>

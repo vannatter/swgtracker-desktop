@@ -194,6 +194,8 @@ function renderResourcePage(data) {
   // Planet badges + the "+" to fix them (the website's Planets column +)
   rdState.res = r;
   $('#rd-share').hidden = false;
+  rdRenderGone(data); // Report gone (⋯) + the reports banner (Ideas #95)
+  $('#rd-soon').hidden = true; // "May leave soon" waits for the class's spawn lifespans (rdLoadProfile)
   $('#rd-planets').innerHTML = `<span class="rd-planets-label">${rdIsActive(r) ? 'Spawning on:' : 'Last seen on:'}</span> <span class="rd-planets-list">${rdPlanetsListHtml(r)}</span>`;
 
   // your stockpile tags for this resource — click one to open My Stockpile
@@ -362,12 +364,13 @@ async function rdLoadProfile(id) {
   if (!safeInt(id)) return;
   let res;
   try { res = await apiFetch('GET', 'api/resource_profile.php', { params: { id } }); }
-  catch (_) { return; }
+  catch (_) { res = null; }
   if (String(rdState.id) !== String(id)) return; // navigated away while fetching
   const p = res && res.data ? res.data : res;
+  // spawn-lifespan estimate feeds the extraction calculator and the "May leave soon" chip
+  rdState.spawn = (p && !p.error && p.spawn) || null;
+  rdRenderSoon();
   if (!p || p.error) return;
-  // spawn-lifespan estimate feeds the extraction calculator — recompute now it's in
-  rdState.spawn = p.spawn || null;
   runExtractionCalc();
   const hasDist = p.dist && p.dist.total > 0;
   const hasProfile = p.breakdown && (p.breakdown.stats || []).length;
@@ -921,6 +924,9 @@ async function openResourcePage(name) {
   $('#rd-wish').hidden = true;
   $('#rd-edit').hidden = true;
   $('#rd-disable').hidden = true;
+  $('#rd-gone').hidden = true;
+  $('#rd-gone-banner').hidden = true;
+  $('#rd-soon').hidden = true;
   $('#rd-delete').hidden = true;
   $('#rd-share').hidden = true;
   if ($('#rd-shop')) $('#rd-shop').hidden = true;   // shop.js shows it again once the page has its resource
@@ -1029,6 +1035,92 @@ async function disableResource(btn) {
   if (typeof loadResources === 'function') loadResources();
 }
 
+// ---- Report a spawn as gone (Ideas #95; api/resource_gone.php) ----
+// Report gone sits in the ⋯ menu of an in-spawn resource. One report shows a banner
+// to everyone; a second account agreeing takes it out of spawn for everyone. "Still
+// in spawn" clears a waiting report, or puts back a spawn reports took out (7 days).
+const RD_SOON_MIN_SAMPLE = 5;      // past spawns of the class before its median is trusted
+const RD_SOON_FALLBACK_DAYS = 14;  // otherwise: most spawns are gone by about two weeks
+
+function rdRenderGone(data) {
+  const g = (data && data.gone) || null; // an older server sends none: nothing shows
+  rdState.gone = g;
+  $('#rd-gone').hidden = !(g && g.can_report && !g.you);
+  const ban = $('#rd-gone-banner');
+  let html = '';
+  if (g) {
+    const n = safeInt(g.reports);
+    const left = Math.max(1, (safeInt(g.needed) || 2) - n);
+    const btn = (act, label) => `<button class="btn btn-sm btn-outline-secondary" data-rdgone="${act}">${label}</button>`;
+    if (g.can_report && n > 0 && g.you) {
+      html = `<span class="rd-gone-msg"><b>You reported this gone.</b> Waiting for ${left === 1 ? 'one more player' : `${left} more players`}.</span>`
+        + `<span class="rd-gone-acts">${btn('undo', 'Undo')}</span>`;
+    } else if (g.can_report && n > 0) {
+      html = `<span class="rd-gone-msg"><b>${n} player${n === 1 ? ' says' : 's say'} this has left spawn.</b></span>`
+        + `<span class="rd-gone-acts">${btn('still', 'Still in spawn')}${btn('confirm', "It's gone too")}</span>`;
+    } else if (g.can_restore) {
+      html = `<span class="rd-gone-msg">${g.by_reports ? 'Taken out of spawn by player reports.' : 'A survey droid report took this out of spawn.'}</span>`
+        + `<span class="rd-gone-acts">${btn('still', 'Still in spawn')}</span>`;
+    }
+  }
+  ban.innerHTML = html ? `<i class="fa-solid fa-person-walking-arrow-right"></i>${html}` : '';
+  ban.hidden = !html;
+}
+
+// "May leave soon": in spawn at least as long as this class usually lasts
+function rdRenderSoon() {
+  const el = $('#rd-soon');
+  const r = rdState.res || {};
+  const ts = safeInt(r.timestamp);
+  el.hidden = true;
+  if (!rdIsActive(r) || !ts) return;
+  const s = rdState.spawn;
+  const known = !!(s && safeInt(s.sample) >= RD_SOON_MIN_SAMPLE && Number(s.median_days ?? s.avg_days) > 0);
+  const usual = known ? Math.round(Number(s.median_days ?? s.avg_days)) : RD_SOON_FALLBACK_DAYS;
+  const days = Math.floor((Date.now() / 1000 - ts) / 86400);
+  if (days < usual) return;
+  el.innerHTML = `<i class="fa-solid fa-hourglass-end"></i> May leave soon <span class="rd-soon-why">· usually ~${usual}d</span>`;
+  el.title = known
+    ? `In spawn ${days}d — this class usually lasts ~${usual}d (from ${safeInt(s.sample)} past spawns), so it could leave any time`
+    : `In spawn ${days}d — most spawns are gone within about ${usual}d, so it could leave any time`;
+  delete el.dataset.tip; // initTooltips caches title→data-tip on hover
+  el.hidden = false;
+}
+
+function rdOpenGoneDialog() {
+  const g = rdState.gone || {};
+  const others = safeInt(g.reports) - (g.you ? 1 : 0);
+  const need = safeInt(g.needed) || 2;
+  const name = `<b>${escapeHtml(rdState.name || 'this resource')}</b>`;
+  $('#rd-gone-text').innerHTML = others >= need - 1 && others > 0
+    ? `Is ${name} gone from spawn? ${others === 1 ? 'Another player already says so' : `${others} players already say so`} — yours takes it out of spawn for everyone.`
+    : `Is ${name} gone from spawn? When one more player agrees, it's taken out of spawn for everyone.`;
+  $('#rd-gone-save').disabled = false;
+  $('#rd-gone-modal').hidden = false;
+}
+
+async function rdGoneAction(action, btn) {
+  if (!rdState.id) return false;
+  const name = rdState.name;
+  const wasLive = rdIsActive(rdState.res || {});
+  if (btn) btn.disabled = true;
+  const res = await apiFetch('POST', 'api/resource_gone.php', { data: { id: safeInt(rdState.id), action } })
+    .catch((err) => ({ ok: false, error: String(err) }));
+  if (btn) btn.disabled = false;
+  const g = res && res.ok && res.data ? res.data.gone : null;
+  if (!g) { toast(res.data?.error || res.error || 'Could not send that — site update pending?', false); return false; }
+  if (action === 'gone') {
+    toast(g.state === 'gone' ? `"${name}" is taken out of spawn for everyone — thanks!`
+      : "Reported — when one more player agrees, it's taken out of spawn");
+  } else if (action === 'still') {
+    toast(wasLive ? 'Reports cleared — it stays in spawn' : `"${name}" is back in spawn`);
+  } else {
+    toast('Your report is taken back');
+  }
+  openResourcePage(name); // repaint status, banner and buttons from the server's view
+  return true;
+}
+
 function initResourcePage() {
   $('#rd-share').addEventListener('click', rdOpenShare);
   $('#stk-bulk-share').addEventListener('click', () => shareSelected('stk'));
@@ -1118,6 +1210,22 @@ function initResourcePage() {
     if (!confirmArmLabeled(btn, 'Disable for everyone?')) return;
     btn.disabled = true;
     await disableResource(btn);
+  });
+
+  // Report a spawn as gone (Ideas #95)
+  $('#rd-gone').addEventListener('click', () => { $('#rd-more-menu').hidden = true; rdOpenGoneDialog(); });
+  $('#rd-gone-cancel').addEventListener('click', () => { $('#rd-gone-modal').hidden = true; });
+  $('#rd-gone-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'rd-gone-modal') $('#rd-gone-modal').hidden = true;
+  });
+  $('#rd-gone-save').addEventListener('click', async (e) => {
+    if (await rdGoneAction('gone', e.currentTarget)) $('#rd-gone-modal').hidden = true;
+  });
+  $('#rd-gone-banner').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rdgone]');
+    if (!b) return;
+    if (b.dataset.rdgone === 'confirm') { rdOpenGoneDialog(); return; }
+    rdGoneAction(b.dataset.rdgone, b);
   });
 
   // stockpile tag pill → My Stockpile filtered to that tag

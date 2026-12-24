@@ -37,7 +37,7 @@ const NAV_EXTRAS = [
 const NAV_PRESETS = [
   { key: 'all', label: 'Everything', icon: 'fa-border-all', pages: null },
   { key: 'crafter', label: 'Crafter', icon: 'fa-hammer', pages: ['resources', 'shop', 'schematics', 'topspawns', 'alerts', 'lab', 'restree',
-    'myschematics', 'stockpile', 'components', 'cgroups', 'wishlist', 'harvesters', 'factories', 'characters', 'monitor', 'ideas'] },
+    'myschematics', 'stockpile', 'components', 'wishlist', 'harvesters', 'factories', 'characters', 'monitor', 'ideas'] },
   { key: 'hunter', label: 'Resource hunter', icon: 'fa-satellite', pages: ['resources', 'shop', 'topspawns', 'alerts', 'restree', 'planetmap',
     'stockpile', 'wishlist', 'harvesters', 'isd', 'scanner', 'characters', 'monitor', 'ideas'] },
   { key: 'trader', label: 'Trader', icon: 'fa-tags', pages: ['resources', 'schematics', 'shops', 'stockpile', 'networth', 'sales', 'insights', 'customers',

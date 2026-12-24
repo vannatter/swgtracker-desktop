@@ -11,7 +11,6 @@
 const PAGE_BADGES = {
   contracts: { tag: 'new', since: '2026-12-24' },
   wardrobe: { tag: 'new', since: '2026-12-15' },
-  cgroups: { tag: 'new', since: '2026-12-14' },
   networth: { tag: 'new', since: '2026-12-14' },
   shops: { tag: 'new', since: '2026-12-14' },
   trade: { tag: 'new', since: '2026-12-14' },
@@ -39,7 +38,7 @@ const PAGE_BADGES = {
   isd: { tag: 'updated', since: '2026-12-07' },
   sales: { tag: 'updated', since: '2026-12-07' },
   myschematics: { tag: 'updated', since: '2026-12-07' },
-  resources: { tag: 'updated', since: '2026-12-07' },
+  resources: { tag: 'updated', since: '2026-12-24' }, // iCPU (beta) + Contracts tab
   alerts: { tag: 'updated', since: '2026-11-18' },
   stockpile: { tag: 'updated', since: '2026-11-20' },
   factories: { tag: 'updated', since: '2026-12-07' },

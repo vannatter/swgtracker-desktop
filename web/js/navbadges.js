@@ -26,7 +26,7 @@ const PAGE_BADGES = {
   components: { tag: 'updated', since: '2026-11-05' },
   ideas: { tag: 'updated', since: '2026-11-20' },
   quests: { tag: 'updated', since: '2026-11-05' },
-  settings: { tag: 'updated', since: '2026-11-07' },
+  settings: { tag: 'updated', since: '2026-12-24' }, // Menu layout: Choose pages, presets, account sync (Ideas #98)
   prices: { tag: 'updated', since: '2026-11-16' },
   lab: { tag: 'updated', since: '2026-12-07' },
   insights: { tag: 'updated', since: '2026-12-07' },

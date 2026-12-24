@@ -5046,6 +5046,63 @@ tr.gx-rowlink:hover .gx-detail-link { color: var(--text-hover); } /* hover brigh
 .navfolder-ico:hover { color: var(--text-hover); border-color: var(--text-muted); }
 .navfolder-ico.active { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 2px rgba(226, 67, 80, .2); }
 .navfolder-del { margin-right: auto; }
+/* menu customization (Ideas #98): sidebar extras switched off, right-click menu, foot button, one-time hint, Choose pages dialog */
+body.nav-no-pulse .pulse-panel, body.nav-no-pulse .pulse-mini { display: none !important; }
+body.nav-no-flags .app-sidebar .nav-flag { display: none !important; }
+.nav-custom-btn { flex: 0 0 auto; }
+.app-sidebar.collapsed .nav-custom-btn { display: none; }
+.nav-ctx { position: fixed; z-index: 5200; min-width: 210px; max-width: 300px; padding: 4px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+.nav-ctx[hidden] { display: none; }
+.nav-ctx-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text-primary); font-size: 13px; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-ctx-row i { width: 14px; text-align: center; color: var(--text-muted); font-size: 12px; }
+.nav-ctx-row:hover:not(:disabled) { background: var(--bg-input); color: var(--text-hover); }
+.nav-ctx-row:hover:not(:disabled) i { color: var(--accent); }
+.nav-ctx-row:disabled { cursor: default; color: var(--text-muted); }
+.nav-ctx-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+.nav-hint { position: relative; margin: 6px 10px 8px; padding: 10px 12px 12px; border: 1px solid rgba(226, 67, 80, .45); border-radius: 8px; background: rgba(226, 67, 80, .08); flex: 0 0 auto; }
+.nav-hint[hidden] { display: none; }
+.nav-hint-title { font-size: 12.5px; font-weight: 700; color: var(--text-hover); margin: 0 18px 4px 0; }
+.nav-hint-title i { color: var(--accent); margin-right: 4px; }
+.nav-hint-text { font-size: 12px; color: var(--text-primary); line-height: 1.4; margin-bottom: 8px; }
+.nav-hint .btn { width: 100%; }
+.nav-hint-x { position: absolute; top: 6px; right: 6px; border: 0; background: transparent; color: var(--text-muted); font-size: 12px; cursor: pointer; padding: 2px 5px; }
+.nav-hint-x:hover { color: var(--text-hover); }
+.app-sidebar.collapsed .nav-hint, .app-sidebar.nav-editing .nav-hint { display: none; }
+.key-gate-card.navpick-card { max-width: 860px; width: calc(100vw - 80px); max-height: calc(100vh - 60px); display: flex; flex-direction: column; text-align: left; padding: 24px 28px 20px; }
+.navpick-sub { font-size: 12.5px !important; margin-bottom: 12px !important; }
+.navpick-sub a, a#navpick-drag { color: var(--accent-hover); cursor: pointer; } /* id: bootstrap's a:not([href]) inherits the text colour */
+a#navpick-drag:hover { text-decoration: underline; }
+.navpick-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.navpick-lbl { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-right: 4px; }
+.navpick-preset { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.navpick-preset i { color: var(--text-muted); font-size: 11px; }
+.navpick-preset:hover { border-color: var(--text-muted); color: var(--text-hover); }
+.navpick-preset.active { border-color: var(--accent); color: var(--text-hover); box-shadow: 0 0 0 2px rgba(226, 67, 80, .2); }
+.navpick-preset.active i { color: var(--accent); }
+.navpick-body { flex: 1 1 auto; min-height: 120px; overflow-y: auto; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 4px 4px 8px 0; }
+.navpick-sec { padding: 8px 0 4px; }
+.navpick-sec + .navpick-sec { border-top: 1px dashed rgba(255, 255, 255, .06); }
+.navpick-sec-head { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; min-height: 28px; }
+.navpick-sec-head > i { width: 14px; text-align: center; }
+.navpick-sec-name { color: var(--text-hover); }
+.navpick-count { font-weight: 600; letter-spacing: 0; color: var(--text-muted); }
+.navpick-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; text-transform: none; letter-spacing: 0; }
+.navpick-tools a { color: var(--accent-hover); cursor: pointer; font-weight: 600; font-size: 12px; padding: 2px 6px; }
+.navpick-tools a:hover { text-decoration: underline; }
+.navpick-tools .btn-icon { width: 28px; height: 28px; background: transparent; color: var(--text-muted); font-size: 11px; }
+.navpick-tools .btn-icon:hover:not(:disabled) { color: var(--text-hover); background: var(--bg-input); }
+.navpick-tools .btn-icon:disabled { opacity: .3; }
+.navpick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 2px 10px; }
+.navpick-item { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 5px; font-size: 13px; color: var(--text-primary); cursor: pointer; min-width: 0; margin: 0; }
+.navpick-item:hover { background: var(--bg-input); }
+.navpick-item input { accent-color: var(--accent); width: 15px; height: 15px; flex: 0 0 auto; margin: 0; cursor: pointer; }
+.navpick-item i { width: 14px; text-align: center; color: var(--text-muted); font-size: 12px; }
+.navpick-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navpick-item:has(input:not(:checked)) span, .navpick-item:has(input:not(:checked)) i { opacity: .5; }
+.navpick-item.is-locked { cursor: default; }
+.navpick-item.is-locked input { cursor: default; }
+.navpick-extras { padding-top: 8px; }
+.navpick-reset { margin-right: auto; }
 /* the shared confirm sheet always lands above whichever dialog asked for it */
 #confirm-dialog { z-index: 5100; }
 /* Top Spawns: rows new since the last visit */

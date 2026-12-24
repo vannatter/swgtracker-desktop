@@ -163,7 +163,9 @@ function syncNavGroupDots() {
     const items = [...document.querySelectorAll(`.nav-item[data-group="${head.dataset.navgroup}"]`)];
     const collapsed = head.classList.contains('collapsed');
     const active = items.some((i) => i.classList.contains('active'));
-    const pills = items.some((i) => { const p = i.querySelector('.nav-pill'); return p && !p.hidden; });
+    // a hidden page's pill doesn't count, nor New/Updated flags when they're switched off (Choose pages › Sidebar extras)
+    const noFlags = document.body.classList.contains('nav-no-flags');
+    const pills = items.some((i) => !i.classList.contains('nav-hidden') && [...i.querySelectorAll('.nav-pill')].some((p) => !p.hidden && !(noFlags && p.classList.contains('nav-flag'))));
     head.classList.toggle('has-active', collapsed && active);
     const dot = head.querySelector('.nav-group-dot');
     const want = !(collapsed && pills);

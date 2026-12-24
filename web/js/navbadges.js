@@ -10,6 +10,8 @@
 // seeing a flag twice.
 const PAGE_BADGES = {
   contracts: { tag: 'new', since: '2026-12-24' },
+  creatures: { tag: 'updated', since: '2026-12-24' },
+  scanner: { tag: 'updated', since: '2026-12-24' },
   wardrobe: { tag: 'new', since: '2026-12-15' },
   networth: { tag: 'new', since: '2026-12-14' },
   shops: { tag: 'new', since: '2026-12-14' },
@@ -30,9 +32,9 @@ const PAGE_BADGES = {
   prices: { tag: 'updated', since: '2026-11-16' },
   lab: { tag: 'updated', since: '2026-12-07' },
   insights: { tag: 'updated', since: '2026-12-07' },
-  harvesters: { tag: 'updated', since: '2026-12-07' },
+  harvesters: { tag: 'updated', since: '2026-12-24' },
   upkeep: { tag: 'updated', since: '2026-11-12' },
-  schematics: { tag: 'updated', since: '2026-12-13' },
+  schematics: { tag: 'updated', since: '2026-12-24' },
   inventory: { tag: 'updated', since: '2026-12-07' },
   monitor: { tag: 'updated', since: '2026-11-05' },
   isd: { tag: 'updated', since: '2026-12-07' },
@@ -40,8 +42,8 @@ const PAGE_BADGES = {
   myschematics: { tag: 'updated', since: '2026-12-07' },
   resources: { tag: 'updated', since: '2026-12-24' }, // iCPU (beta) + Contracts tab
   alerts: { tag: 'updated', since: '2026-11-18' },
-  stockpile: { tag: 'updated', since: '2026-11-20' },
-  factories: { tag: 'updated', since: '2026-12-07' },
+  stockpile: { tag: 'updated', since: '2026-12-24' },
+  factories: { tag: 'updated', since: '2026-12-24' },
 };
 const NAV_BADGE_DAYS = 30;
 const NAV_BADGE_KEY = 'nav-badges-seen';

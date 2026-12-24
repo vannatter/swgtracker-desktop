@@ -1886,6 +1886,33 @@ class WebApi:
             logger.error("save_image_png failed", exc_info=True)
             return _err(e)
 
+    def save_text_file(self, text, filename="swgtracker-export.csv"):
+        """Native Save dialog for a text export such as My Stockpile's CSV (webviews
+        ignore <a download>). Returns {path} when saved, {path: None} when cancelled."""
+        try:
+            import os
+            import re
+            import webview
+            name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(filename or "")).strip("-.") or "swgtracker-export.csv"
+            ext = os.path.splitext(name)[1].lower()
+            if ext not in (".csv", ".txt"):
+                name += ".csv"
+                ext = ".csv"
+            res = webview.windows[0].create_file_dialog(
+                webview.FileDialog.SAVE, directory=os.path.expanduser("~/Downloads"), save_filename=name)
+            path = res[0] if isinstance(res, (list, tuple)) and res else res
+            if not path:
+                return _ok({"path": None})
+            path = str(path)
+            if not path.lower().endswith(ext):
+                path += ext
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(str(text or ""))
+            return _ok({"path": path})
+        except Exception as e:  # noqa: BLE001
+            logger.error("save_text_file failed", exc_info=True)
+            return _err(e)
+
     def pick_aliases_file(self):
         """Native file picker for the aliases.txt location (game root), then save it.
         Returns the refreshed aliases_files() so the UI can pick it up immediately."""

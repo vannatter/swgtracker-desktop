@@ -400,6 +400,8 @@ function harvCardHtml(h) {
     : (power && power.remaining <= 0) || (maint && maint.remaining <= 0)
       ? '<span class="harv-flag bad">needs attention</span>'
       : (hopper && hopper.pct >= 99.9 ? '<span class="harv-flag warn">hopper full</span>' : '');
+  // what the game last mailed about it — empty maintenance pool, damage (Ideas #85, structure-mail.js)
+  const mailChip = typeof smChipHtml === 'function' ? smChipHtml(h) : '';
 
   // a despawned-resource harvester is flagged for removal: change its resource
   // or reclaim it (its fill is paused above)
@@ -419,7 +421,7 @@ function harvCardHtml(h) {
         <span class="harv-name" data-hrename="${h.id}" title="Click to rename">${escapeHtml(h.name || h.harvester_type)}</span>
         ${h.character_name ? `<span class="harv-char"><i class="fa-solid fa-user"></i> ${escapeHtml(h.character_name)}</span>` : ''}
         ${harvTags(h).map((t) => `<span class="fac-pill fac-pill-tag">${escapeHtml(t)}</span>`).join('')}
-        ${alert}
+        ${mailChip}${alert}
       </div>
       <div class="harv-sub" title="${escapeHtml([h.harvester_type, h.ber ? `BER ${h.ber}` : '', h.resource_name ? `${h.resource_name}${h.concentration ? ` @ ${h.concentration}%` : ''}` : '', loc].filter(Boolean).join(' · '))}">
         ${escapeHtml(h.harvester_type)}${h.ber ? ` · BER ${h.ber}` : ''}${h.resource_name ? ` · <b class="harv-reslink" data-res="${escapeHtml(h.resource_name)}" title="${escapeHtml(harvResTip(h.resource_name))}">${escapeHtml(h.resource_name)}</b>` : ''}${h.concentration ? ` @ ${h.concentration}%` : ''}${loc ? ` · ${escapeHtml(loc)}` : ''}
@@ -535,7 +537,7 @@ function harvGridHtml(items) {
           + `<span class="harv-minibar-text">${hopFull ? 'FULL' : `<span class="harv-units" data-uhid="${h.id}">${fmtNum(Math.floor(hopper.units))}</span> / ${fmtShort(hopper.size)}${hopper.frozen ? ' · paused' : hopper.stalled ? ' · stalled' : ''}`}</span>`
         : '—'}</td>
       <td class="col-text harv-cell ${powOut ? 'bad' : ''}">${power ? (powOut ? 'OUT' : `${fmtShort(power.remaining)}${power.depletesAt ? ` · ${harvAgo(power.depletesAt - now)}` : ''}`) : '—'}</td>
-      <td class="col-text harv-cell ${mntOut ? 'bad' : ''}">${maint ? (mntOut ? 'EMPTY' : `${fmtShort(maint.remaining)} cr${maint.depletesAt ? ` · ${harvAgo(maint.depletesAt - now)}` : ''}`) : '—'}</td>
+      <td class="col-text harv-cell ${mntOut ? 'bad' : ''}">${maint ? (mntOut ? 'EMPTY' : `${fmtShort(maint.remaining)} cr${maint.depletesAt ? ` · ${harvAgo(maint.depletesAt - now)}` : ''}`) : '—'}${typeof smChipHtml === 'function' ? smChipHtml(h, true) : ''}</td>
       <td class="col-actions">
         ${harvWpCmd(h) ? `<button class="btn btn-icon" data-hact="wp" data-hid="${h.id}" title="Copy a /waypoint command"><i class="fa-solid fa-location-dot"></i></button>` : ''}
         <button class="btn btn-icon" data-hact="hopper" data-hid="${h.id}" title="Empty the hopper"><i class="fa-solid fa-box-open"></i></button>
@@ -877,6 +879,7 @@ async function loadHarvesters() {
     }
   } catch (_) { /* keep empty */ }
   harvLoadSuggestions(); // fire-and-forget
+  if (typeof smLoadUnmatched === 'function') smLoadUnmatched('harvesters'); // game mail that matched nothing (Ideas #85)
   harvLoadTree(); // class tree for the resource finder's harvestability filter
 
   clearInterval(harvState.timer); // countdowns tick — client-side math, no network

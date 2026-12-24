@@ -164,6 +164,7 @@ async function loadSettings() {
   if (typeof ideaShipLoadPrefs === 'function') ideaShipLoadPrefs();   // Ideas I backed ship (server-side)
   pushLoadPrefs();   // Phone notifications (server-side)
   digestLoadPref();   // Weekly sales digest email (server-side ui pref)
+  if (typeof smLoadPref === 'function') smLoadPref();   // game mail updates Factories/Harvesters (ui pref, structure-mail.js)
   betaLoadPref(cfg);   // Get updates early (ui pref + config)
 
   refreshDatasetStatus();
@@ -408,6 +409,7 @@ async function saveSettings() {
     if (typeof ideaShipSavePrefs === 'function') await ideaShipSavePrefs();   // Ideas I backed ship (js/ideas.js)
     await pushSavePrefs();   // Phone notifications (api/push.php)
     await digestSavePref();   // Weekly sales digest email (ui pref)
+    if (typeof smSavePref === 'function') await smSavePref();   // game mail updates Factories/Harvesters (ui pref)
     await betaSavePref();   // Get updates early (ui pref + config)
     // a changed date format must invalidate every already-rendered page —
     // cached pages would keep showing dates in the old style until relaunch

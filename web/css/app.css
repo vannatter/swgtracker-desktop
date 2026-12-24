@@ -7469,3 +7469,30 @@ body.srv-other .resto-only { display: none !important; }
 /* the sidebar Server Pulse box: on other servers it's for admins only (desktop apps online) —
    the online-players numbers behind it are Restoration's (pulse-admin is set from api/pulse.php) */
 body.srv-other:not(.pulse-admin) .pulse-panel, body.srv-other:not(.pulse-admin) .pulse-mini { display: none !important; }
+
+/* ── Game mail → Factories / Harvesters (Ideas #85, js/structure-mail.js) ── */
+.sm-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .04em; border-radius: 3px; padding: 2px 7px; white-space: nowrap;
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.sm-chip i { font-size: 10px; }
+.sm-chip.sm-ok { background: rgba(69, 233, 126, .12); color: #45e97e; }
+.sm-chip.sm-warn { background: rgba(255, 176, 32, .14); color: #ffb020; }
+.sm-chip.sm-bad { background: rgba(226, 67, 80, .15); color: var(--accent); }
+td .sm-chip { margin-left: 6px; }
+.harv-title .sm-chip { margin-left: auto; }
+.harv-title .sm-chip + .harv-flag { margin-left: 6px; }
+.sm-banner-warn { border: 1px solid #ffb020; border-radius: 6px; padding: 8px 12px; color: #ffb020;
+  font-size: 13px; background: rgba(255, 176, 32, .07); }
+.sm-banner-warn.sm-banner-bad { border-color: var(--accent); color: var(--accent); background: rgba(226, 67, 80, .07); }
+.sm-banner-warn i { margin-right: 6px; }
+.sm-strip { margin-bottom: 10px; flex-shrink: 0; }
+.sm-strip[hidden], #fac-mailsuggest[hidden] { display: none; }
+.sm-strip > i { color: var(--q-good); }
+.sm-card { max-width: 640px; width: calc(100vw - 80px); position: relative; }
+.sm-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; max-height: 52vh; overflow-y: auto; }
+.sm-row { display: flex; align-items: center; gap: 12px; background: var(--bg-secondary); border-radius: 8px; padding: 9px 12px; }
+.sm-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.sm-row-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-pick { flex: 0 0 240px; max-width: 240px; }
+.sm-err { color: var(--accent); font-size: 12px; min-height: 0; margin-top: 8px; }
+.sm-err:empty { display: none; }

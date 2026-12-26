@@ -1152,9 +1152,9 @@ function harvSetPool(h, which) {
 
 async function harvEmptyHopper(h) {
   const hopper = harvHopper(h);
-  const cost = harvBatchCost(h, hopper, await harvCostSettings()); // before the clock resets
-  const res = await apiFetch('PUT', 'api/harvesters.php', { data: { id: h.id, hopper_emptied_at: harvNow() } });
-  if (!res.ok) { toast(res.error || 'Update failed', false); return; }
+  const cost = harvBatchCost(h, hopper, await harvCostSettings(true)); // before the clock resets
+  const res = await apiFetch('PUT', 'api/harvesters.php', { data: { id: h.id, hopper_emptied_at: harvNow(), was_emptied_at: h.hopper_emptied_at } });
+  if (!res.ok) { toast(res.error || 'Update failed', false); loadHarvesters(); return; }
   await apiFetch('POST', 'api/harvesters.php?action=event', { data: {
     harvester_id: h.id, kind: 'hopper',
     detail: harvEmptyDetail(hopper, cost),
@@ -1194,9 +1194,9 @@ function harvCostNormalize(v) {
   };
 }
 
-// the account's setting, fetched once per session (Costs → Save refreshes it)
-async function harvCostSettings() {
-  if (harvState.cost) return harvState.cost;
+// the account's setting; fresh re-reads it, so a change made on the website counts right away
+async function harvCostSettings(fresh = false) {
+  if (harvState.cost && !fresh) return harvState.cost;
   try {
     const r = await apiGetShared('api/prefs.php');
     if (r && r.ok && r.data) {
@@ -1204,7 +1204,7 @@ async function harvCostSettings() {
       return harvState.cost;
     }
   } catch (_) { /* offline — the default this time, the account copy next time */ }
-  return harvCostNormalize(null);
+  return harvState.cost || harvCostNormalize(null);
 }
 
 // one harvester's batch → { units, total, maint, power, powerUnits, hours, n, fixed }
@@ -1219,12 +1219,10 @@ function harvBatchCost(h, hop, s) {
   const since = Number(h.hopper_emptied_at);
   const now = harvNow();
   if (!since || since >= now) return null;
-  // maintenance burns whether or not it extracts: from the last empty until now,
-  // or until the maintenance pool ran dry
+  // maintenance burns whether or not it extracts, from the last empty until now —
+  // once the pool runs dry the game takes it from your bank instead
   const rate = harvEffMaintRate(h);
-  const pool = harvDrain(h.maint_amount, rate, h.maint_set_at);
-  const maintEnd = pool && pool.depletesAt ? Math.max(since, Math.min(now, pool.depletesAt)) : now;
-  const hours = (maintEnd - since) / 3600;
+  const hours = (now - since) / 3600;
   const maint = rate * hours;
   // power is drawn only while extracting — the units pulled ÷ the extraction
   // rate is exactly that time (it stops at power death, despawn or a full hopper)
@@ -1245,12 +1243,12 @@ function harvCostAdd(a, b) {
   };
 }
 
-// a cost per unit for display — small numbers keep a third decimal
+// a cost per unit for display — small numbers keep a fourth decimal
 function harvFmtCpu(v) {
   const n = Number(v) || 0;
-  return n.toLocaleString(undefined, { maximumFractionDigits: n > 0 && n < 1 ? 3 : 2 });
+  return n.toLocaleString(undefined, { maximumFractionDigits: n > 0 && n < 1 ? 4 : 2 });
 }
-const harvRound2 = (v) => Math.round((Number(v) || 0) * 100) / 100; // My CPU keeps 2 decimals
+const harvRoundCpu = (v) => Math.round((Number(v) || 0) * 10000) / 10000; // My CPU keeps 4 decimals
 
 function harvFmtHours(hours) {
   return hours >= 48 ? `${Math.round(hours / 24)} days` : `${Math.max(1, Math.round(hours))} h`;
@@ -1283,13 +1281,13 @@ function harvBlendCpu(oldStock, oldCpu, add, cpu) {
   if (cpu === null || cpu === undefined || !Number.isFinite(cpu)) return undefined;
   const has = oldCpu !== null && oldCpu !== undefined && oldCpu !== '' && Number.isFinite(Number(oldCpu));
   const s = Math.max(0, Number(oldStock) || 0);
-  if (!has || s <= 0 || !(add > 0)) return harvRound2(cpu);
-  return harvRound2((s * Number(oldCpu) + add * cpu) / (s + add));
+  if (!has || s <= 0 || !(add > 0)) return harvRoundCpu(cpu);
+  return harvRoundCpu((s * Number(oldCpu) + add * cpu) / (s + add));
 }
 
 // the Costs dialog (key-gate): mode + power price or fixed price, saved to the account
 async function harvOpenCosts() {
-  const s = await harvCostSettings();
+  const s = await harvCostSettings(true);
   const modal = $('#harv-cost-modal');
   const mode = $('#harv-cost-mode');
   const power = $('#harv-cost-power');
@@ -1358,7 +1356,7 @@ function harvStockpileDialog({ name, units, cost, settings, item }) {
     $('#harv-stk-units-label').textContent = `${name} units`;
     unitsIn.value = String(Math.floor(units));
     $('#harv-stk-cpuwrap').hidden = free;
-    cpuIn.value = cost && cost.units > 0 ? String(harvRound2(cost.total / cost.units)) : '';
+    cpuIn.value = cost && cost.units > 0 ? String(harvRoundCpu(cost.total / cost.units)) : '';
     const line = free ? '' : (cost ? harvCostLine(cost, settings)
       : 'No cost worked out for this batch — type one, or leave it blank to keep My CPU as it is.');
     $('#harv-stk-breakdown').innerHTML = line;
@@ -1471,19 +1469,22 @@ async function harvBulk(packUp) {
   if (!items.length) { toast('No harvesters in view', false); return; }
   const totals = {};
   const costs = {}; // per resource, summed over its harvesters
-  const settings = await harvCostSettings();
+  const settings = await harvCostSettings(true);
   const now = harvNow();
+  let done = 0, failed = 0;
   for (const h of items) {
     const hop = harvHopper(h);
     const cost = harvBatchCost(h, hop, settings);
+    const res = packUp
+      ? await apiFetch('DELETE', 'api/harvesters.php', { data: { id: h.id, was_emptied_at: h.hopper_emptied_at } })
+      : await apiFetch('PUT', 'api/harvesters.php', { data: { id: h.id, hopper_emptied_at: now, was_emptied_at: h.hopper_emptied_at } });
+    if (!res.ok) { failed += 1; continue; }
+    done += 1;
     if (hop && hop.units > 0 && h.resource_name) {
       totals[h.resource_name] = (totals[h.resource_name] || 0) + hop.units;
       costs[h.resource_name] = harvCostAdd(costs[h.resource_name] || null, cost);
     }
-    if (packUp) {
-      await apiFetch('DELETE', 'api/harvesters.php', { data: { id: h.id } });
-    } else {
-      await apiFetch('PUT', 'api/harvesters.php', { data: { id: h.id, hopper_emptied_at: now } });
+    if (!packUp) {
       await apiFetch('POST', 'api/harvesters.php?action=event', { data: {
         harvester_id: h.id, kind: 'hopper',
         detail: harvEmptyDetail(hop, cost),
@@ -1492,8 +1493,8 @@ async function harvBulk(packUp) {
     }
   }
   harvState.events = {};
-  toast(packUp ? `Packed up ${items.length} harvester${items.length === 1 ? '' : 's'}`
-    : `Emptied ${items.length} hopper${items.length === 1 ? '' : 's'}`);
+  toast(`${packUp ? `Packed up ${done} harvester${done === 1 ? '' : 's'}` : `Emptied ${done} hopper${done === 1 ? '' : 's'}`}${
+    failed ? `. ${failed} skipped: already changed somewhere else, or the site didn't answer` : ''}`, !failed);
   loadHarvesters();
   for (const [name, units] of Object.entries(totals)) {
     await harvOfferStockpile(name, units, costs[name]); // one ask per distinct resource
@@ -1546,9 +1547,9 @@ async function harvClone(h) {
 
 async function harvDelete(h) {
   const hopper = harvHopper(h); // capture before it's gone
-  const cost = harvBatchCost(h, hopper, await harvCostSettings());
-  const res = await apiFetch('DELETE', 'api/harvesters.php', { data: { id: h.id } });
-  if (!res.ok) { toast(res.error || 'Delete failed', false); return; }
+  const cost = harvBatchCost(h, hopper, await harvCostSettings(true));
+  const res = await apiFetch('DELETE', 'api/harvesters.php', { data: { id: h.id, was_emptied_at: h.hopper_emptied_at } });
+  if (!res.ok) { toast(res.error || 'Delete failed', false); loadHarvesters(); return; }
   toast(`Removed ${h.name || h.harvester_type}`);
   loadHarvesters();
   // reclaiming dumps the hopper into your inventory — offer it to the stockpile

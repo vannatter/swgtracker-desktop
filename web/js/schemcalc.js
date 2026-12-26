@@ -36,7 +36,7 @@ const scCached = (id, formulas = '') => scCache.get(`${id}|${formulas}`) || null
 function scStockMap() {
   const m = new Map();
   if (typeof stkState !== 'undefined') {
-    (stkState.items || []).forEach((i) => { if (i.my_cpu != null && i.my_cpu !== '') m.set(String(i.id), safeInt(i.my_cpu)); });
+    (stkState.items || []).forEach((i) => { if (i.my_cpu != null && i.my_cpu !== '') m.set(String(i.id), Math.max(0, Number(i.my_cpu) || 0)); });
   }
   return m;
 }

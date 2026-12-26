@@ -483,7 +483,8 @@ function wlQueueCapture(item, parsed, extra = {}) {
 
 // New spawn: Add resource filled in from the scan. Adding closes the capture
 // (the mirror won't have it until the next sync, so it can't be stockpiled yet —
-// the toast's View link opens it); cancelling leaves the card where it was.
+// the toast's View link opens it); cancelling, or an answer that didn't add it,
+// leaves the card where it was.
 function scanAddNewSpawn(item) {
   const parsed = scanParsed(item);
   if (typeof arOpen !== 'function') {
@@ -497,20 +498,27 @@ function scanAddNewSpawn(item) {
   const klass = scanCanonicalClass(parsed.klass) || parsed.klass || '';
   const planet = scanClassPlanet(klass);
   const stats = {};
-  for (const k of SCAN_MATCH_STATS) if (parsed.stats[k] != null) stats[k] = parsed.stats[k];
+  for (const k of [...SCAN_MATCH_STATS, 'er']) if (parsed.stats[k] != null) stats[k] = parsed.stats[k];
   arOpen({
     name: parsed.name || '', klass, planets: planet ? [planet] : [], stats, aideBox: true,
     onDone: (r, { aide, body }) => {
+      const added = !!AR_STATUS_OK[r.status];
+      let queued = false;
       if (aide && body) {
         // its SWGAide line from what was actually added — fixes made in the dialog
         // win — with the stats kept in scanned (in-game display) order
         const order = parsed.statsOrder.map(([k, v]) => [k, body.stats[k] ?? v]);
         for (const [k, v] of Object.entries(body.stats)) if (!order.some(([sk]) => sk === k)) order.push([k, v]);
         const planets = body.planets.map((k) => SCAN_PLANETS.find((p) => scanPlanetToken(p) === k)).filter(Boolean);
-        wlQueueCapture(item, { name: body.name, klass: body.class, statsOrder: order }, {
-          planets, sent: true, sentOk: !!AR_STATUS_OK[r.status], sentMsg: r.message || '' });
+        queued = wlQueueCapture(item, { name: body.name, klass: body.class, statsOrder: order }, {
+          planets, sent: true, sentOk: added, sentMsg: r.message || '' });
+        if (queued && !added) {
+          const row = scanState.worklist[scanState.worklist.length - 1];
+          row.refused = wlRefusedKey(row);
+          wlSave();
+        }
       }
-      finishScan(item.id);
+      if (added || queued) finishScan(item.id);
     },
   });
 }
@@ -763,25 +771,31 @@ function wlSubmission(w) {
   return { body: { name, class: klass, planets: w.planets || [], stats } };
 }
 
+const wlRefusedKey = (w) => JSON.stringify(wlSubmission(w).body || null);
+
 async function wlSubmitAll() {
   const btn = $('#scan-wl-submit');
   if (typeof arSubmit !== 'function' || btn.disabled) return;
   const todo = scanState.worklist.filter((w) => !w.sentOk);
   if (!todo.length) { toast('Every row is already on swgtracker', true); return; }
+  const fresh = todo.filter((w) => !w.refused || w.refused !== wlRefusedKey(w));
+  const held = todo.length - fresh.length;
+  if (!fresh.length) { toast('Nothing new to send. Fix the rows marked not added first (hover the mark for why)', false); return; }
   btn.disabled = true;
   let ok = 0, bad = 0;
-  for (const w of todo) {
+  for (const w of fresh) {
     const s = wlSubmission(w);
     const r = s.body ? await arSubmit(s.body) : { error: `${w.name || 'Row'} ${s.why}` };
     w.sent = true;
     w.sentOk = !r.error && ['added', 'verified', 'confirmed', 'corrected'].includes(r.status);
     w.sentMsg = r.error || r.message || '';
+    w.refused = !r.error && !w.sentOk ? wlRefusedKey(w) : '';
     if (w.sentOk) ok++; else bad++;
   }
   btn.disabled = false;
   wlSave();
   renderWorklist();
-  toast(`${ok} added to swgtracker${bad ? ` — ${bad} not added (hover the row's mark for why)` : ''}`, !bad);
+  toast(`${ok} added to swgtracker${bad ? ` — ${bad} not added (hover the row's mark for why)` : ''}${held ? `. ${held} not sent again, unchanged since last time` : ''}`, !bad);
 }
 
 // ---- walkthrough ----------------------------------------------------------

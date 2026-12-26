@@ -79,7 +79,7 @@ function smStripText(groups, n, page) {
   if (groups.every((g) => g.shared)) {
     return `${n} game mail${n === 1 ? '' : 's'} came from a station name that more than one station can have, so we can't tell which it was. Match ${it} by hand, or give each station its own name in game.`;
   }
-  return `${n} game mail${n === 1 ? '' : 's'} didn't match ${page === 'harvesters' ? 'a harvester' : 'a factory'}. Match ${it} once and the next ones land on their own.`;
+  return `${n} game mail${n === 1 ? '' : 's'} didn't match ${page === 'harvesters' ? 'a harvester' : 'a factory'}. ${groups.some((g) => g.shared) ? `Match ${it} to update your list.` : `Match ${it} once and the next ones land on their own.`}`;
 }
 const smPickTitle = (g) => (g.shared ? "Which of yours was it? Not remembered, because other stations can have this name" : 'Which of yours is it? Remembered for the next mails from it');
 

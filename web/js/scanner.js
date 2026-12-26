@@ -817,7 +817,7 @@ function scanTourSteps() {
       body: 'Each capture lands here with its picture, the name, stats and quantity that were read, and the closest matches. Matching goes by the stats, so a misread name still finds the right resource. Pick the match and press Add to stockpile — the scanned quantity is filled in for you. If a digit was misread, Edit fixes it first.' },
     { target: ['#scan-wl-open'], side: 'below',
       title: "A spawn that isn't listed yet",
-      body: "A fresh spawn isn't in the tracker yet, so there's nothing to match it to. Press New spawn on the capture and it goes to the New spawn worklist (its button shows up here once there's something in it). Pick each one's class there, and Add to swgtracker puts it on the site for everyone." },
+      body: "A fresh spawn isn't in the tracker yet, so there's nothing to match it to. Press New spawn on the capture and the Add resource dialog opens with everything that was read filled in. Check it, then Add resource puts it on the site for everyone and closes the capture." },
     { target: ['#scan-aide-open'], side: 'below',
       title: 'Filling in a SWGAide file',
       body: 'Got a SWGAide file with the stats missing? Press Aide file and paste it in. Then, in game, select each resource from your Veteran Reward crate and scan the confirmation window — the stats fill themselves in. Copy completed file gives you the finished file.' },
@@ -836,6 +836,7 @@ function scanTourMarkSeen() {
 // cards point at Scanner page controls, so go there first
 function scanTourStart() {
   if (typeof tourStart !== 'function') return;
+  scanState.toured = true;
   const go = () => tourStart(scanTourSteps(), scanTourMarkSeen);
   if (!$('#page-scanner').classList.contains('active')) {
     showPage('scanner');
@@ -856,6 +857,7 @@ async function scanTourMaybeAuto() {
   let tries = 0;
   const go = () => {
     if (!$('#page-scanner').classList.contains('active')) return; // they moved on — next time
+    if (scanState.toured) return; // they started it themselves while this waited
     if (document.querySelector('.key-gate:not([hidden]), .tour-root:not([hidden])')) {
       if (tries++ < 20) setTimeout(go, 1500);
       return;

@@ -88,15 +88,16 @@ function stiParseCsv(text) {
   return out;
 }
 
-// "12,345" / "12.345.678" / "1 234" / "300k" / "4.5m" -> number; NaN when it isn't one
-function stiNumber(raw) {
+// "12,345" / "12.345.678" / "1 234" / "300k" / "4.5m" -> number; NaN when it isn't one.
+// decimal: a column of small prices (My CPU), where "1.250" is one and a quarter
+function stiNumber(raw, decimal) {
   let s = String(raw == null ? '' : raw).trim().toLowerCase()
     .replace(/[\s _']/g, '').replace(/^\$/, '').replace(/(credits?|cr|units?|u)$/, '');
   const m = s.match(/^(.*?)([kmb])?$/);
   const mult = { k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1;
   s = m[1];
-  if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');            // 1.234.567
-  else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, ''); // 1,234,567.5
+  if ((decimal ? /^[1-9]\d{0,2}(\.\d{3}){2,}$/ : /^[1-9]\d{0,2}(\.\d{3})+$/).test(s)) s = s.replace(/\./g, '');            // 1.234.567
+  else if (/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, ''); // 1,234,567.5
   else if (/^\d+,\d+$/.test(s)) s = s.replace(',', '.');                  // 12,5
   if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
   return parseFloat(s) * mult;
@@ -142,7 +143,9 @@ function stiGuess() {
   stiState.map = map;
 }
 
-// table + mapping -> rows to send; the same resource twice in a file adds up into one row
+// table + mapping -> rows to send; the same resource twice in a file adds up into one row.
+// A row with no class is the same resource as the rows of that name that have one, unless
+// the file has that name under two classes (names do come back)
 function stiBuildRows() {
   const col = (f) => stiState.map.indexOf(f);
   const c = { name: col('name'), class: col('class'), amount: col('amount'), cpu: col('cpu'), notes: col('notes'), tags: col('tags') };
@@ -150,13 +153,21 @@ function stiBuildRows() {
   const byKey = new Map();
   const rows = [];
   let merged = 0;
+  const classKey = (k) => k.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const classes = new Map(); // name -> the classes the file gives it
+  body.forEach((r) => {
+    const n = (r[c.name] || '').trim().toLowerCase();
+    const k = c.class >= 0 ? classKey(r[c.class] || '') : '';
+    if (!classes.has(n)) classes.set(n, new Set());
+    if (k) classes.get(n).add(k);
+  });
   body.forEach((r, idx) => {
     const line = idx + (stiState.header ? 2 : 1);
     const name = (r[c.name] || '').trim();
     const klass = c.class >= 0 ? (r[c.class] || '').trim() : '';
     const amtRaw = r[c.amount];
     const amt = stiNumber(amtRaw);
-    const cpu = c.cpu >= 0 ? stiNumber(r[c.cpu]) : NaN;
+    const cpu = c.cpu >= 0 ? stiNumber(r[c.cpu], true) : NaN;
     const row = {
       name, class: klass, amount: Number.isFinite(amt) ? Math.floor(amt) : null,
       cpu: Number.isFinite(cpu) ? cpu : '',
@@ -165,11 +176,12 @@ function stiBuildRows() {
       lines: [line], amountRaw: amtRaw == null ? '' : String(amtRaw),
     };
     if (!name && !amtRaw) return;
-    const key = name ? `${name.toLowerCase()}|${klass.toLowerCase().replace(/[^a-z0-9]/g, '')}` : null;
+    const key = name ? `${name.toLowerCase()}|${classes.get(name.toLowerCase()).size > 1 ? classKey(klass) : ''}` : null;
     const prev = key && byKey.get(key);
     if (prev) {
       merged++;
       prev.lines.push(line);
+      if (!prev.class) prev.class = klass;
       prev.amount = prev.amount == null || row.amount == null ? null : prev.amount + row.amount;
       if (prev.cpu === '' && row.cpu !== '') prev.cpu = row.cpu;
       if (!prev.notes && row.notes) prev.notes = row.notes;
@@ -219,9 +231,9 @@ function stiEnsureDialog() {
           <label class="sti-label" for="sti-group">Put new rows in</label>
           <div class="sti-grouprow"><select id="sti-group" class="form-select filter-select"></select>
             <input id="sti-group-new" type="text" class="form-control filter-input" maxlength="100" placeholder="New group name" hidden autocomplete="off"></div>
-          <label class="sti-label" for="sti-tag">Tag them</label>
+          <label class="sti-label" for="sti-tag">Tag new rows</label>
           <div><input id="sti-tag" type="text" class="form-control filter-input sti-tagin" maxlength="60" value="imported" autocomplete="off" spellcheck="false">
-            <span class="sti-hint">so a whole import can be found (and undone) with the tag filter</span></div>
+            <span class="sti-hint">so what this import adds can be found (and deleted) with the tag filter</span></div>
         </div>
       </div>
       <div id="sti-step3" class="sti-step" hidden>
@@ -400,7 +412,7 @@ function stiPaintMap() {
 // ---- preview + import ---------------------------------------------------------------------
 
 const stiPayloadRow = (r) => {
-  const o = { name: r.name, amount: r.amount };
+  const o = { name: r.name, amount: r.amount, line: r.lines[0] };
   if (r.class) o.class = r.class;
   if (r.cpu !== '') o.cpu = r.cpu;
   if (r.notes) o.notes = r.notes;
@@ -413,6 +425,17 @@ function stiSetProgress(done, total) {
   const bar = sti$('#sti-progress');
   bar.hidden = total <= 0 || done >= total;
   sti$('#sti-progress-bar').style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
+}
+
+// the server spots a resource listed twice within one batch; this does it across batches
+function stiSkipRepeats() {
+  const seen = new Map();
+  stiState.results.forEach((r, i) => {
+    if (!r || !r.resource_id || r.status === 'skipped') return;
+    const first = seen.get(r.resource_id);
+    if (first == null) { seen.set(r.resource_id, i); return; }
+    stiState.results[i] = Object.assign({}, r, { status: 'skipped', reason: `Listed twice — row ${stiState.rows[first].lines[0]} is used` });
+  });
 }
 
 // send idx (row indexes) in 500-row batches; results land on stiState.results[idx]
@@ -430,6 +453,7 @@ async function stiSend(idx, dry, extra) {
     if (!res.ok || !res.data || !Array.isArray(res.data.results)) return res.error || 'The server didn’t answer';
     res.data.results.forEach((r) => { stiState.results[part[r.i]] = r; });
   }
+  if (dry) stiSkipRepeats();
   stiSetProgress(1, 1);
   return null;
 }
@@ -507,14 +531,28 @@ async function stiCommit() {
   const idx = stiActionable();
   if (!idx.length) return;
   const extra = { tag: sti$('#sti-tag').value.trim() };
-  // a new group is made first, so every batch files into it
   const g = sti$('#sti-group').value;
+  const name = sti$('#sti-group-new').value.trim();
+  if (g === 'new' && !name) { toast('Name the new group, or pick another', false); return; }
+
+  // busy before the first request: a second click on Import must not start a second import
+  stiState.busy = true;
+  stiState.cancelled = false;
+  sti$('#sti-next').disabled = true;
+  sti$('#sti-back').hidden = true;
+  sti$('#sti-next').innerHTML = '<span class="spinner"></span> Importing…';
+  // a new group is made first, so every batch files into it
   if (g === 'new') {
-    const name = sti$('#sti-group-new').value.trim();
-    if (!name) { toast('Name the new group, or pick another', false); return; }
     let res;
     try { res = await apiFetch('POST', 'api/stockpile_buckets.php', { data: { name } }); } catch (e) { res = { ok: false, error: String(e) }; }
-    if (!res.ok || !res.data || !res.data.id) { toast(`Couldn't make the group: ${res.error || 'server error'}`, false); return; }
+    if (!res.ok || !res.data || !res.data.id) {
+      stiState.busy = false;
+      toast(`Couldn't make the group: ${res.error || 'server error'}`, false);
+      if (stiState.cancelled) { stiClose(); return; }
+      sti$('#sti-back').hidden = false;
+      stiPaintPreview();
+      return;
+    }
     stiState.buckets.push({ id: res.data.id, name });
     const opt = document.createElement('option');
     opt.value = String(res.data.id); opt.textContent = name;
@@ -524,11 +562,6 @@ async function stiCommit() {
     extra.bucket_id = res.data.id;
   } else if (g) extra.bucket_id = Number(g);
 
-  stiState.busy = true;
-  stiState.cancelled = false;
-  sti$('#sti-next').disabled = true;
-  sti$('#sti-back').hidden = true;
-  sti$('#sti-next').innerHTML = '<span class="spinner"></span> Importing…';
   sti$('#sti-prev-sub').textContent = `Saving ${fmtNum(idx.length)} resources…`;
   // each batch's answer replaces these; any left are batches that never went
   idx.forEach((i) => { stiState.results[i] = Object.assign({}, stiState.results[i], { status: 'notsaved', reason: '' }); });

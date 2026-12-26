@@ -634,8 +634,7 @@ function rdCreaturesNote(c) {
   if (!c || !(c.rows || []).length) return '';
   const what = `<b>${escapeHtml(c.label || '')}</b>`;
   const where = c.planet && c.planet_match ? `Creatures on ${escapeHtml(rdPlanetName(c.planet))} that give ${what}`
-    : c.planet ? `None recorded on ${escapeHtml(rdPlanetName(c.planet))}; these give ${what} elsewhere`
-      : `Creatures that give ${what}, by planet`;
+    : `Creatures that give ${what}, by planet`;
   const list = c.kind && c.type ? ' · <a role="button" data-rdcreaturelist>Open in Creatures</a>' : '';
   return `${where}. Some creatures' resources aren't recorded yet, so the list may be missing a few.${list}`;
 }
@@ -644,6 +643,7 @@ function rdCreaturesEmpty(c) {
   if (c.source === 'fishing') return 'Fish, crustacean and mollusk meat come from fishing, not hunting.';
   if (c.source === 'eggs') return 'No creature is recorded as dropping eggs, so there is nothing to list.';
   if (c.source === 'processed') return `${c.label || 'This'} is made from other resources, not hunted.`;
+  if (c.planet) return `None recorded on ${rdPlanetName(c.planet)} yet.`;
   return 'No creatures recorded for this yet.';
 }
 // what else the creature gives — the row's matching resource in bold
@@ -754,7 +754,7 @@ function renderRdTable() {
         <td class="col-name res-name">${escapeHtml(x.name || '')}</td>
         <td class="col-text beast-planets">${beastPlanetsHtml(x.planets)}</td>
         <td class="col-text">${escapeHtml(x.difficulty || '')}</td>
-        <td class="col-text rd-creature-loc">${escapeHtml(x.location || '')}${x.waypoint ? ` <span class="rd-wp-chip" data-wpcopy="${escapeHtml(x.waypoint)}" title="Click to copy"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(x.waypoint)}</span>` : ''}</td>
+        <td class="col-text rd-creature-loc">${escapeHtml(x.location || '')}${x.waypoint ? ` <button type="button" class="rd-wp-chip" data-wpcopy="${escapeHtml(waypointCopyText(x, x.name))}" title="Copy ${escapeHtml(waypointCopyText(x, x.name))}" aria-label="Copy waypoint"><i class="fa-regular fa-copy"></i></button>` : ''}</td>
         <td class="col-text rd-creature-gives">${rdCreatureGivesHtml(x, c.kind)}</td>
       </tr>`).join('');
     const note = $('#rd-tabnote');

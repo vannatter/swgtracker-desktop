@@ -1307,7 +1307,8 @@ function resApplyWeights(w) {
 async function resLoadWeightSets(force = false) {
   if (resState.weightSetsLoaded && !force) return false;
   try {
-    const r = await apiGetShared('api/prefs.php', null, 5000);
+    // force = about to write the whole list back, so a shared answer from seconds ago won't do
+    const r = force ? await apiFetch('GET', 'api/prefs.php') : await apiGetShared('api/prefs.php', null, 5000);
     if (!r.ok || !r.data) return false;
     const list = (r.data.ui || {}).res_weight_sets;
     resState.weightSets = Array.isArray(list)
@@ -1342,7 +1343,8 @@ async function confirmWeightsSaveDialog() {
   const name = $('#res-wsave-name').value.trim().slice(0, 40);
   if (!name) { $('#res-wsave-name').focus(); return; }
   const w = resState.weightsDraft || {};
-  await resLoadWeightSets(); // never overwrite sets saved elsewhere with a stale empty list
+  // the account's list as it is now: the website may have saved a set since this one loaded
+  if (!await resLoadWeightSets(true)) { toast("Couldn't load your saved weight sets, so nothing was changed. Try again.", false); return; }
   const at = resState.weightSets.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
   if (at >= 0) resState.weightSets[at] = { name, weights: w };
   else {
@@ -1385,10 +1387,12 @@ function initResWeights() {
     if (use) { const ws = resState.weightSets[parseInt(use.dataset.wset, 10)]; if (ws) resApplyWeights(ws.weights); return; }
     const del = e.target.closest('[data-wsetdel]');
     if (del) {
-      const i = parseInt(del.dataset.wsetdel, 10);
-      if (!resState.weightSets[i]) return;
-      resState.weightSets.splice(i, 1);
-      menu.querySelector('.rwm-sets').innerHTML = resWeightSetsHtml();
+      const ws = resState.weightSets[parseInt(del.dataset.wsetdel, 10)];
+      if (!ws) return;
+      if (!await resLoadWeightSets(true)) { toast("Couldn't load your saved weight sets, so nothing was changed. Try again.", false); return; }
+      resState.weightSets = resState.weightSets.filter((x) => x.name.toLowerCase() !== ws.name.toLowerCase());
+      const box = menu.querySelector('.rwm-sets');
+      if (box) box.innerHTML = resWeightSetsHtml();
       resPushWeightSets();
     }
   });

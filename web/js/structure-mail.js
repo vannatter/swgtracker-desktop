@@ -68,11 +68,25 @@ function smGroupSummary(g) {
   const planet = String(g.planet || '').replace(/_main$/i, '').replace(/^yavin4$/i, 'Yavin IV');
   const where = g.family === 'struct' && g.x != null
     ? ` · ${planet.charAt(0).toUpperCase() + planet.slice(1)} (${g.x}, ${g.y})` : '';
-  return `${kinds}${where}`;
+  // stations that share a name are listed one product or ingredient at a time
+  const what = g.shared && g.latest_detail ? ` · ${g.latest_detail}` : '';
+  return `${kinds}${what}${where}`;
 }
 
+// what the strip says: matching is remembered, except for a name several stations could have
+function smStripText(groups, n, page) {
+  const it = n === 1 ? 'it' : 'them';
+  if (groups.every((g) => g.shared)) {
+    return `${n} game mail${n === 1 ? '' : 's'} came from a station name that more than one station can have, so we can't tell which it was. Match ${it} by hand, or give each station its own name in game.`;
+  }
+  return `${n} game mail${n === 1 ? '' : 's'} didn't match ${page === 'harvesters' ? 'a harvester' : 'a factory'}. ${groups.some((g) => g.shared) ? `Match ${it} to update your list.` : `Match ${it} once and the next ones land on their own.`}`;
+}
+const smPickTitle = (g) => (g.shared ? "Which of yours was it? Not remembered, because other stations can have this name" : 'Which of yours is it? Remembered for the next mails from it');
+
 // the groups a page shows: Harvesters only gets structure mail (stations are factories)
-const smPageGroups = (page) => smState.groups.filter((g) => page !== 'harvesters' || g.family === 'struct');
+// a shared station name is only worth asking about when there's a factory to pick
+const smPageGroups = (page) => smState.groups.filter((g) => (page !== 'harvesters' || g.family === 'struct')
+  && !(g.shared && typeof facState !== 'undefined' && !facState.items.length));
 
 async function smLoadUnmatched(page) {
   smState.page = page;
@@ -91,11 +105,11 @@ function smRenderStrip(page) {
   const n = groups.reduce((a, g) => a + (g.count || 0), 0);
   // the starter banner already covers "you have no factories" — don't say it twice
   const starter = page === 'factories' && typeof facState !== 'undefined' && !facState.items.length && !smState.starterOff
-    && groups.some((g) => g.family === 'run');
+    && groups.some((g) => g.family === 'run' && !g.shared);
   el.hidden = !n || starter;
   if (!n || starter) { el.innerHTML = ''; return; }
   el.innerHTML = `<i class="fa-solid fa-envelope-open-text"></i>
-    <span>${n} game mail${n === 1 ? '' : 's'} didn't match ${page === 'harvesters' ? 'a harvester' : 'a factory'} — match ${n === 1 ? 'it' : 'them'} once and the next ones land on their own.</span>
+    <span>${smStripText(groups, n, page)}</span>
     <span class="harv-suggest-actions"><button class="btn btn-sm btn-accent" data-smmatch>Match ${n === 1 ? 'it' : 'them'}</button></span>`;
 }
 
@@ -126,7 +140,7 @@ async function smOpenMatch() {
         <b>${escapeHtml(g.structure)}</b>
         <span class="settings-sub">${escapeHtml(smGroupSummary(g))} · latest ${escapeHtml(fmtAgo(g.latest_at))}</span>
       </div>
-      <select class="form-select filter-select sm-pick" data-smi="${i}" title="Which of yours is it? Remembered for the next mails from it">${smTargetOptions(g)}</select>
+      <select class="form-select filter-select sm-pick" data-smi="${i}" title="${escapeHtml(smPickTitle(g))}">${smTargetOptions(g)}</select>
     </div>`).join('') || '<div class="empty-state is-compact">Nothing left to match.</div>';
   $('#sm-err').textContent = '';
   $('#sm-modal').hidden = false;
@@ -149,8 +163,8 @@ async function smSaveMatch() {
     const g = groups[Number(s.dataset.smi)];
     if (!g) continue;
     const body = s.value === 'ignore'
-      ? { action: 'mail_ignore', structure: g.structure, family: g.family }
-      : { action: 'mail_assign', structure: g.structure, family: g.family,
+      ? { action: 'mail_ignore', group: g.key, structure: g.structure, family: g.family }
+      : { action: 'mail_assign', group: g.key, structure: g.structure, family: g.family,
           target: s.value.split(':')[0], target_id: safeInt(s.value.split(':')[1]) };
     try {
       const r = await apiFetch('POST', 'api/factories.php', { data: body });
@@ -176,7 +190,7 @@ function smReloadPage() {
 function smRenderStarter() {
   const el = $('#fac-mailsuggest');
   if (!el) return;
-  const runs = smState.groups.filter((g) => g.family === 'run');
+  const runs = smState.groups.filter((g) => g.family === 'run' && !g.shared);
   const show = typeof facState !== 'undefined' && !facState.items.length && runs.length && !smState.starterOff;
   el.hidden = !show;
   if (!show) { el.innerHTML = ''; return; }
@@ -192,7 +206,7 @@ function smRenderStarter() {
 }
 
 async function smAdoptAll() {
-  const runs = smState.groups.filter((g) => g.family === 'run').slice(0, 20);
+  const runs = smState.groups.filter((g) => g.family === 'run' && !g.shared).slice(0, 20);
   const r = await apiFetch('POST', 'api/factories.php', { data: { action: 'mail_adopt', structures: runs.map((g) => g.structure) } });
   if (!r.ok) { toast(r.error || 'Could not add them', false); return; }
   const n = ((r.data && r.data.ids) || []).length;

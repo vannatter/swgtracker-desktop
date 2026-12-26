@@ -116,16 +116,15 @@ usually finds the right resource.
 - **Edit** — OCR misread a digit or the name? Correct the name, stats or
   quantity by hand, then add it.
 - **New spawn** — a fresh spawn isn't in the tracker yet, so there's nothing to
-  match. This sends the capture to the **New spawn worklist**.
+  match. This opens **Add resource** with the scan filled in.
 - **Discard** — drop the capture.
 
-## New spawns
+## The New spawn worklist
 
-Open the **New spawn worklist** from the Scanner page (the button shows up once
-something is in it). Pick each spawn's resource class and planets, then press
-**Add to swgtracker** — it goes on the site for everyone straight away, marked
-unverified until it's confirmed. **Copy SWGAide lines** gives you the same
-spawns ready to paste into a SWGAide submit file.
+Tick **Also queue for SWGAide** in Add resource and the spawn is kept in the
+**New spawn worklist** too (its button shows up on the Scanner page once
+something is in it). **Copy SWGAide lines** there gives you those spawns ready
+to paste into a SWGAide submit file.
 
 ## Filling in a SWGAide file
 
@@ -242,9 +241,9 @@ the class column picks the right one, or you pick it in the preview. Names that
 aren't on the site are skipped: **Copy missing names** puts them on the
 clipboard so you can add them with Add resource and import again.
 
-Every imported row gets the tag you chose (\`imported\` unless you changed it),
-so a whole import can be found with the tag filter, selected and deleted if it
-went wrong.
+Every new row gets the tag you chose (\`imported\` unless you changed it), so what
+an import added can be found with the tag filter, selected and deleted if it
+went wrong. Resources you already had are updated but not tagged.
 
 ## Exporting
 

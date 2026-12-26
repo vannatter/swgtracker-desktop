@@ -1798,13 +1798,20 @@ function initHarvesters() {
     harvState.query = $('#harv-search').value.trim();
     renderHarvesters();
   });
+  const more = $('#harv-more-menu');
+  $('#harv-more').addEventListener('click', () => { more.hidden = !more.hidden; });
+  document.addEventListener('click', (e) => { if (!more.hidden && !e.composedPath().includes(more.parentElement)) more.hidden = true; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') more.hidden = true; });
+  ['#harv-costs', '#harv-newgroup'].forEach((s) => $(s).addEventListener('click', () => { more.hidden = true; }));
   $('#harv-costs').addEventListener('click', () => harvOpenCosts());
   $('#harv-emptyall').addEventListener('click', (e) => {
-    if (!confirmArm(e.currentTarget, 'Click again to empty ALL in view')) return;
+    if (!confirmArmLabeled(e.currentTarget, 'Empty all in view?')) return;
+    $('#harv-more-menu').hidden = true;
     harvBulk(false);
   });
   $('#harv-packall').addEventListener('click', (e) => {
-    if (!confirmArm(e.currentTarget, 'Click again to PACK UP all in view')) return;
+    if (!confirmArmLabeled(e.currentTarget, 'Pack up all in view?')) return;
+    $('#harv-more-menu').hidden = true;
     harvBulk(true);
   });
   $('#harv-viewtoggle').addEventListener('click', () => {

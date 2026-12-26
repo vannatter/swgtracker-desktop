@@ -6616,6 +6616,15 @@ body.inv-pdragging, body.inv-pdragging * { cursor: grabbing !important; user-sel
 .rd-more-menu .btn:hover { background: rgba(255,255,255,.06); }
 .rd-more-menu .btn i { width: 14px; text-align: center; color: var(--text-muted); }
 .rd-more-menu .rd-delete, .rd-more-menu .rd-delete i { color: var(--accent); }
+/* Harvesters header: one row at every window size, labels give way before anything wraps */
+#page-harvesters .page-head .rd-more-wrap { flex: none; }
+#page-harvesters .page-head .rd-more-wrap > .btn-icon { margin-left: 0; }
+@media (min-width: 900px) {
+  #page-harvesters .page-head { flex-wrap: nowrap; }
+  #page-harvesters .page-head h1 { flex: none; }
+  #page-harvesters .page-head .head-filter { flex: 0 1 auto; min-width: 90px; }
+}
+@media (max-width: 1180px) { #page-harvesters .page-head .harv-lbl { display: none; } }
 /* resource page: secondary actions as icons — the label stays in the DOM (hover
    title says it), and the "Confirm remove?" countdown shows its words again */
 .rd-icon-btn { font-size: 0 !important; min-width: 0 !important; width: 34px; padding-left: 0; padding-right: 0;

@@ -8,7 +8,7 @@
        every dialog showed at once on launch (Oogie) -->
   <link href="vendor/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20261225ship">
+  <link rel="stylesheet" href="css/app.css?v=20261226hdr">
   <link rel="stylesheet" href="css/share.css?v=20261213e">
   <link rel="stylesheet" href="css/quests.css?v=20261105qc">
   <link rel="stylesheet" href="css/factories-extras.css?v=20261207upk">
@@ -1148,13 +1148,18 @@
           <select id="harv-charfilter" class="form-select filter-select head-filter"></select>
           <input id="harv-search" type="text" class="form-control filter-input head-search" placeholder="Search..."
                  title="Searches nickname, type, resource, planet, and character" autocomplete="off">
-          <button id="harv-service" class="btn btn-sm btn-outline-secondary" title="Which harvesters need power, maintenance or emptying soon — grouped by planet, with what to bring"><i class="fa-solid fa-route"></i> Service run</button>
-          <button id="harv-costs" class="btn btn-sm btn-outline-secondary" title="What a harvested unit costs you — emptying a hopper adds its maintenance and power to that resource's My CPU"><i class="fa-solid fa-coins"></i> Costs</button>
-          <button id="harv-emptyall" class="btn btn-sm btn-outline-secondary" title="Mark every hopper in view emptied — the pulled units get offered to your stockpile"><i class="fa-solid fa-box-open"></i> Empty All</button>
-          <button id="harv-packall" class="btn btn-sm btn-outline-secondary" title="Pack up (redeed) every harvester in view — hopper contents offered to your stockpile first"><i class="fa-solid fa-box-archive"></i> Pack All</button>
-          <button id="harv-newgroup" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-folder-plus"></i> New Group</button>
-          <button id="harv-add" class="btn btn-sm btn-accent"><i class="fa-solid fa-plus"></i> Add Harvester</button>
+          <button id="harv-service" class="btn btn-sm btn-outline-secondary" title="Which harvesters need power, maintenance or emptying soon — grouped by planet, with what to bring"><i class="fa-solid fa-route"></i><span class="harv-lbl"> Service run</span></button>
+          <span class="rd-more-wrap">
+            <button id="harv-more" class="btn btn-icon" title="More actions: costs, empty all, pack all, new group" aria-haspopup="menu"><i class="fa-solid fa-ellipsis"></i></button>
+            <div id="harv-more-menu" class="rd-more-menu" role="menu" hidden>
+              <button id="harv-costs" class="btn btn-sm" title="What a harvested unit costs you — emptying a hopper adds its maintenance and power to that resource's My CPU"><i class="fa-solid fa-coins"></i> Costs</button>
+              <button id="harv-emptyall" class="btn btn-sm" title="Mark every hopper in view emptied — the pulled units get offered to your stockpile"><i class="fa-solid fa-box-open"></i> Empty All</button>
+              <button id="harv-packall" class="btn btn-sm" title="Pack up (redeed) every harvester in view — hopper contents offered to your stockpile first"><i class="fa-solid fa-box-archive"></i> Pack All</button>
+              <button id="harv-newgroup" class="btn btn-sm"><i class="fa-solid fa-folder-plus"></i> New Group</button>
+            </div>
+          </span>
           <button id="harv-viewtoggle" class="btn btn-icon" title="Switch to grid view"><i class="fa-solid fa-table-cells-large"></i></button>
+          <button id="harv-add" class="btn btn-sm btn-accent"><i class="fa-solid fa-plus"></i> <span>Add<span class="harv-lbl"> Harvester</span></span></button>
           <button class="btn btn-icon" data-refresh="harvesters" title="Refresh"><i class="fa-solid fa-rotate-right"></i></button>
         </div>
 
@@ -5318,7 +5323,7 @@
   <script src="js/insights-outlook.js?v=20261117ux3"></script>
   <script src="js/insights-profit.js?v=20261207run"></script>
   <script src="js/purchases.js?v=20261031b"></script>
-  <script src="js/harvesters.js?v=20261226low"></script>
+  <script src="js/harvesters.js?v=20261226hdr"></script>
   <script src="js/harvesters-service.js?v=20261203svc"></script>
   <script src="js/factories.js?v=20261226idea85"></script>
   <script src="js/structure-mail.js?v=20261226fix2"></script>

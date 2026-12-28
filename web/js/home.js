@@ -290,6 +290,7 @@ async function loadHome(force = false) {
   const want = (k) => !l.hidden.has(k);
   const jobs = [loadPrefs()];            // the greeting needs the account name
   if (typeof homeFundLoad === 'function') jobs.push(homeFundLoad());   // server fund drive block (js/home-fund.js)
+  if (typeof homeRecapLoad === 'function') homeRecapLoad();   // My 2026's card (js/year-recap-page.js); Home doesn't wait for it
   if (want('quick')) jobs.push(homeQuickLoad());
   if (force === true) jobs.push(new Promise((r) => setTimeout(r, 500)));
   if (want('hot') || want('glance')) {

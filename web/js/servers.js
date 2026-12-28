@@ -15,7 +15,7 @@ let SRV_CONTROLLED = new Set(['resources', 'shop', 'schematics', 'topspawns', 'a
   'pulse', 'cities', 'shops', 'planetmap', 'quests', 'guilds', 'wealth', 'gcw', 'professions', 'titles',
   'restree', 'stables', 'pets', 'creatures', 'specials', 'hydro', 'incubator', 'mutation',
   'myschematics', 'stockpile', 'components', 'cgroups', 'wishlist', 'networth',
-  'sales', 'insights', 'customers', 'commissions', 'purchases', 'inventory', 'restock', 'expired',
+  'sales', 'insights', 'recap', 'customers', 'commissions', 'purchases', 'inventory', 'restock', 'expired',
   'upkeep', 'prices', 'trade', 'contracts', 'harvesters', 'factories', 'signs',
   'characters', 'monitor', 'notes', 'macros', 'aliases', 'scanner', 'wardrobe', 'isd', 'home', 'ideas']);
 // what a new server starts with — only used before the site has ever answered

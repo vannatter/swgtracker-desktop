@@ -91,6 +91,7 @@ const PAGE_LOADERS = {
   wishlist: () => syncWishlist(),
   sales: () => { salesInvalidateInvCache(); loadSales(); },
   insights: () => loadInsights(),
+  recap: () => loadYearRecap(),
   customers: () => loadMyCustomers(),
   purchases: () => loadPurchases(),
   characters: () => loadCharactersPage(),

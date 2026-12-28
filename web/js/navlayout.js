@@ -40,7 +40,7 @@ const NAV_PRESETS = [
     'myschematics', 'stockpile', 'components', 'wishlist', 'harvesters', 'factories', 'characters', 'monitor', 'ideas'] },
   { key: 'hunter', label: 'Resource hunter', icon: 'fa-satellite', pages: ['resources', 'shop', 'topspawns', 'alerts', 'restree', 'planetmap',
     'stockpile', 'wishlist', 'harvesters', 'isd', 'scanner', 'characters', 'monitor', 'ideas'] },
-  { key: 'trader', label: 'Trader', icon: 'fa-tags', pages: ['resources', 'schematics', 'shops', 'stockpile', 'networth', 'sales', 'insights', 'customers',
+  { key: 'trader', label: 'Trader', icon: 'fa-tags', pages: ['resources', 'schematics', 'shops', 'stockpile', 'networth', 'sales', 'insights', 'recap', 'customers',
     'commissions', 'purchases', 'inventory', 'restock', 'expired', 'upkeep', 'prices', 'trade', 'factories', 'characters', 'monitor', 'ideas'] },
   { key: 'beast', label: 'Beast master', icon: 'fa-paw', pages: ['resources', 'schematics', 'alerts', 'lab', 'stables', 'pets', 'creatures', 'specials',
     'hydro', 'incubator', 'mutation', 'stockpile', 'characters', 'monitor', 'ideas'] },

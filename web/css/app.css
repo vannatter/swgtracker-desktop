@@ -7505,3 +7505,6 @@ td .sm-chip { margin-left: 6px; }
 .sm-pick { flex: 0 0 240px; max-width: 240px; }
 .sm-err { color: var(--accent); font-size: 12px; min-height: 0; margin-top: 8px; }
 .sm-err:empty { display: none; }
+
+/* My 2026 dialog (css/year-recap.css): over the app, under its toasts */
+body .yr-dlg { z-index: 5500; }

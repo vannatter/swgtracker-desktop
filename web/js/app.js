@@ -91,7 +91,6 @@ const PAGE_LOADERS = {
   wishlist: () => syncWishlist(),
   sales: () => { salesInvalidateInvCache(); loadSales(); },
   insights: () => loadInsights(),
-  recap: () => loadYearRecap(),
   customers: () => loadMyCustomers(),
   purchases: () => loadPurchases(),
   characters: () => loadCharactersPage(),
@@ -1051,7 +1050,8 @@ function renderBellPanel(inbox) {
         <div class="bell-item-msg"><i class="fa-solid fa-bullhorn"></i> ${alerts} spawn alert match${alerts === 1 ? '' : 'es'} you haven't seen</div>
         <span class="bell-item-meta">open Spawn Alerts <i class="fa-solid fa-arrow-right"></i></span>
       </div>` : '';
-  $('#bell-list').innerHTML = alertRow + (items.length ? items.map((i) => `
+  const recapRow = typeof yearRecapBellRow === 'function' ? yearRecapBellRow() : '';   // My 2026, once its Home card is hidden
+  $('#bell-list').innerHTML = alertRow + recapRow + (items.length ? items.map((i) => `
     <div class="bell-item ${i.dismissed ? '' : 'unread'}">
       <div class="bell-item-msg">${escapeHtml(i.message)}${i.link ? `<div class="bell-item-go">
         <button class="btn btn-sm btn-outline-secondary" data-bcgo="${i.id}">${escapeHtml(i.link.label || 'Open')}</button>
@@ -1060,7 +1060,7 @@ function renderBellPanel(inbox) {
       <span class="bell-item-meta">${i.ts ? fmtAgo(i.ts) : ''}</span>
       <button class="bell-item-del" data-delbc="${i.id}" title="Delete"><i class="fa-solid fa-trash"></i></button>
     </div>`).join('')
-    : (alertRow ? '' : '<div class="empty-state is-compact">No notifications yet.</div>'));
+    : (alertRow || recapRow ? '' : '<div class="empty-state is-compact">No notifications yet.</div>'));
 }
 
 function initBroadcasts() {
@@ -1090,6 +1090,8 @@ function initBroadcasts() {
       if (typeof alShowTab === 'function') alShowTab('matches');
       return;
     }
+    const recap = e.target.closest('[data-recap]');
+    if (recap) { yearRecapBellClick(recap.dataset.recap); return; }
     const go = e.target.closest('[data-bcgo]');
     if (go) {
       const it = loadBroadcastInbox().find((i) => i.id === safeInt(go.dataset.bcgo));

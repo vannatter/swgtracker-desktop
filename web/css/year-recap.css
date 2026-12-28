@@ -75,7 +75,12 @@
 .yr-public p { font-size: 19px; margin: 0 0 22px; }
 
 /* the Home page's card, and the dialog it opens */
-.yr-home { position: relative; display: flex; align-items: center; gap: 20px; width: 100%; min-height: 136px; box-sizing: border-box; margin: 0 0 22px; padding: 20px 24px; border: 0; border-radius: 12px; overflow: hidden; background: #F7C49A; color: #43152F; text-align: left; cursor: pointer; font-family: 'League Spartan', Futura, 'Century Gothic', sans-serif; --yr-font: 'League Spartan', Futura, 'Century Gothic', sans-serif; }
+.yr-homewrap { position: relative; margin: 0 0 22px; }
+.yr-hide { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #43152F; color: #FFF3E0; font-size: 14px; line-height: 1; cursor: pointer; }
+.yr-hide:hover { background: #6B2449; }
+.yr-hide:focus-visible { outline: 3px solid #D8344A; outline-offset: 2px; }
+.yr-hide i { display: block; line-height: 1; }
+.yr-home { position: relative; display: flex; align-items: center; gap: 20px; width: 100%; min-height: 136px; box-sizing: border-box; margin: 0; padding: 20px 56px 20px 24px; border: 0; border-radius: 12px; overflow: hidden; background: #F7C49A; color: #43152F; text-align: left; cursor: pointer; font-family: 'League Spartan', Futura, 'Century Gothic', sans-serif; --yr-font: 'League Spartan', Futura, 'Century Gothic', sans-serif; }
 .yr-home svg { position: absolute; right: 0; top: 0; width: 56%; height: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); mask-image: linear-gradient(90deg, transparent, #000 45%); }
 .yr-home-txt { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .yr-home-txt b { font-size: 36px; line-height: .95; font-weight: 900; letter-spacing: -.03em; }
@@ -98,6 +103,7 @@
   .yr-dlg .yr-x { right: 12px; top: 42px; width: 40px; height: 40px; }
   .yr-dlg .yr-body { margin-top: 58px; }
   .yr-home { flex-direction: column; align-items: stretch; min-height: 220px; padding: 18px; }
+  .yr-home-txt { padding-right: 26px; }
   .yr-home svg { width: 100%; height: 60%; top: auto; bottom: 0; -webkit-mask-image: none; mask-image: none; }
   .yr-home-txt b { font-size: 30px; }
   .yr-home-txt span { font-size: 17px; }

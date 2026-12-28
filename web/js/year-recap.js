@@ -11,7 +11,9 @@
        host.fill     true when css already gives el its height (the dialog)
        host.bottom   px kept free under the story on wide screens (default 12)
        host.salesHref or host.openSales()   where someone without a story yet is sent
-     SWGTYearRecap.card(el, host)   the Home page's card: hidden until there is a year to show, opens the dialog
+     SWGTYearRecap.card(el, host)   the Home page's card: hidden until there is a year to show, opens the dialog,
+                                    can be hidden, and stops by itself after YR_HOME_UNTIL
+     SWGTYearRecap.restore(el, host)   put a hidden card back (from the bell)
      SWGTYearRecap.open(host)       the story in a dialog over the page */
 window.SWGTYearRecap = (function () {
   'use strict';
@@ -381,18 +383,38 @@ window.SWGTYearRecap = (function () {
     dlg.x.focus({ preventScroll: true });
   }
 
+  // host.onHome({ active, hidden, year }) hears where the card stands, so the bell can offer it back
   async function card(el, host) {
-    let r = null;
-    try { r = await host.api('GET', API, {}); } catch (_) { /* no card */ }
+    const get = (m, o) => host.api(m, API, o).catch(() => null);
+    const tell = (d) => { if (host.onHome) host.onHome(d); };
+    const clear = () => { el.hidden = true; el.innerHTML = ''; };
+    const r = await get('GET', { params: { home: 1 } });
     const d = r && r.ok && r.data;
-    if (!d || !d.say || d.mode === 'none') { el.hidden = true; el.innerHTML = ''; return; }
+    if (!d) { clear(); return; }
+    tell(d);
+    if (!d.active || d.hidden || !d.total || d.mode === 'none') { clear(); return; }
     const what = d.mode === 'buy' ? 'spent' : 'sold';
-    el.innerHTML = `<button type="button" class="yr-home" aria-haspopup="dialog">
+    el.innerHTML = `<div class="yr-homewrap"><button type="button" class="yr-home" aria-haspopup="dialog">
       <svg viewBox="0 440 390 200" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${sun(292, 520, 62, '#FFF0CF') + sun(196, 556, 32, '#EE6C4D', 1) + dunes(['#D9705A', '#B14A55', '#6B2449', '#571B3E'], 0.66, 0.735) + hut(120, 634, 0.5, '#8E3550', '#6B2449', '#43152F') + tower(172, 632, 0.55, '#6B2449', '#571B3E')}</svg>
-      <span class="yr-home-txt"><b>${d.name ? `${esc(d.name)}, your` : 'Your'} ${d.year} is here</b><span>${esc(d.say.total)} credits ${what}, and the story behind them.</span></span>
-      <span class="yr-btn yr-btn-red">See my year</span></button>`;
+      <span class="yr-home-txt"><b>${d.name ? `${esc(d.name)}, your` : 'Your'} ${Number(d.year)} is here</b><span>${esc(d.total)} credits ${what}, and the story behind them.</span></span>
+      <span class="yr-btn yr-btn-red">See my year</span></button>
+      <button type="button" class="yr-hide" title="Hide this" aria-label="Hide this"><i class="fa-solid fa-xmark"></i></button></div>`;
     el.hidden = false;
-    el.firstChild.addEventListener('click', () => open(host));
+    el.querySelector('.yr-home').addEventListener('click', () => open(host));
+    el.querySelector('.yr-hide').addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      const h = await get('POST', { data: { action: 'hide' } });
+      if (!h || !h.ok) { b.disabled = false; if (host.toast) host.toast("Couldn't hide it. Try again", false); return; }
+      clear(); tell(h.data);
+      if (host.toast) host.toast('Hidden. You can bring it back from your notifications');
+    });
   }
-  return { mount, open, card };
+  // put a hidden card back (el is null on pages without one)
+  async function restore(el, host) {
+    const r = await host.api('POST', API, { data: { action: 'show' } }).catch(() => null);
+    if (!r || !r.ok) { if (host.toast) host.toast("Couldn't bring it back. Try again", false); return false; }
+    if (el) await card(el, host);
+    return true;
+  }
+  return { mount, open, card, restore };
 }());
